@@ -55,6 +55,25 @@ function ignoreMatches(file, pattern) {
   return path.endsWith(pattern.replace(/^\*\*\//, ''));
 }
 
+/**
+ * Predicate for `sources.shapeIgnore`: files that size and complexity do not
+ * measure and the integrity scan still reads. Accepts `**\/dir/**`,
+ * `**\/*.suffix` and `**\/file.ext`, matched on the root-relative path.
+ *
+ * Kept apart from `ignoreMatches` on purpose. `sources.ignore` does not
+ * understand `*.suffix`; teaching it to would make a pattern that matches
+ * nothing today start hiding files from the integrity scan on an update.
+ */
+function shapeExemption(sources) {
+  const matchers = (sources.shapeIgnore ?? []).map((pattern) => {
+    const tail = pattern.replace(/^\*\*\//, '');
+    if (tail.endsWith('/**')) return (path) => path.includes(`/${tail.slice(0, -2)}`);
+    if (tail.startsWith('*.')) return (path) => path.endsWith(tail.slice(1));
+    return (path) => path.endsWith(`/${tail}`);
+  });
+  return (file) => matchers.some((matches) => matches(`/${file}`));
+}
+
 export function listSourceFiles(root, sources) {
   const files = [];
   for (const dir of sources.roots) {
@@ -331,7 +350,7 @@ export function collectMetrics(root, config) {
   collectAudit(ctx);
   collectDuplication(ctx);
 
-  const analysis = analyzeSources(listSourceFiles(root, config.sources), root);
+  const analysis = analyzeSources(listSourceFiles(root, config.sources), root, shapeExemption(config.sources));
   collectStaticAnalysis(ctx, analysis);
 
   return {

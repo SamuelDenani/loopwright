@@ -149,7 +149,8 @@ ratchet.
 **Shape** — cyclomatic complexity, function length, nesting depth, parameter
 count, file length. Computed by `.loopwright/scripts/lib/analyze-source.mjs`
 on the TypeScript compiler API, so it does not depend on parsing ESLint
-messages.
+messages. Files matched by `sources.shapeIgnore` are left out of this family
+and of no other (see [Tuning](#tuning)).
 
 **Integrity** — the part that exists specifically because an agent is writing
 the code. These are the tells that a green build was bought rather than earned:
@@ -178,6 +179,21 @@ Everything lives in `.loopwright/config.json`. Common adjustments:
 - **A limit is wrong for this codebase** — change `limits`, not the baseline.
 - **A metric does not apply** — delete its entry; the gate only scores what is
   configured.
+- **Test files drown the shape metrics** — list them in `sources.shapeIgnore`,
+  then take a new baseline and say so in the PR:
+
+  ```json
+  "sources": {
+    "roots": ["src", "tests"],
+    "extensions": [".ts", ".tsx"],
+    "shapeIgnore": ["**/*.test.ts", "**/tests/**"]
+  }
+  ```
+
+  Those files stop counting towards size and complexity, and a `.skip`, a
+  `.only` or an assertion-free test inside them still blocks. Accepted forms
+  are `**/dir/**`, `**/*.suffix` and `**/file.ext`. Do not use `sources.ignore`
+  for this: it removes a file from the integrity scan too.
 
 Adding a metric means: collect the number in
 `.loopwright/scripts/lib/collect-metrics.mjs`, add a policy entry to the

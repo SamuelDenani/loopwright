@@ -264,8 +264,14 @@ function analyzeFile(absolutePath, rootDir) {
   };
 }
 
-export function analyzeSources(files, rootDir) {
-  const perFile = files.map((file) => analyzeFile(file, rootDir));
+/**
+ * `isShapeExempt` takes a root-relative path. An exempt file drops out of
+ * `files`, `functions` and `totals`, but never out of `findings`: a test file
+ * may be excused from being short, not from being honest.
+ */
+export function analyzeSources(files, rootDir, isShapeExempt = () => false) {
+  const scanned = files.map((file) => analyzeFile(file, rootDir));
+  const perFile = scanned.filter((entry) => !isShapeExempt(entry.file));
   const functions = perFile.flatMap((entry) => entry.functions);
 
   const findings = {
@@ -277,7 +283,7 @@ export function analyzeSources(files, rootDir) {
     assertionlessTests: [],
     emptyCatches: [],
   };
-  for (const entry of perFile) {
+  for (const entry of scanned) {
     for (const key of Object.keys(findings)) {
       findings[key].push(...entry.findings[key]);
     }

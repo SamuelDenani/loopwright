@@ -317,6 +317,11 @@ describe('collectMetrics — sources.shapeIgnore', () => {
     expect(evidence['integrity.skippedTests'][0]).toMatchObject({ file: 'src/a.test.mjs', line: 1 });
   });
 
+  it('matches a file name whole, not as the tail of a longer one', () => {
+    const { analysis } = metricsWith({ shapeIgnore: ['**/a.test.mjs'] }, 'src/extra.test.mjs');
+    expect(analysis.files).toHaveLength(2);
+  });
+
   it('matches directories inside the repo only, not the path the repo is checked out under', () => {
     const { analysis } = metricsWith({ shapeIgnore: [`**/${basename(root)}/**`] });
     expect(analysis.files).toHaveLength(2);
