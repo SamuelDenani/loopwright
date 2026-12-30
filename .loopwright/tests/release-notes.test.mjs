@@ -73,7 +73,7 @@ describe('plannedRelease', () => {
   });
 
   it('refuses a section with no notes, or with one out of format', () => {
-    expect(() => plannedRelease({ version: '0.2.0', changelog: '## 0.2.0\n\nsoon\n' })).toThrow(/0\.2\.0/);
+    expect(() => plannedRelease({ version: '0.2.0', changelog: '## 0.2.0\n\n### Minor Changes\n' })).toThrow(/0\.2\.0/);
     expect(() => plannedRelease({ version: '0.2.0', changelog: '## 0.2.0\n\n- feat: Fine.\n- stuff\n' })).toThrow();
   });
 });

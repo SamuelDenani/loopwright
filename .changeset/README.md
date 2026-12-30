@@ -33,5 +33,6 @@ npm run release:prepare   # needs Node 22.11 or newer
 It turns the pending notes into a `CHANGELOG.md` section and bumps the version.
 Open that as a PR named `Release v<version>`. **A person merges it, because
 merging it publishes**: `.github/workflows/release.yml` tags the merge commit
-and creates the GitHub release from that section. Nothing else publishes. A
-version in `package.json` with no section in `CHANGELOG.md` is not a release.
+and creates the GitHub release from that section. Nothing else publishes: not a
+version in `package.json` with no section, and not a later edit to a section.
+If the workflow fails, re-run it.
