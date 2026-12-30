@@ -60,6 +60,18 @@ describe('plannedRelease', () => {
     expect(plannedRelease({ version: '0.2.0', changelog: log }).notes).toMatch(/- feat: Older\.\n {2}pt: Mais antiga\.$/);
   });
 
+  it('plans nothing when an earlier push already described the version', () => {
+    const reworded = log.replace('Newer', 'Newest');
+    expect(plannedRelease({ version: '0.3.0', changelog: reworded, before: log })).toBe(null);
+    const older = log.replace(/## 0\.3\.0[\s\S]*(?=## 0\.2\.0)/, '');
+    expect(plannedRelease({ version: '0.3.0', changelog: log, before: older }).tag).toBe('v0.3.0');
+  });
+
+  it.each(['free text', '    pt: Indented too far.', '* feat: Another bullet.'])('refuses "%s" among the notes', (line) => {
+    const changelog = `## 0.2.0\n\n- feat: Fine.\n${line}\n`;
+    expect(() => plannedRelease({ version: '0.2.0', changelog })).toThrow();
+  });
+
   it('refuses a section with no notes, or with one out of format', () => {
     expect(() => plannedRelease({ version: '0.2.0', changelog: '## 0.2.0\n\nsoon\n' })).toThrow(/0\.2\.0/);
     expect(() => plannedRelease({ version: '0.2.0', changelog: '## 0.2.0\n\n- feat: Fine.\n- stuff\n' })).toThrow();

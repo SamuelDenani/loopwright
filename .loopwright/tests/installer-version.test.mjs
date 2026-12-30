@@ -14,14 +14,14 @@ const site = 'https://github.com/SamuelDenani/loopwright/releases';
 const curl = `#!/usr/bin/env bash
 url="\${!#}"
 echo "$url" >> "$CURL_LOG"
-[ -z "\${CURL_FAILS:-}" ] || exit 22
+[[ -z "\${CURL_FAILS:-}" || "$url" != *"$CURL_FAILS"* ]] || exit 22
 case "$url" in
   */releases/latest) printf '%s' "$LATEST_URL" ;;
   *) cat "$TARBALL" ;;
 esac
 `;
 
-function install(env = {}) {
+function install(env = {}, payload = 'echo "payload ran as $LOOPWRIGHT_REF"') {
   const dir = mkdtempSync(join(tmpdir(), 'lw-install-'));
   const host = join(dir, 'host');
   const bin = join(dir, 'bin');
@@ -29,7 +29,7 @@ function install(env = {}) {
   mkdirSync(bin);
   mkdirSync(join(dir, 'loopwright-x'));
   writeFileSync(join(host, 'package.json'), '{}');
-  writeFileSync(join(dir, 'loopwright-x', 'install.sh'), 'echo "payload ran as $LOOPWRIGHT_REF"\n');
+  writeFileSync(join(dir, 'loopwright-x', 'install.sh'), `${payload}\n`);
   spawnSync('tar', ['-czf', join(dir, 'src.tgz'), '-C', dir, 'loopwright-x']);
   writeFileSync(join(bin, 'curl'), curl);
   chmodSync(join(bin, 'curl'), 0o755);
@@ -37,8 +37,10 @@ function install(env = {}) {
   const base = { ...process.env };
   delete base.LOOPWRIGHT_SOURCE;
   delete base.LOOPWRIGHT_VERSION;
-  const run = spawnSync('bash', [installer], {
+  // Piped in, the way the README runs it.
+  const run = spawnSync('bash', [], {
     cwd: host,
+    input: readFileSync(installer),
     encoding: 'utf8',
     env: { ...base, PATH: `${bin}:${process.env.PATH}`, CURL_LOG: log, TARBALL: join(dir, 'src.tgz'), LATEST_URL: `${site}/tag/v0.3.0`, ...env },
   });
@@ -79,15 +81,30 @@ describe('install.sh picks a version', () => {
   });
 
   it('stops when GitHub cannot be reached, instead of installing main', () => {
-    const { status, out, urls } = install({ CURL_FAILS: '1' });
+    const { status, out, urls } = install({ CURL_FAILS: '/releases/latest' });
     expect(status).toBe(1);
     expect(out).toMatch(/could not/);
     expect(urls).toHaveLength(1);
   });
 
-  it('stops when the pinned version does not exist', () => {
-    const { status, out } = install({ CURL_FAILS: '1', LOOPWRIGHT_VERSION: '9.9.9' });
+  it('stops when GitHub answers with an address it does not know', () => {
+    const { status, urls } = install({ LATEST_URL: 'https://github.com/login' });
+    expect(status).toBe(1);
+    expect(urls).toHaveLength(1);
+  });
+
+  it('stops when the pinned version does not exist, instead of installing main', () => {
+    const { status, out, urls } = install({ CURL_FAILS: '/refs/tags/', LOOPWRIGHT_VERSION: '9.9.9' });
     expect(status).toBe(1);
     expect(out).toMatch(/v9\.9\.9/);
+    expect(urls).toHaveLength(1);
+  });
+
+  it('passes on the failure of the installer it ran', () => {
+    expect(install({}, 'exit 7').status).toBe(7);
+  });
+
+  it('keeps the rest of the piped script away from the installer it ran', () => {
+    expect(install({}, 'read -r line && echo "swallowed $line"; true').out).not.toContain('swallowed');
   });
 });
