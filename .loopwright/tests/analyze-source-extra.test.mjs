@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { analyzeSources } from '../scripts/lib/analyze-source.mjs';
 
-function writeFixture(content) {
+function writeFixture(content, name = 'sample.mjs') {
   const root = mkdtempSync(join(tmpdir(), 'lw-analyze-'));
-  const file = join(root, 'sample.mjs');
+  const file = join(root, name);
   writeFileSync(file, content);
   return { root, file };
 }
@@ -137,6 +137,33 @@ describe('classifyTestCall — every test-framework shape', () => {
     const { root, file } = writeFixture("describe('ok', () => {\n  helper();\n});\n");
     const { functions } = analyzeSources([file], root);
     expect(functions.length).toBeGreaterThan(0);
+  });
+});
+
+describe('assertionless tests — type-level assertions', () => {
+  function assertionlessIn(content) {
+    const { root, file } = writeFixture(content, 'sample.test.ts');
+    return analyzeSources([file], root).findings.assertionlessTests.map((entry) => entry.snippet);
+  }
+
+  // Regression (#23): the generic call form puts `<` where the detector
+  // expected `(`, so a test whose only assertion was a type-level one was
+  // reported as asserting nothing and blocked the PR.
+  it.each([
+    ['a plain type argument', 'expectTypeOf<Booking>().toExtend<Input>();'],
+    ['nested generics', 'expectTypeOf<Extract<Keys<Booking>, CustomerKey>>().toBeNever();'],
+    ['a function type, parentheses included', 'expectTypeOf<(id: string) => void>().toBeFunction();'],
+    ['a type argument on a value assertion', 'expect<Booking>(booking).toBeDefined();'],
+  ])('counts %s as an assertion', (_, statement) => {
+    expect(assertionlessIn(`it('holds', () => {\n  ${statement}\n});\n`)).toEqual([]);
+  });
+
+  it('still flags a test whose only generic call is not an assertion', () => {
+    expect(assertionlessIn("it('asserts nothing', () => {\n  witness<Booking>();\n});\n")).toEqual(['asserts nothing']);
+  });
+
+  it('does not mistake a comparison against a variable named like an assertion for one', () => {
+    expect(assertionlessIn("it('asserts nothing', () => {\n  run(should < limit);\n});\n")).toEqual(['asserts nothing']);
   });
 });
 
