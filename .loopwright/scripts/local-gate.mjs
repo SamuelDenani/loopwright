@@ -61,7 +61,7 @@ function missingEngineDeps() {
 function obstacle(head, commits, run) {
   const missing = missingEngineDeps();
   if (missing.length > 0) {
-    return `the engine is not installed (missing: ${missing.join(', ')}). Run: (cd .loopwright && npm ci)`;
+    return `the engine is not installed (missing: ${missing.join(', ')}). Run: npm ci --prefix .loopwright`;
   }
   if (commits.some((sha) => sha !== head)) {
     return 'the push contains a commit that is not the one checked out. Check that branch out and push it on its own.';
