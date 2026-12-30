@@ -6,6 +6,10 @@ call or buy a green build — it is held to the opinions it ships
 `.loopwright/scripts/`, its tests in `.loopwright/tests/`
 (`cd .loopwright && npx vitest run` runs them).
 
+A PR that changes something for whoever uses loopwright carries a release note
+(`.changeset/README.md`). A PR named `Release v<version>` publishes when it is
+merged, so only the owner merges it: never merge one yourself.
+
 <!-- loopwright:start -->
 ## loopwright
 

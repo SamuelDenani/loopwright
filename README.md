@@ -84,6 +84,14 @@ copies integration files (`.claude/`, `.github/`, `.githooks/`, docs) only when
 they're absent, and never touches your `config.json` or `baseline.json`. Your
 stack stays yours: loopwright owns `.loopwright/` and nothing else.
 
+It installs the latest [release](https://github.com/SamuelDenani/loopwright/releases)
+and says which one. To choose, set `LOOPWRIGHT_VERSION` to a version such as
+`0.2.0`, or to `main` for unreleased code:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/SamuelDenani/loopwright/main/install.sh | LOOPWRIGHT_VERSION=main bash
+```
+
 **Or use this repo as a template** if you'd rather own the layer itself — you
 get the engine, its 148 tests and its docs as a starting point to modify. Point
 `sources.roots` in `.loopwright/config.json` at your code and re-baseline.
