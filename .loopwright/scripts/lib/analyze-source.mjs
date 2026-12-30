@@ -48,6 +48,7 @@ const TS_SUPPRESSION = /@ts-(?:ignore|nocheck|expect-error)\b/;
 // 'nobody suppressed anything' rather than 'this check cannot see anything'.
 const LINT_SUPPRESSION = /eslint-disable(?:-next-line|-line)?\b|biome-ignore(?:-start|-end)?\b/;
 const ASSERTION = /\b(?:expect|expectTypeOf|assert|should)\s*[.(]/;
+const ASSERTION_CALLEES = new Set(['expect', 'expectTypeOf', 'assert', 'should']);
 
 function isFunctionLike(node) {
   return FUNCTION_KINDS.has(node.kind);
@@ -194,11 +195,27 @@ function classifyTestCall(node, sourceFile) {
   return { kind: isSuite ? 'suite' : 'test', base, skipped, focused, line, title, node };
 }
 
+/**
+ * `expectTypeOf<T>()` and friends. Read from the syntax tree rather than added
+ * to ASSERTION: type arguments nest and can hold parentheses, and a bare `<`
+ * in a pattern would also accept the comparison `should < limit`.
+ */
+function hasGenericAssertion(node) {
+  if (
+    ts.isCallExpression(node) &&
+    node.typeArguments !== undefined &&
+    ts.isIdentifier(node.expression) &&
+    ASSERTION_CALLEES.has(node.expression.text)
+  ) {
+    return true;
+  }
+  return ts.forEachChild(node, hasGenericAssertion) ?? false;
+}
+
 function testBodyHasAssertion(call, sourceFile) {
   const body = call.arguments.find((arg) => isFunctionLike(arg));
   if (!body) return true; // `it('name')` with no body is a todo, counted elsewhere
-  const text = body.getText(sourceFile);
-  return ASSERTION.test(text);
+  return ASSERTION.test(body.getText(sourceFile)) || hasGenericAssertion(body);
 }
 
 function analyzeFile(absolutePath, rootDir) {
