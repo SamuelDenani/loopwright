@@ -1,0 +1,41 @@
+name: Release
+
+# Publishes what a merged release PR wrote. That merge is the human act P8 asks
+# for: without a CHANGELOG.md section for the version in package.json, this run
+# ends with nothing published. install.sh does not vendor this file.
+on:
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md, .github/workflows/release.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    name: Release
+    if: github.repository == 'SamuelDenani/loopwright'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Publish the version CHANGELOG.md describes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag=$(node .changeset/release.mjs "$RUNNER_TEMP/notes.md")
+          if [ -z "$tag" ]; then
+            echo "CHANGELOG.md does not describe the version in package.json: nothing to publish."
+          elif gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is already published."
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
