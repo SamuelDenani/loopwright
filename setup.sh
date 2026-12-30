@@ -23,6 +23,7 @@ ensure_label() {
 }
 ensure_label rfc  0e8a16 "RFC: top-level design and intent"
 ensure_label task 1d76db "Task: implementable unit linked to an RFC"
+ensure_label run-gate fbca04 "Ask CI for a Quality gate verdict on this PR"
 
 # --- secret ------------------------------------------------------------------
 if gh secret list --json name -q '.[].name' | grep -qx CLAUDE_CODE_OAUTH_TOKEN; then
@@ -33,12 +34,16 @@ else
 fi
 
 # --- branch protection -------------------------------------------------------
-# The Quality gate check must pass before anything merges into the default branch.
+# A verdict must be green before anything merges into the default branch: the
+# CI one, unless `verdict.ci` says the default branch does without it.
 BRANCH=$(gh repo view --json defaultBranchRef -q .defaultBranchRef.name)
-gh api -X PUT "repos/${REPO}/branches/${BRANCH}/protection" \
-  --input - >/dev/null <<'JSON'
+CI_POLICY=$(node -p "JSON.parse(require('fs').readFileSync('.loopwright/config.json', 'utf8')).verdict?.ci ?? ''" 2>/dev/null || true)
+CHECK="Quality gate"
+[ "$CI_POLICY" != "on-request" ] || CHECK="Quality gate (local)"
+if gh api -X PUT "repos/${REPO}/branches/${BRANCH}/protection" \
+  --input - >/dev/null <<JSON
 {
-  "required_status_checks": { "strict": false, "contexts": ["Quality gate"] },
+  "required_status_checks": { "strict": false, "contexts": ["${CHECK}"] },
   "enforce_admins": false,
   "required_pull_request_reviews": null,
   "restrictions": null,
@@ -46,11 +51,19 @@ gh api -X PUT "repos/${REPO}/branches/${BRANCH}/protection" \
   "allow_deletions": false
 }
 JSON
-echo "protection ok:  ${BRANCH} requires the Quality gate check"
+then
+  echo "protection ok:  ${BRANCH} requires \"${CHECK}\""
+else
+  # GitHub Free has no branch protection on private repos. The rest of the
+  # setup is still worth having, and the gap has to be said out loud.
+  echo "protection MISSING: GitHub refused to protect ${BRANCH} (reason above)."
+  echo "                Nothing on GitHub stops a red PR from being merged. Check"
+  echo "                the verdict before you merge; /babysit-pr does."
+fi
 
-# --- pre-commit hook ---------------------------------------------------------
+# --- git hooks ---------------------------------------------------------------
 git config core.hooksPath .githooks
-echo "hooks ok:       core.hooksPath -> .githooks (fast pre-commit checks)"
+echo "hooks ok:       core.hooksPath -> .githooks (pre-commit checks, pre-push gate)"
 
 # --- initial baseline --------------------------------------------------------
 if [ -f .loopwright/baseline.json ]; then

@@ -1,0 +1,60 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join, resolve } from 'node:path';
+
+const SETUP = resolve(import.meta.dirname, '../../setup.sh');
+const GH = `#!/usr/bin/env bash
+case "$*" in
+  *nameWithOwner*) echo owner/repo ;;
+  *defaultBranchRef*) echo main ;;
+  "label create"*) echo "$*" >> "$OUT/labels" ;;
+  *protection*) [ -z "\${REFUSE:-}" ] || { echo "Upgrade to GitHub Pro (HTTP 403)" >&2; exit 1; }; cat > "$OUT/protection" ;;
+esac
+`;
+
+let out;
+
+function setup(config, extraEnv = {}) {
+  writeFileSync(join(out, '.loopwright/config.json'), JSON.stringify(config));
+  const env = { ...process.env, OUT: out, PATH: [join(out, 'bin'), process.env.PATH].join(delimiter), ...extraEnv };
+  return spawnSync('bash', [SETUP], { cwd: out, env, encoding: 'utf8' });
+}
+
+const requiredChecks = () => JSON.parse(readFileSync(join(out, 'protection'), 'utf8')).required_status_checks.contexts;
+
+beforeEach(() => {
+  out = mkdtempSync(join(tmpdir(), 'lw-setup-'));
+  spawnSync('git', ['init', '-q', out]);
+  mkdirSync(join(out, 'bin'));
+  mkdirSync(join(out, '.loopwright'));
+  writeFileSync(join(out, '.loopwright/baseline.json'), '{}');
+  writeFileSync(join(out, 'bin/gh'), GH);
+  chmodSync(join(out, 'bin/gh'), 0o755);
+});
+
+describe('setup.sh', () => {
+  it.each([
+    ['CI', 'an older config', {}, 'Quality gate'],
+    ['CI', 'verdict.ci "default-branch"', { verdict: { ci: 'default-branch' } }, 'Quality gate'],
+    ['local', 'verdict.ci "on-request"', { verdict: { ci: 'on-request' } }, 'Quality gate (local)'],
+  ])('protects the default branch with the %s verdict under %s', (_, __, config, expected) => {
+    const result = setup(config);
+    expect(result.status, result.stderr).toBe(0);
+    expect(requiredChecks()).toEqual([expected]);
+  });
+
+  it('creates the label that asks CI for a verdict', () => {
+    setup({});
+    expect(readFileSync(join(out, 'labels'), 'utf8')).toContain('run-gate');
+  });
+
+  it('finishes and says what is missing when the plan has no branch protection', () => {
+    const result = setup({}, { REFUSE: '1' });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toMatch(/protection MISSING/);
+    expect(result.stdout).toMatch(/Done\./);
+    expect(existsSync(join(out, 'protection'))).toBe(false);
+  });
+});

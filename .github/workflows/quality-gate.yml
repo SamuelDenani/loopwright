@@ -2,15 +2,16 @@ name: Quality gate
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
   push:
     branches: [main]
   workflow_dispatch:
 
 # One run per PR. A new push supersedes the previous run, which matters when an
-# agent is pushing fixes in a tight loop.
+# agent is pushing fixes in a tight loop. A label other than `run-gate` gets a
+# group of its own, so that adding one cannot cancel a gate that is running.
 concurrency:
-  group: quality-gate-${{ github.event.pull_request.number || github.ref }}
+  group: quality-gate-${{ github.event.action == 'labeled' && github.event.label.name != 'run-gate' && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -19,7 +20,24 @@ permissions:
 
 jobs:
   quality-gate:
-    name: Quality gate
+    # On a public repo, where Actions minutes are free, CI scores every push.
+    # On a private one it scores a PR when somebody adds the `run-gate` label,
+    # and the other pushes get their verdict from .githooks/pre-push. A skipped
+    # job uses no runner and no minutes.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.label.name == 'run-gate' ||
+      (github.event.action != 'labeled' && !github.event.repository.private)
+    # GitHub counts a skipped job as a passing required check. Branch
+    # protection requires `Quality gate`, so only a job that runs may carry
+    # that name. The condition is the one above. GitHub shows a skipped job
+    # under the text of this expression, unevaluated, which is why it opens
+    # with words meant for a reader.
+    name: >-
+      ${{ 'Gate not requested, add the run-gate label' && (github.event_name == 'workflow_dispatch' ||
+      github.event.label.name == 'run-gate' ||
+      (github.event.action != 'labeled' && !github.event.repository.private))
+      && 'Quality gate' || 'Quality gate not requested' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -110,3 +128,10 @@ jobs:
         run: |
           echo "Quality gate blocked this PR: ${{ steps.gate.outputs.blocking }} blocker(s)."
           exit 1
+
+      # Removed so that adding it again asks for another run.
+      - name: Clear the run-gate label
+        if: always() && github.event.label.name == 'run-gate'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X DELETE "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels/run-gate" || true

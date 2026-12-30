@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Gives every pushed commit its quality-gate verdict on this machine, before
+# the push leaves it. On when `verdict.local` is true in
+# .loopwright/config.json. See docs/loopwright/quality-gate.md.
+set -euo pipefail
+
+# A repo whose config predates the option has not opted in, and must not start
+# failing pushes from a client that has no node on its PATH.
+grep -q '"verdict":' .loopwright/config.json 2>/dev/null || exit 0
+
+exec node .loopwright/scripts/local-gate.mjs --pre-push "$1"
