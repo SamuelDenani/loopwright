@@ -90,6 +90,9 @@ they were.
   Add the `run-gate` label to get one.
 - GitHub counts a skipped job as a passing check. The workflow therefore gives a
   skipped job another name, `Quality gate not requested`, which satisfies nothing.
+- Publishing needs `gh` with permission to write commit statuses, which some
+  cloud sandboxes do not give. The push then goes out without a verdict and says
+  so. Run `local-gate.mjs` from another machine, or add the label.
 - When the Actions quota is gone, a `run-gate` job fails before its first step.
   The local verdict is what is left. An admin can merge on it, or set `ci` to
   `on-request` until the quota is back.

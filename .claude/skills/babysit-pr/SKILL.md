@@ -43,6 +43,8 @@ node -p "JSON.parse(fs.readFileSync('.loopwright/config.json')).verdict?.ci ?? '
 - **Neither** → the PR has no verdict, and no verdict is not a green one. A
   `Quality gate not requested` check is a skipped job, not a verdict. Check
   out the head, run `node .loopwright/scripts/local-gate.mjs`, and read again.
+  If it cannot publish from here (some cloud sessions may not write commit
+  statuses), ask CI instead by adding the `run-gate` label.
 
 Never write either status by hand, and never push with `--no-verify`: a
 verdict nobody computed is a green build that was bought.
