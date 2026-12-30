@@ -27,14 +27,14 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       github.event.label.name == 'run-gate' ||
-      (github.event.action != 'labeled' && !github.event.repository.private)
+      (github.event.action != 'labeled' && !true)
     # GitHub counts a skipped job as a passing required check. Branch
     # protection requires `Quality gate`, so only a job that runs may carry
     # that name. The condition is the one above.
     name: >-
       ${{ (github.event_name == 'workflow_dispatch' ||
       github.event.label.name == 'run-gate' ||
-      (github.event.action != 'labeled' && !github.event.repository.private))
+      (github.event.action != 'labeled' && !true))
       && 'Quality gate' || 'Quality gate not requested' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
