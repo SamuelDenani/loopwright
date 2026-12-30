@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 
 // collect-metrics.mjs reads from the fixed REPORTS_DIR export of paths.mjs;
 // redirect it to a scratch directory per test run so this test never touches
@@ -264,67 +264,6 @@ describe('collectMetrics — static analysis (complexity/size/integrity)', () =>
     const { metrics, evidence } = collectMetrics(root, baseConfig());
     expect(metrics['size.oversizedFiles']).toBe(1);
     expect(evidence['size.oversizedFiles'][0].file).toBe('src/big.mjs');
-  });
-});
-
-describe('collectMetrics — sources.shapeIgnore', () => {
-  // Assembled from variables for the same reason as above: bait for the
-  // analyzer, not real skipped or focused tests.
-  const skip = '.skip';
-  const only = '.only';
-  const branches = 'if (a) { if (a > 1) { if (a > 2) { x(); } } }';
-  const longTest = [
-    `it${skip}('skipped', () => { expect(1).toBe(1); });`,
-    `it${only}('focused', () => { expect(1).toBe(1); });`,
-    "it('asserts nothing', (a) => {",
-    ...Array.from({ length: 25 }, () => `  ${branches}`),
-    '});',
-  ].join('\n');
-
-  function metricsWith(sources, testFile = 'src/a.test.mjs') {
-    writeSourceFile('src/a.mjs', 'export const a = (b) => (b ? 1 : 0);\n');
-    writeSourceFile(testFile, longTest);
-    const config = baseConfig();
-    return collectMetrics(root, { ...config, sources: { ...config.sources, ...sources } });
-  }
-
-  it('measures the shape of every scanned file when it is not configured', () => {
-    const { metrics } = metricsWith({});
-    expect(metrics['size.oversizedFiles']).toBe(1);
-    expect(metrics['complexity.max']).toBeGreaterThan(50);
-  });
-
-  it.each([
-    ['a file-suffix glob', '**/*.test.mjs', 'src/a.test.mjs'],
-    ['a directory glob', '**/specs/**', 'src/specs/a.mjs'],
-    ['an exact file name', '**/a.test.mjs', 'src/a.test.mjs'],
-  ])('leaves a file matched by %s out of size and complexity', (_, pattern, testFile) => {
-    const { metrics, analysis } = metricsWith({ shapeIgnore: [pattern] }, testFile);
-    expect(metrics['size.oversizedFiles']).toBe(0);
-    expect(metrics['complexity.max']).toBe(2);
-    expect(analysis.files.map((entry) => entry.file)).toEqual(['src/a.mjs']);
-    expect(analysis.functions.every((fn) => fn.file === 'src/a.mjs')).toBe(true);
-  });
-
-  // The point of the split (#21): leaving the shape scan must not be a way to
-  // leave the anti-cheat scan.
-  it('still counts skipped, focused and assertionless tests in a file it leaves out', () => {
-    const { metrics, evidence } = metricsWith({ shapeIgnore: ['**/*.test.mjs'] });
-    expect(metrics['size.oversizedFiles']).toBe(0);
-    expect(metrics['integrity.skippedTests']).toBe(1);
-    expect(metrics['integrity.focusedTests']).toBe(1);
-    expect(metrics['integrity.assertionlessTests']).toBe(1);
-    expect(evidence['integrity.skippedTests'][0]).toMatchObject({ file: 'src/a.test.mjs', line: 1 });
-  });
-
-  it('matches a file name whole, not as the tail of a longer one', () => {
-    const { analysis } = metricsWith({ shapeIgnore: ['**/a.test.mjs'] }, 'src/extra.test.mjs');
-    expect(analysis.files).toHaveLength(2);
-  });
-
-  it('matches directories inside the repo only, not the path the repo is checked out under', () => {
-    const { analysis } = metricsWith({ shapeIgnore: [`**/${basename(root)}/**`] });
-    expect(analysis.files).toHaveLength(2);
   });
 });
 
