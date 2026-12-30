@@ -88,8 +88,10 @@ they were.
 
 - A PR nobody scored shows no `Quality gate`, and branch protection waits for it.
   Add the `run-gate` label to get one.
-- GitHub counts a skipped job as a passing check. The workflow therefore gives a
-  skipped job another name, `Quality gate not requested`, which satisfies nothing.
+- GitHub counts a skipped job as a passing check. The workflow
+  therefore gives a skipped job another name. It shows up as a long one that
+  starts with `'Gate not requested, add the run-gate label'`, and it satisfies
+  nothing.
 - Publishing needs `gh` with permission to write commit statuses, which some
   cloud sandboxes do not give. The push then goes out without a verdict and says
   so. Run `local-gate.mjs` from another machine, or add the label.

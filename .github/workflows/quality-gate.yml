@@ -30,9 +30,11 @@ jobs:
       (github.event.action != 'labeled' && !github.event.repository.private)
     # GitHub counts a skipped job as a passing required check. Branch
     # protection requires `Quality gate`, so only a job that runs may carry
-    # that name. The condition is the one above.
+    # that name. The condition is the one above. GitHub shows a skipped job
+    # under the text of this expression, unevaluated, which is why it opens
+    # with words meant for a reader.
     name: >-
-      ${{ (github.event_name == 'workflow_dispatch' ||
+      ${{ 'Gate not requested, add the run-gate label' && (github.event_name == 'workflow_dispatch' ||
       github.event.label.name == 'run-gate' ||
       (github.event.action != 'labeled' && !github.event.repository.private))
       && 'Quality gate' || 'Quality gate not requested' }}
