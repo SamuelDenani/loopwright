@@ -24,6 +24,11 @@ The `Quality gate` workflow blocks the merge. `.loopwright/scripts/quality-gate.
 is the only step that can fail the build; every other step writes a report and
 exits 0.
 
+A verdict is the CI check `Quality gate` or, when `verdict.local` is true in
+`.loopwright/config.json`, the `Quality gate (local)` status that `git push`
+computes on this machine and publishes on the commit. Such a push takes as long
+as the gate. If it is refused for having no verdict, fix the cause it names.
+
 When the gate is red:
 
 1. Read `.loopwright/reports/quality-gate.json` — it has the verdict, every
@@ -49,6 +54,7 @@ making the code correct. Each one is itself gated and will block the PR:
 - swallowing an error in an empty `catch`
 - regenerating `.loopwright/baseline.json` to make a regression disappear
 - adding an `audit.ignore` entry for an advisory that does have a fix available
+- pushing with `--no-verify`, or posting a `Quality gate` status by hand
 
 Dependency advisories have no dev/prod exemption — a critical blocks wherever
 it is in the tree, and a high warns. Upgrade the dependency. Only when there is

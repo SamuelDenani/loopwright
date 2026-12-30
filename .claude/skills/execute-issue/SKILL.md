@@ -197,6 +197,13 @@ after fixes.
 
 ## 8. Open the draft PR
 
+When `verdict.local` is true in `.loopwright/config.json`, the push runs the
+whole gate before it leaves and publishes the verdict on the commit. Commit
+everything first (it refuses a tree with loose files), give the command a
+timeout as long as the gate takes, and do not background it. A push refused
+for having no verdict is fixed by removing the cause it names, never with
+`--no-verify`.
+
 ```bash
 git push -u origin task/<N>-<slug>
 gh pr create --draft --base <target-branch> \
@@ -212,13 +219,13 @@ the spec file, plan recap with per-step commits, **"Rulings I made"** — every
 minors consciously left.
 
 The PR **stays draft** — promotion to ready happens in `/babysit-pr` once the
-CI gate is green. Never merge anything yourself.
+gate is green. Never merge anything yourself.
 
 ## 9. Start babysitting
 
 Opening the PR is not the end of the job — the loop is. Start it yourself:
 invoke the `loop` skill with `/babysit-pr <pr-number>` (no interval — let it
-self-pace against CI duration). Do not hand the command back to the user.
+self-pace against how long the checks take). Do not hand the command back to the user.
 
 Then the final message: PR URL(s), branch, base, gate status, the rulings
 list, and a note that babysitting is now running and will report as the PR

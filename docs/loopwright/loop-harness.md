@@ -35,9 +35,11 @@ Task sub-issue (label: task)
   ▼
 Draft PR
   │  /loop /babysit-pr <PR> — orchestrator ticks:
+  │    every push        → verdict on the pushed commit: local, CI or both
   │    quality gate red  → dispatch coder fixes, push
   │    gate green, draft → promote to ready (triggers Claude review)
   │    review findings   → fix or reply with reasons, never ignore
+  │    all settled       → CI verdict on the head, if verdict.ci asks for one
   ▼
 Ready PR, gate green, reviews addressed → merge
 ```
@@ -56,6 +58,12 @@ Ready PR, gate green, reviews addressed → merge
 - **Draft until ready**: PRs open as drafts. The quality gate runs on drafts
   (cheap, mechanical signal for the babysitting loop); the Claude review
   workflow skips drafts and runs on `ready_for_review`.
+- **Where the gate runs.** Every push gets a verdict. With `verdict.local` on,
+  the pre-push hook computes it on the machine that pushes; CI computes it on
+  every push of a public repo and on request (`run-gate` label) in a private
+  one. `verdict.ci` names the PRs that need the CI verdict before they merge.
+  Inside an RFC that is normally one PR, the feature branch into `main`. See
+  `docs/loopwright/quality-gate.md`.
 - **The grill phase is session-scoped.** `/grill-rfc` holds its task spine
   and its sub-issue drafts in the session that runs it: the spine is a native
   task list, the drafts are `draft-<slug>.md` files in a scratch directory,

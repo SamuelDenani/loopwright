@@ -126,6 +126,16 @@ names.
 pnpm or yarn host the detector leaves `audit` **unconfigured** rather than
 wiring an adapter that would silently report zero advisories.
 
+### Private repos and Actions minutes
+
+Every push gets a verdict, and it does not have to come from CI. The pre-push
+hook scores the commit on your machine and publishes the result on GitHub, for
+no minutes. On a private repo CI then runs only when a PR gets the `run-gate`
+label, which `/babysit-pr` adds once, at the end, to PRs that target the default
+branch. On a public repo, where minutes are free, CI keeps scoring every push.
+What a local verdict is worth, and how to change the split, is in
+`docs/loopwright/quality-gate.md`.
+
 ## The loop
 
 The gate is the enforcement half. The other half is how work reaches it:

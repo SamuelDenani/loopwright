@@ -46,6 +46,97 @@ node .loopwright/scripts/quality-gate.mjs --update-baseline
 
 Exit codes: `0` pass (warnings allowed), `1` blocked, `2` could not run.
 
+## Where the verdict comes from
+
+Every push gets a verdict. Which machine computes it is a separate choice,
+because Actions minutes are free on a public repo and metered on a private one.
+
+| | CI verdict | Local verdict |
+|---|---|---|
+| Shows on GitHub as | the `Quality gate` check | the `Quality gate (local)` commit status |
+| Runs | every push on a public repo; on the `run-gate` label on a private one | every `git push`, from `.githooks/pre-push` |
+| Scores | the PR merged into its base, on a clean runner | the pushed commit, on the machine that pushed it |
+| Costs | Actions minutes | the time the push takes |
+
+Two settings in `.loopwright/config.json` decide how they combine:
+
+```json
+"verdict": { "local": true, "ci": "default-branch" }
+```
+
+- `local`: whether a push scores the commit first. A red commit still goes out,
+  with a red status, the way it does with CI. A push that would leave with **no**
+  verdict is refused, and the message says what to do: the engine is not
+  installed, the working tree has loose files, or the commit pushed is not the
+  one checked out. `node .loopwright/scripts/local-gate.mjs` does the same by
+  hand for the current commit.
+- `ci`: which PRs also need the CI verdict before they merge.
+  - `default-branch`: the PRs that target the default branch.
+  - `on-request`: only the PRs somebody labels `run-gate`.
+
+`default-branch` is the default because everything else is built on that branch,
+and because it is a fact about the PR and not an opinion about it: nobody, least
+of all the agent that wrote the diff, gets to decide that a change is too small
+for CI. An RFC reaches it once, through its feature branch, so its task PRs cost
+no minutes. `/babysit-pr` asks for the run last, when nothing else is pending.
+
+Re-run `./setup.sh` after changing `ci`: it sets which of the two verdicts the
+default branch requires. A config without a `verdict` section keeps pushes as
+they were.
+
+### No verdict is not a green one
+
+- A PR nobody scored shows no `Quality gate`, and branch protection waits for it.
+  Add the `run-gate` label to get one.
+- GitHub counts a skipped job as a passing check. The workflow therefore gives a
+  skipped job another name, `Quality gate not requested`, which satisfies nothing.
+- When the Actions quota is gone, a `run-gate` job fails before its first step.
+  The local verdict is what is left. An admin can merge on it, or set `ci` to
+  `on-request` until the quota is back.
+- GitHub Free has no branch protection on private repos. There the verdict is
+  shown and not enforced, and `/babysit-pr` is what refuses to call a PR ready.
+
+### What a local verdict is worth
+
+Less than a CI one, and the two names exist so that nobody confuses them.
+
+- **It is a claim, not evidence.** The machine that wrote the diff also scored
+  it, with credentials that could post the status without running anything. P2
+  still holds in form, since "done" is still a configured check; what weakens is
+  the guarantee behind P4 that green was earned. That is why the default branch
+  asks CI by default.
+- **It can be skipped.** `git push --no-verify` leaves the commit without a
+  verdict. That does not pass for green, but on an unprotected branch nothing
+  except the reviewer notices.
+- **It does not see the merge.** It scores the branch as pushed, not merged into
+  its base, so two PRs that are green apart can still break together.
+- **It depends on the machine.** Node version, a stale install and a local
+  database are whatever that machine has.
+
+### Turning it on in a repo that already has loopwright
+
+`install.sh` never overwrites a workflow, a skill or a doc, and never edits
+`config.json`. Re-running it brings the engine and the hook, which stays idle
+until the config asks for it. For the rest, remove the old copies first, from a
+clean branch, and read the diff to put back what you had changed in them:
+
+```bash
+rm .github/workflows/quality-gate.yml setup.sh \
+  .claude/skills/babysit-pr/SKILL.md .claude/skills/execute-issue/SKILL.md \
+  docs/loopwright/quality-gate.md docs/loopwright/loop-harness.md
+curl -fsSL https://raw.githubusercontent.com/SamuelDenani/loopwright/main/install.sh | bash
+git diff
+```
+
+Then add the `verdict` section above to `.loopwright/config.json` and run
+`./setup.sh`, which creates the label. Switch the workflow and the config in the
+same PR: one without the other leaves pushes with no verdict, or with two. Any
+other workflow that runs the same tests on every push still costs minutes.
+
+The pushed commit is first uploaded to `refs/loopwright/gate`, because GitHub
+refuses a status on a commit it does not have and a hook runs before the push.
+The ref is overwritten each time and can be deleted at any moment.
+
 ## Baselines
 
 `.loopwright/baseline.json` is the ratchet. It is committed, and every PR is scored

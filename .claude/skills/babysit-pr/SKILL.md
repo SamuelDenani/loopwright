@@ -21,6 +21,32 @@ gh pr checks <N>
 gh pr view <N> --comments   # quality-gate sticky comment + Claude review
 ```
 
+### Find the verdict
+
+A verdict belongs to one commit. Read both kinds on the PR's **current head**,
+never on an older commit:
+
+```bash
+SHA=$(gh pr view <N> --json headRefOid -q .headRefOid)
+gh api "repos/{owner}/{repo}/commits/$SHA/check-runs?check_name=Quality%20gate" \
+  --jq '.check_runs[] | "CI: \(.status) \(.conclusion)"'
+gh api "repos/{owner}/{repo}/commits/$SHA/status" \
+  --jq '.statuses[] | select(.context == "Quality gate (local)") | "local: \(.state)"'
+node -p "JSON.parse(fs.readFileSync('.loopwright/config.json')).verdict?.ci ?? 'every-push'"
+```
+
+- **CI verdict**: the `Quality gate` check, with conclusion `success` or
+  `failure`. Where both kinds exist, this one decides.
+- **Local verdict**: the `Quality gate (local)` status that the pre-push hook
+  publishes. It counts as the gate in every rule below except rule 6, which
+  says when CI is needed too.
+- **Neither** → the PR has no verdict, and no verdict is not a green one. A
+  `Quality gate not requested` check is a skipped job, not a verdict. Check
+  out the head, run `node .loopwright/scripts/local-gate.mjs`, and read again.
+
+Never write either status by hand, and never push with `--no-verify`: a
+verdict nobody computed is a green build that was bought.
+
 ## Act — first matching rule wins
 
 1. **PR merged or closed** → if it merged into a feature branch, close its
@@ -29,9 +55,10 @@ gh pr view <N> --comments   # quality-gate sticky comment + Claude review
    This is what unblocks dependent tasks. Report the outcome and drop this
    PR from the list.
 2. **Checks still running** → no action. Wait roughly one CI duration.
-3. **Quality gate red** → the sticky PR comment (same content as
-   `.loopwright/reports/quality-gate.json` in the `quality-reports-*`
-   artifact) lists every blocker with `file:line`. Check out the branch,
+3. **Quality gate red** → every blocker is listed with `file:line` in the
+   sticky PR comment and the `quality-reports-*` artifact for a CI verdict, and
+   in `.loopwright/reports/quality-gate.json` for a local one (run
+   `node .loopwright/scripts/local-gate.mjs` if it is gone). Check out the branch,
    dispatch a **coder** agent per blocker (or one agent for related
    blockers), verify locally with
    `node .loopwright/scripts/run-report.mjs --all && node .loopwright/scripts/quality-gate.mjs`,
@@ -51,13 +78,28 @@ gh pr view <N> --comments   # quality-gate sticky comment + Claude review
    - Disagree → reply explaining why, with evidence. Never silently ignore a
      finding, and never change code just to appease a review you believe is
      wrong.
-6. **Gate green, not draft, reviews addressed** → the PR is ready. Report it
-   as mergeable with a one-paragraph summary and drop it from the list.
-   **Merging is the user's decision — never merge.**
+6. **Gate green, not draft, reviews addressed** → first settle whether this
+   PR needs a CI verdict on its head. It does when `verdict.ci` is
+   `default-branch` and the PR targets the default branch, or when somebody
+   asked for one with the `run-gate` label. (`every-push` means CI already ran.)
+   - **Needed and missing** → ask for it, once per head, and wait:
+     `gh pr edit <N> --remove-label run-gate; gh pr edit <N> --add-label run-gate`.
+     This comes last on purpose, so that a PR costs one CI run and not one per
+     fix.
+   - **CI could not start** (the job failed with no steps, and its annotation
+     talks about payments or a spending limit) → the Actions quota is gone.
+     Do not ask again. The local verdict stands in: comment on the PR that it
+     is ready on a local verdict only and why, and say the same in the report.
+     If branch protection still requires the CI check, only an admin can merge
+     it, and that is the user's call.
+   - **Not needed, or green** → the PR is ready. Report it as mergeable with a
+     one-paragraph summary that names the verdict it stands on (CI or local),
+     and drop it from the list. **Merging is the user's decision — never merge.**
 
 ## Invariants
 
-- The quality gate is the only source of truth for "done". Never regenerate
+- The quality gate is the only source of truth for "done", on the PR's current
+  head. Never regenerate
   the baseline, never edit gate config, never override a red verdict.
 - Every push happens on the task branch; never commit to main or the feature
   base directly.
