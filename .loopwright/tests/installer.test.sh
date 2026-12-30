@@ -33,6 +33,11 @@ grep -q 'loopwright:start' CLAUDE.md || { echo "FAIL: CLAUDE.md section missing"
 # when it lints the host.
 [ ! -d .loopwright/tests ] || { echo "FAIL: .loopwright/tests was vendored into the host"; exit 1; }
 grep -q -- "--ignore-pattern '.loopwright/\*\*'" .loopwright/scripts/adapters/eslint.mjs || { echo "FAIL: eslint adapter default command missing --ignore-pattern '.loopwright/**'"; exit 1; }
+# The release workflow tags and publishes. A host that never opted in must not
+# receive it (P8), nor this repo's own release notes.
+[ ! -e .github/workflows/release.yml ] || { echo "FAIL: the release workflow was vendored into the host"; exit 1; }
+[ ! -e .changeset ] || { echo "FAIL: .changeset was vendored into the host"; exit 1; }
+[ -f .github/workflows/quality-gate.yml ] || { echo "FAIL: the gate workflow is missing"; exit 1; }
 [ "$(grep -cx '\.loopwright/reports/' .gitignore)" = "1" ] || { echo "FAIL: gitignore reports line missing/duplicated"; exit 1; }
 [ "$(grep -cx '\.loopwright/node_modules/' .gitignore)" = "1" ] || { echo "FAIL: gitignore node_modules line missing/duplicated"; exit 1; }
 [ "$(grep -c 'node_modules/.loopwright' .gitignore)" = "0" ] || { echo "FAIL: gitignore lines concatenated (no trailing newline bug)"; exit 1; }
