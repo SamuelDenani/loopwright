@@ -66,6 +66,7 @@ describe('status', () => {
       areas: { all: ['checkout', 'catalog', 'rest'], mapped: [], missing: ['checkout', 'catalog', 'rest'] },
       personas: { missing: ALL_PERSONAS, proposals: [] },
       check: { changed: ['checkout', 'catalog', 'rest'], red: {} },
+      contradicts: {},
       notes: [],
     });
   });

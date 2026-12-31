@@ -12,6 +12,11 @@ function directProblems(role, lines) {
   return role === 'reviewer' && count > 0 ? [`a reviewer has no direct session part: take out the line "${DIRECT}"`] : [];
 }
 
+const PLACEHOLDER = /<(?:path|line)>/g;
+
+/** A shape that was copied and not filled in. */
+const placeholderProblems = (body) => [...new Set(body.match(PLACEHOLDER) ?? [])].map((found) => `it still holds the placeholder ${found}: write the real path and line, or take the sentence out`);
+
 function textProblems(body, { name, role }, ctx) {
   const lines = body.split('\n');
   const first = lines[0];
@@ -22,6 +27,7 @@ function textProblems(body, { name, role }, ctx) {
     ...(named ? [] : [`the first line must start with "${opening}", the name that map.yml gives, and go on with something that is not a letter`]),
     ...(lines.length > MAX_LINES ? [`it has ${lines.length} lines; the most is ${MAX_LINES}, the part for direct sessions included`] : []),
     ...directProblems(role, lines),
+    ...placeholderProblems(body),
     ...pathProblems(body, ctx),
   ];
 }
