@@ -55,8 +55,10 @@ error: report it and stop. The skill does the phase that `next` names, then asks
   An interruption can leave two phases in one tree: one commit, naming both.
   Before the first phase commit, a `CLAUDE.md` that the person changed is a
   stop. Anything else changed: stop.
-- Exit 0: if `gh pr list --head chore/onboarding --state open` finds a PR, give
-  its link and stop. Else section 8. Never a second PR.
+- Exit 0 and the person asked for a refresh or an add (`/onboard refresh <area>`,
+  `/onboard add <path>`): section 9, which is not a second run of this one. Else, if
+  `gh pr list --head chore/onboarding --state open` finds a PR, give its link and
+  stop. Else section 8. Never a second PR.
 
 ## 3. Survey (`next.action` is `start`)
 ```bash
@@ -190,24 +192,35 @@ The body, from `map.yml` and `contradicts` in `status --json`:
 
 For a repo that is onboarded and has moved on. Do section 1, cutting `chore/onboarding`
 again from the default branch when its PR was merged. Show the person
-`node .loopwright/loop/cli.mjs audit`, which writes nothing, then:
+`node .loopwright/loop/cli.mjs audit`, which writes nothing, then the one the
+person asked for, each in its own block:
 
 ```bash
 node .loopwright/loop/cli.mjs onboard refresh <area>
+```
+
+```bash
 node .loopwright/loop/cli.mjs onboard add <path> [--id <id>]
 ```
 
-Then sections 2 to 8, which ask for that area alone: its report, its check, its
-two personas. The mapper of a refresh also gets the old report of the area from
+An add also asks for `rest` again, because files may leave it: say so to the
+person. Then sections 2 to 8, which ask for that area alone: its report, its
+check, its two personas. The mapper of a refresh also gets the old report of the area from
 `map.yml` and the lines that `audit` printed for it: it keeps what still holds.
 A persona that the person changed is kept, with the proposal beside it.
 
-After an add, send one mapper to each other area, to look only for references to
-the new one, and pass each result on:
+After an add, `status` has `next.action` `links` and lists `next.scans`, each
+`{ area, to }`, until every scan came. Send one `area-mapper` (sonnet,
+read-only) for each, in one message. Give it the area's paths, the relations that
+`map.yml` already holds for it, the id and paths of the new area, and the output
+of `node .loopwright/loop/cli.mjs commands`; it looks only for references to the
+new area, and answers with this shape and not the full report of `area-mapper.md`.
+Each reply is passed on as it is; REFUSED lines go back to the same mapper, at
+most twice:
 
 ```bash
 cat <<'JSON' | node .loopwright/loop/cli.mjs onboard map --links <new> --input -
-{ "area": "<other area>", "relations": [] }
+{ "area": "<other area>", "relations": [ { "to": "<new>", "type": "<imports|published-by|consumes|exposed-by|shares-infra>", "detail": "<what it uses>", "evidence": "<path:line>" } ] }
 JSON
 ```
 

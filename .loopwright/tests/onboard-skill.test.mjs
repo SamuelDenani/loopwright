@@ -73,6 +73,19 @@ describe('refresh and add in /onboard', () => {
     expect(text).toMatch(/only relations to the new area/i);
   });
 
+  it('send a complete repo to section 9 when the person asked for it, and put refresh and add in two blocks', () => {
+    expect(text).toMatch(/Exit 0 and the person asked for a refresh or an add.*section 9/);
+    expect(read(SKILL)).toMatch(/```bash\nnode \.loopwright\/loop\/cli\.mjs onboard refresh <area>\n```\n\n```bash\nnode \.loopwright\/loop\/cli\.mjs onboard add/);
+    expect(text).toMatch(/An add also asks for `rest` again/);
+  });
+
+  it('name the scan by its next action, hand the mapper the relations of the area, and say the shape to send back', () => {
+    expect(text).toMatch(/`next\.action` `links` and lists `next\.scans`/);
+    expect(text).toMatch(/relations that `map\.yml` already holds for it/);
+    expect(text).toMatch(/not the full report of `area-mapper\.md`/);
+    expect(read(SKILL)).toMatch(/\{ "area": "<other area>", "relations": \[ \{ "to": "<new>", "type": .*"evidence": "<path:line>" \} \] \}/);
+  });
+
   it('end in one PR that the person merges, and keep the persona that a person changed', () => {
     expect(text).toMatch(/one PR, as in section 8/i);
     expect(text).toMatch(/a persona that the person changed is kept/i);
