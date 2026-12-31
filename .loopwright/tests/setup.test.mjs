@@ -9,6 +9,8 @@ const GH = `#!/usr/bin/env bash
 case "$*" in
   *nameWithOwner*) echo owner/repo ;;
   *defaultBranchRef*) echo main ;;
+  "variable list"*) echo "\${REVIEW:-}" ;;
+  "secret list"*) echo "\${SECRET:-}" ;;
   "label create"*) echo "$*" >> "$OUT/labels" ;;
   *protection*) [ -z "\${REFUSE:-}" ] || { echo "Upgrade to GitHub Pro (HTTP 403)" >&2; exit 1; }; cat > "$OUT/protection" ;;
 esac
@@ -58,6 +60,19 @@ describe('setup.sh', () => {
     spawnSync('git', ['-C', out, 'config', 'core.hooksPath', '.husky']);
     expect(setup({}).stdout).toMatch(/not active/);
     expect(hooksPath()).toBe('.husky');
+  });
+
+  it('does not ask for the review secret while the review is off, and says how to turn it on', () => {
+    const { status, stdout } = setup({});
+    expect(status).toBe(0);
+    expect(stdout).toMatch(/review off/);
+    expect(stdout).toContain('gh variable set CLAUDE_REVIEW --body on');
+    expect(stdout).not.toMatch(/MISSING/);
+  });
+
+  it('asks for the secret when the review is on and has none', () => {
+    expect(setup({}, { REVIEW: 'on' }).stdout).toMatch(/secret MISSING: CLAUDE_CODE_OAUTH_TOKEN/);
+    expect(setup({}, { REVIEW: 'on', SECRET: 'CLAUDE_CODE_OAUTH_TOKEN' }).stdout).toMatch(/review on/);
   });
 
   it('finishes and says what is missing when the plan has no branch protection', () => {
