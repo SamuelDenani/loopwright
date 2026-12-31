@@ -133,7 +133,7 @@ of them bear directly on the mechanics above:
 
 | Piece | Where |
 |---|---|
-| Execution agents (planner / coder / reviewer) | `.claude/agents/` |
+| Execution agents (planner / coder / reviewer / investigator) | `.claude/agents/` |
 | Refinement agents (boundary-reviewer / set-reviewer / sub-issue-reviewer) | `.claude/agents/` |
 | Skills (grill-rfc / execute-issue / babysit-pr) | `.claude/skills/` |
 | CLI: this repo's commands and shortcut spellings, the ledger, what may start | `.loopwright/loop/cli.mjs` |

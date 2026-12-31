@@ -140,7 +140,7 @@ describe('the section for a repo with no gate', () => {
 });
 
 describe('the method that every shipped agent holds', () => {
-  it.each(['coder', 'planner', 'reviewer'])('%s lets the method win over a persona, and never opens another agent', (name) => {
+  it.each(['coder', 'planner', 'reviewer', 'investigator'])('%s lets the method win over a persona, and never opens another agent', (name) => {
     const text = read(`.claude/agents/${name}.md`).replace(/\s+/g, ' ');
     expect(text).toMatch(/method wins/);
     expect(text).toMatch(/never opens? or ends? another agent/i);

@@ -31,7 +31,9 @@ were opened.
 
 Your prompt may carry, after your brief and before how to answer, what the ledger records: the findings and the
 criteria that the last review of your step, or the last branch reviews, did not
-find met. Those are what you fix. If the step text says that an agent before you
+find met, and the cause that an investigation found, with how it saw the failure
+and what it ruled out. Those are what you fix. A cause that proves wrong is not
+worked around: stop and say so. If the step text says that an agent before you
 left uncommitted edits, read them with `git diff` and keep or undo each one.
 
 For fix requests (gate blockers, review findings): reproduce the problem

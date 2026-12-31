@@ -4,7 +4,7 @@ import { MAP, TRACKED, briefOf, problemsOf, without } from './brief-support.mjs'
 
 const check = (input) => checkBrief(input, { map: MAP, tracked: TRACKED });
 const STEP = { n: 2, of: 3, text: 'Take the card off the total.' };
-const asCoder = (fields) => ({ ...without(briefOf('coder'), 'step'), ...fields });
+const asCoder = (fields) => ({ ...without(briefOf('coder'), 'step'), finding: 'The gate is red', ...fields });
 
 describe('step or fix, for a coder', () => {
   it('carries exactly one of them: both, or neither, are refused', () => {

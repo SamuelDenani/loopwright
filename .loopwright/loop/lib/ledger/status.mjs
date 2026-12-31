@@ -1,4 +1,6 @@
 /** What `loop status` says: a view of the state, as data, and the same in words. */
+import { oneLine } from '../fields.mjs';
+import { findingsOf } from './cause.mjs';
 
 const WHAT = { branch: 'branch review', fix: 'fix', planner: 'the plan' };
 
@@ -14,7 +16,7 @@ function stoppedOf({ status, rounds }) {
 export function viewOf({ state, torn }, { rfc, file }) {
   const tasks = Object.values(state.tasks).map((task) => {
     const { id, title, status, waitsOn, closedBlockers, open, asks, rounds, review, merged, closed } = task;
-    return { id, title, status, waitsOn, closedBlockers, open, asks, rounds, review, merged, closed, stopped: stoppedOf(task) };
+    return { id, title, status, waitsOn, closedBlockers, open, asks, rounds, review, merged, closed, stopped: stoppedOf(task), findings: findingsOf(state, task) };
   });
   return {
     rfc, base: state.base, ledger: file, tasks,
@@ -49,11 +51,17 @@ function reviewLines({ approved, toReview, changes }) {
   ];
 }
 
+/** One finding: the line to copy into a brief, then each dispatch sent for it with its cause. */
+const findingLine = ({ line, dispatches }) => `  finding "${line}": ${dispatches.map(({ dispatch, outcome, cause }) => (
+  `${dispatch} ${outcome ?? 'open'}, ${cause ? `cause "${oneLine(`${cause.at}: ${cause.what}`)}"` : 'no cause'}`
+)).join('; ')}`;
+
 function taskLines(task, now) {
   return [
     `#${task.id} ${task.title ?? '(no tasks line has it)'}: ${task.status}${ending(task)}`,
     ...task.open.flatMap((one) => [`  ${one.dispatch} ${one.label}: ${one.work}, ${one.model}, since ${one.since} (${ago(one.since, now)})`, `    prompt: ${one.prompt}`]),
     ...(task.stopped ? [`  stopped after ${task.stopped}`] : []),
+    ...task.findings.map(findingLine),
     ...reviewLines(task.review),
     ...task.asks.filter(({ outcome }) => outcome === 'blocked').map(({ dispatch, text }) => `  ${dispatch} is blocked, it waits for: ${inside(text, '    ')}`),
     ...task.rounds.filter(({ replacedBy }) => replacedBy).map(({ dispatch, replacedBy }) => `  ${dispatch} was replaced by ${replacedBy}`),

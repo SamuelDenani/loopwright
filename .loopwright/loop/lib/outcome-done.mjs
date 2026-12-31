@@ -28,8 +28,12 @@ export const DONE = {
   investigator: {
     shape: { cause: objectOf({ at: text, what: text }), reproduced: flag, ruledOut: listOf(RULED_OUT, 1) },
     example: { cause: { at: '<file:line>', what: '<what is wrong there>' }, reproduced: true, ruledOut: [{ alternative: '<what else it could be>', check: '<how you ruled it out>' }] },
+    rule: 'reproduced has to be true: what you cannot reproduce comes back blocked, with waitsFor saying what it waits for. ruledOut is each alternative you checked and how.',
   },
 };
+
+/** A cause that was never seen to fail is a guess: the investigation comes back blocked instead. */
+const NOT_SEEN = 'answer.reproduced is false: a cause that was not reproduced is a guess, and what cannot be reproduced comes back blocked, with waitsFor saying what it waits for';
 
 /** A verdict has to agree with the criteria beside it. */
 function verdictProblems({ verdict, findings = [], criteria = [] }) {
@@ -43,5 +47,6 @@ function verdictProblems({ verdict, findings = [], criteria = [] }) {
 export function checkDone(input, role) {
   const result = objectOf({ ...COMMON, ...DONE[role].shape })(input, 'answer');
   const verdict = role === 'reviewer' && !result.bad.some((field) => ['verdict', 'findings', 'criteria'].includes(field)) ? verdictProblems(result.value) : [];
-  return { errors: [...result.errors, ...verdict], value: result.value };
+  const unseen = role === 'investigator' && result.value.reproduced === false ? [NOT_SEEN] : [];
+  return { errors: [...result.errors, ...verdict, ...unseen], value: result.value };
 }

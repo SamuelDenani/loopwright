@@ -43,7 +43,7 @@ describe('the model of each role', () => {
     expect(readFileSync(file(role), 'utf8')).toMatch(new RegExp(`^model: ${MODELS[role]}\\s*$`, 'm'));
   });
 
-  it('is checked for every role whose agent is shipped, which is all but the investigator until it is', () => {
-    expect(ROLES.filter((role) => !present.includes(role)).filter((role) => role !== 'investigator')).toEqual([]);
+  it('is checked for every role: each has its agent shipped', () => {
+    expect(ROLES.filter((role) => !present.includes(role))).toEqual([]);
   });
 });

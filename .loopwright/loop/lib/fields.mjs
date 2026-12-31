@@ -15,6 +15,8 @@ const BREAK = new RegExp(`[${BREAK_SET}]`);
 export const BREAKS = new RegExp(`\\r\\n|[${BREAK_SET}]`, 'g');
 /** One line, whatever the text had: each run of line breaks, and the spaces around it, is one space. */
 export const oneLine = (text) => String(text).replace(new RegExp(`\\s*(?:\\r\\n|[${BREAK_SET}])+\\s*`, 'g'), ' ').trim();
+/** What makes two lines the same finding or the same cause: the case, the spacing, the form of a letter, and a stop at the end do not. */
+export const squash = (text) => text.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').replace(/[\s.,;:!?]+$/, '').trim();
 export const hasBreak = (text) => BREAK.test(text);
 /** Text that is one line in whatever prints it: a break in it could start a part of the prompt. A break at its start or end is trimmed with the spaces. */
 export const line = (value, where) => {
@@ -26,6 +28,15 @@ export const lines = (value, where) => {
   const checked = text(value, where);
   return checked.errors.length > 0 ? checked : ok(checked.value.replace(/\r\n?/g, '\n'));
 };
+/** One line, or a list of at least one, none twice by `squash`. */
+export function lineOrLines(value, where) {
+  if (!Array.isArray(value)) return line(value, where);
+  const checked = listOf(line, 1)(value, where);
+  if (checked.errors.length > 0) return checked;
+  const keys = checked.value.map(squash);
+  const twice = [...new Set(checked.value.filter((_, at) => keys.indexOf(keys[at]) !== at))];
+  return twice.length === 0 ? checked : { errors: [`${where}: ${twice.map((one) => `"${one}"`).join(', ')} is there twice`], value: undefined };
+}
 export const count = (value, where) => (Number.isInteger(value) && value > 0 ? ok(value) : no(`${where} must be a whole number above zero`));
 export const flag = (value, where) => (typeof value === 'boolean' ? ok(value) : no(`${where} must be true or false`));
 export const oneOf = (...options) => (value, where) => (options.includes(value) ? ok(value) : no(`${where} must be ${options.join(' or ')}`));

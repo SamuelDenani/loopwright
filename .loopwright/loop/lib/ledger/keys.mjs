@@ -21,6 +21,14 @@ export const sameWork = (a, b, byId) => a.task === b.task && a.role === b.role &
 
 export const outcomeOf = (dispatch) => dispatch.returned?.answer.outcome ?? null;
 
+/** Why a dispatch did not come back done, or null when it did. */
+export function notDone(dispatch) {
+  const outcome = outcomeOf(dispatch);
+  if (outcome === 'done') return null;
+  if (dispatch.replacedBy) return `it was replaced by ${dispatch.replacedBy}`;
+  return outcome === null ? 'it is still open' : `it came back ${outcome}`;
+}
+
 /** Out, and nobody has taken its place. */
 export const isOpen = (dispatch) => dispatch.returned === null && !dispatch.replacedBy;
 

@@ -74,13 +74,13 @@ describe('the findings of the last review of a step, whatever coders came after 
     await returns(root, 'd1', CODER_DONE);
     await dispatchOf(root, reviewBrief(['d1']));
     await returns(root, 'd2', reviewDone('changes', { findings: ['The branch drops the fee.'] }));
-    const fix = briefOf('coder', { step: undefined, fix: 'Put the fee back.' });
+    const fix = briefOf('coder', { step: undefined, fix: 'Put the fee back.', finding: 'The fee is gone' });
     await dispatchOf(root, fix);
     await returns(root, 'd3', CODER_DONE);
-    expect(await prompt(root, { ...fix, fix: 'Put the fee back, again.' })).toContain('The last branch review of checkout (d2) asked for changes. Its findings:\n> The branch drops the fee.');
+    expect(await prompt(root, { ...fix, fix: 'Put the fee back, again.', finding: 'The fee is gone again' })).toContain('The last branch review of checkout (d2) asked for changes. Its findings:\n> The branch drops the fee.');
     await dispatchOf(root, reviewBrief(['d1', 'd3']), '--reason', 'Fixed.');
     await returns(root, 'd5', reviewDone('approved'));
-    expect(await prompt(root, { ...fix, fix: 'Once more.' }, '--reason', 'Again.')).not.toContain('asked for changes');
+    expect(await prompt(root, { ...fix, fix: 'Once more.', finding: 'The fee is gone once more' }, '--reason', 'Again.')).not.toContain('asked for changes');
   });
 });
 
@@ -107,7 +107,7 @@ describe('the findings of a review of two steps at once, and of two areas (3)', 
     await returns(root, 'd2', reviewDone('changes', { findings: ['Checkout drops the fee.'] }));
     await dispatchOf(root, reviewBrief(['d1'], { area: 'catalog', paths: ['src/catalog/price.ts'] }));
     await returns(root, 'd3', reviewDone('changes', { findings: ['Catalog lists no price.'] }));
-    const text = await prompt(root, briefOf('coder', { step: undefined, fix: 'Fix both.' }));
+    const text = await prompt(root, briefOf('coder', { step: undefined, fix: 'Fix both.', finding: 'Both drop it' }));
     expect(text).toContain('The last branch review of checkout (d2) asked for changes. Its findings:\n> Checkout drops the fee.');
     expect(text).toContain('The last branch review of catalog (d3) asked for changes. Its findings:\n> Catalog lists no price.');
   });
@@ -115,6 +115,6 @@ describe('the findings of a review of two steps at once, and of two areas (3)', 
   it('are not those of a step review, for a fix', async () => {
     const root = await registered();
     await stepAskedChanges(root);
-    expect(await prompt(root, briefOf('coder', { step: undefined, fix: 'Fix the gate.' }))).not.toContain('asked for changes');
+    expect(await prompt(root, briefOf('coder', { step: undefined, fix: 'Fix the gate.', finding: 'The gate is red' }))).not.toContain('asked for changes');
   });
 });
