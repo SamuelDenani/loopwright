@@ -79,7 +79,7 @@ describe('replay', () => {
       if (one.ref === 's-2') throw new TrackerError('The board does not know that task.', 1);
     });
     expect([applied, done.stopped, lines(ctx)]).toEqual([['s-1', 's-2', 's-3'], null, []]);
-    expect(done.report.find((line) => line.includes('s-2'))).toMatch(/^dropped: comment s-2: The board does not know that task\.$/);
+    expect(done.report.find((line) => line.includes('s-2'))).toMatch(/^dropped: comment s-2: The board does not know that task\. It is kept in .*\.dropped\.jsonl\.$/);
   });
 
   it('on a failure that is neither, keeps the entry and stops, so that nothing is lost', async () => {

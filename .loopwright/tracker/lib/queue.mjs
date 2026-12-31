@@ -1,10 +1,11 @@
 // Changes that wait for a board that is down: one JSON object per line in ~/.loopwright/tracker/queue/<owner>--<repo>.jsonl,
 // appended and replayed under a lock, so that two processes never write at once and a crash replays at most one entry again.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { TrackerError } from './errors.mjs';
 import { MERGE_STANDS } from './refusals.mjs';
 import { repoName } from './repo.mjs';
+import { createWhole } from './whole-file.mjs';
 
 const COMMANDS = ['comment', 'pr', 'block', 'finish'];
 const WAIT_MS = 60_000;
@@ -39,7 +40,6 @@ const alive = (pid) => {
     return error.code === 'EPERM';
   }
 };
-// shortcut: a lock whose process died between creating it and writing its number reads as held, and the wait ends in exit 2 that says to delete it.
 const holder = (lock) => {
   try {
     return Number.parseInt(readFileSync(lock, 'utf8'), 10);
@@ -48,23 +48,12 @@ const holder = (lock) => {
   }
 };
 
-// A file made only if it is not there yet, holding the number of this process.
-function create(path) {
-  try {
-    writeFileSync(path, `${process.pid}\n`, { flag: 'wx', mode: 0o600 });
-    return true;
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-    return false;
-  }
-}
-
 // Only one process at a time looks at a lock whose process is gone, and it looks again before it removes it: renaming it away and putting it back,
 // as first designed, let a second process in whenever a third took the lock between the two (1 run in 10 with 8 processes).
 // shortcut: a process that dies inside this look leaves `<lock>.takeover` behind, and every wait ends in exit 2 that says to delete it.
 function takeOver(lock, dead) {
   const mutex = `${lock}.takeover`;
-  if (!create(mutex)) return;
+  if (!createWhole(mutex, `${process.pid}\n`)) return;
   try {
     if (holder(lock) === dead) rmSync(lock, { force: true });
   } finally {
@@ -73,32 +62,60 @@ function takeOver(lock, dead) {
 }
 
 function take(lock) {
-  if (create(lock)) return true;
+  if (createWhole(lock, `${process.pid}\n`)) return true;
   const pid = holder(lock);
   if (pid && !alive(pid)) takeOver(lock, pid);
   return false;
 }
 
-/** Runs `work` while this process alone holds `<file>.lock`. */
-export async function locked(ctx, file, work) {
+const WHY = { EACCES: 'it is not writable', EPERM: 'it is not writable', EROFS: 'it is read-only', ENOSPC: 'the disk is full', EFBIG: 'the file would grow too large', EISDIR: 'it is a folder', ENOTDIR: 'it is not a folder' };
+
+// A failure of the file system is exit 2 that names the path and says what did not happen: no raw system error reaches a person.
+function fileFailure(error, file, lost) {
+  if (!error?.syscall) return error;
+  return new TrackerError(`Cannot use ${error.path ?? file} (${WHY[error.code] ?? error.code}). ${lost} Make it writable or free some space, then run the command again.`, 2);
+}
+
+/** Runs `work` while this process alone holds `<file>.lock`. `lost` says what did not happen when the queue cannot be used. */
+export async function locked(ctx, file, work, lost = '') {
   const lock = `${file}.lock`;
-  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-  const until = Date.now() + (ctx.queueWaitMs ?? WAIT_MS);
-  while (!take(lock)) {
-    if (Date.now() > until) throw new TrackerError(`Another tracker command (process ${holder(lock)}) has held ${lock} for more than ${(ctx.queueWaitMs ?? WAIT_MS) / 1000} seconds. Wait for it to finish. If that process is not running, delete ${lock} (and ${lock}.takeover, if it is there) and run the command again.`, 2);
-    await sleep(20 + Math.random() * 30);
-  }
+  const wait = (ctx.queueWaitMs ?? WAIT_MS) / 1000;
+  const until = Date.now() + wait * 1000;
+  let held = false;
   try {
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+    while (!(held = take(lock))) {
+      if (Date.now() > until) throw new TrackerError(`Another tracker command (process ${holder(lock)}) has held ${lock} for more than ${wait} seconds. Wait for it to finish. If that process is not running, delete ${lock} (and ${lock}.takeover, if it is there) and run the command again. ${lost}`.trim(), 2);
+      await sleep(20 + Math.random() * 30);
+    }
     return await work();
+  } catch (error) {
+    throw fileFailure(error, file, lost);
   } finally {
-    if (holder(lock) === process.pid) rmSync(lock, { force: true });
+    // A lock that holds another process's number is not ours to remove.
+    if (held && holder(lock) === process.pid) rmSync(lock, { force: true });
+  }
+}
+
+// One write of one whole line; one that fails leaves the file as it was, not with half a line.
+function appendLine(file, line) {
+  const size = existsSync(file) ? statSync(file).size : 0;
+  try {
+    appendFileSync(file, line, { mode: 0o600 });
+  } catch (error) {
+    try {
+      truncateSync(file, size);
+    } catch (cut) {
+      throw new TrackerError(`Cannot write ${file} (${WHY[error.code] ?? error.code}), and it may now end in half a line (${WHY[cut.code] ?? cut.code}). Delete that last line by hand, then run the command again.`, 2);
+    }
+    throw error;
   }
 }
 
 export const appendEntry = (ctx, one) => {
   const file = queueFile(ctx);
-  // One write of one whole line.
-  return locked(ctx, file, async () => appendFileSync(file, `${JSON.stringify(one)}\n`, { mode: 0o600 }));
+  const lost = `The change was NOT queued.${one.command === 'finish' ? ` ${MERGE_STANDS}` : ''}`;
+  return locked(ctx, file, async () => appendLine(file, `${JSON.stringify(one)}\n`), lost);
 };
 
 function rewrite(file, entries) {
@@ -108,34 +125,45 @@ function rewrite(file, entries) {
 }
 
 const waiting = (file) => existsSync(file) && statSync(file).size > 0;
-const dropped = (one, error) => `dropped: ${what(one)}: ${error.message}${one.command === 'finish' && !error.message.includes(MERGE_STANDS) ? ` ${MERGE_STANDS}` : ''}`;
+const droppedFile = (file) => `${file.replace(/\.jsonl$/, '')}.dropped.jsonl`;
+const refused = (one, error) => `dropped: ${what(one)}: ${error.message}${one.command === 'finish' && !error.message.includes(MERGE_STANDS) ? ` ${MERGE_STANDS}` : ''}`;
+
+// An entry that the board refuses is kept, with the reason and the time: the text of a comment must not be lost. False when it could not be kept.
+function keep(ctx, file, one, error) {
+  const kept = droppedFile(file);
+  appendLine(kept, `${JSON.stringify({ ...one, reason: error.message, droppedAt: ctx.now().toISOString() })}\n`);
+  return `${refused(one, error)} It is kept in ${kept}.`;
+}
 
 /**
- * Applies the entries one by one, in order. A board that is down stops it, keeping that entry and what follows; one that refuses (exit 1) drops that entry and goes on.
- * Anything else stops it too, with the entry kept. `{ report, stopped }`: what was done, and the error that stopped it.
+ * Applies the entries one by one, in order. A board that is down stops it, keeping that entry and what follows; one that refuses (exit 1) drops that entry,
+ * keeps it in a file of its own, and goes on. Anything else stops it too, with the entry kept. `{ report, stopped }`: what was done, and the error that stopped it.
  */
 export async function replayQueue(ctx, apply) {
   const file = queueFile(ctx);
   if (!waiting(file)) return { report: [], stopped: null };
+  const lost = 'The queue was not replayed, so the command did not run either.';
   return locked(ctx, file, async () => {
     const pending = readEntries(file);
     const report = [];
     let stopped = null;
-    while (pending.length) {
+    while (pending.length && !stopped) {
       try {
-        await apply(pending[0], { replayed: true });
-        report.push(`replayed: ${what(pending[0])}`);
-      } catch (error) {
-        if (!(error instanceof TrackerError) || error.code !== 1) {
-          stopped = error;
-          break;
+        try {
+          await apply(pending[0], { replayed: true });
+          report.push(`replayed: ${what(pending[0])}`);
+        } catch (error) {
+          if (!(error instanceof TrackerError) || error.code !== 1) throw error;
+          // Kept before it is removed: a refused entry that could not be saved stays in the queue.
+          report.push(keep(ctx, file, pending[0], error));
         }
-        report.push(dropped(pending[0], error));
+        rewrite(file, pending.slice(1));
+        pending.shift();
+      } catch (error) {
+        stopped = fileFailure(error, file, 'It could not be saved or removed from the queue, so the replay stopped and it stays there.');
       }
-      pending.shift();
-      rewrite(file, pending);
     }
     if (pending.length) report.push(`waiting: ${pending.length} queued change(s) still wait for the board`);
     return { report, stopped };
-  });
+  }, lost);
 }

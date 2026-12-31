@@ -28,7 +28,32 @@ const run = (options) => new Promise((resolve) => {
 });
 
 const runAll = (here, mode, extra) => Promise.all(Array.from({ length: PROCESSES }, (_, worker) => run({ mode, ...here, worker, ...extra })));
+const readIfThere = (path) => {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+};
 const linesOf = (path) => (existsSync(path) ? readFileSync(path, 'utf8').split('\n').filter(Boolean) : []);
+
+describe('a lock between real processes', () => {
+  it('is never seen empty while processes take and release it, since it is born whole', async () => {
+    const here = machine();
+    mkdirSync(dirname(here.file), { recursive: true });
+    const running = runAll(here, 'exclusive', { count: 25 });
+    let empty = 0;
+    let reads = 0;
+    for (let again = true; again;) {
+      again = await Promise.race([running.then(() => false), new Promise((resolve) => setImmediate(() => resolve(true)))]);
+      const text = readIfThere(`${here.file}.lock`);
+      if (text !== null) reads += 1;
+      if (text === '') empty += 1;
+    }
+    expect([empty, reads > 0]).toEqual([0, true]);
+  });
+});
 
 describe('the queue between real processes (A4)', () => {
   it('several processes queueing long entries at once lose no line and cut none, and each one keeps its own order', async () => {
