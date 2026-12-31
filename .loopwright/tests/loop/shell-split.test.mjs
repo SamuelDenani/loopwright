@@ -20,6 +20,8 @@ describe('shellCommands, the commands of a line', () => {
     ['${VAR}, which is not a group', 'echo ${HOME}', [['echo', '${HOME}']]],
     ['a comment, up to the line break', "a 1 # it's; b 2\nc 3", [['a', '1'], ['c', '3']]],
     ["an ANSI-C quote: the $ is not part of the word", "$'a b' $\"c\" $x", [['a b', 'c', '$x']]],
+    ['a & at the very start', '& a 1', [['a', '1']]],
+    ['a backslash at the very end, in quotes and out', 'echo "a\\\n echo b\\', [['echo', 'a echo b\\']]],
     ['a # inside a word, which is no comment', 'echo a#b', [['echo', 'a#b']]],
   ])('%s', (_name, line, expected) => {
     expect(shellCommands(line)).toEqual(expected);

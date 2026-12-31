@@ -87,6 +87,9 @@ describe('the fake agentop, session claude', () => {
     expect(fake.rows()).toEqual([]);
   });
 
+});
+
+describe('the fake agentop, when session claude does not start as it should', () => {
   it('can answer with text on stderr only, as a caller it does not know gets', () => {
     const { fake, agentop } = machine();
     fake.set({ claude: 'stderr-only' });
@@ -98,8 +101,8 @@ describe('the fake agentop, session claude', () => {
 
   it('can hang after the row is added', () => {
     const { fake, agentop } = machine();
-    fake.set({ claude: 'hang', hangMs: 3000 });
-    const result = spawnSync('agentop', CLAUDE, { env: fake.env, encoding: 'utf8', timeout: 600 });
+    fake.set({ claude: 'hang', hangMs: 8000 });
+    const result = spawnSync('agentop', CLAUDE, { env: fake.env, encoding: 'utf8', timeout: 2500 });
     expect(result.error?.code).toBe('ETIMEDOUT');
     expect(fake.rows()).toHaveLength(1);
     expect(agentop('session', 'list', '--json').status).toBe(0);

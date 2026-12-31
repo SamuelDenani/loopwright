@@ -20,8 +20,9 @@ function endCommand(st, cur) {
   cur.words = [];
 }
 
+const oneOf = (chars, c) => c !== undefined && chars.includes(c);
 // The & of `2>&1` and `<&3` belongs to the redirection, and must not start a command.
-const isSeparator = (s, i) => SEPARATORS.has(s[i]) && !(s[i] === '&' && '<>'.includes(s[i - 1] ?? ''));
+const isSeparator = (s, i) => SEPARATORS.has(s[i]) && !(s[i] === '&' && oneOf('<>', s[i - 1]));
 
 function singleQuoted(st, cur) {
   const end = st.s.indexOf("'", st.i + 1);
@@ -41,24 +42,29 @@ function backticks(st, cur) {
 // In double quotes a backslash only escapes these.
 const ESCAPABLE = '$`"\\\n';
 
+function doubleStep(st, cur) {
+  const c = st.s[st.i];
+  const next = st.s[st.i + 1];
+  if (c === '`') return backticks(st, cur);
+  if (c === '$' && next === '(') {
+    st.i += 2;
+    return scan(st, true);
+  }
+  if (c === '\\' && oneOf(ESCAPABLE, next)) {
+    if (next !== '\n') append(cur, next);
+    st.i += 2;
+    return undefined;
+  }
+  append(cur, c);
+  st.i++;
+  return undefined;
+}
+
 function doubleQuoted(st, cur) {
   append(cur, '');
   st.i++;
-  while (st.i < st.s.length) {
-    const c = st.s[st.i];
-    if (c === '"') return void st.i++;
-    if (c === '`') backticks(st, cur);
-    else if (c === '$' && st.s[st.i + 1] === '(') {
-      st.i += 2;
-      scan(st, true);
-    } else if (c === '\\' && ESCAPABLE.includes(st.s[st.i + 1] ?? '')) {
-      if (st.s[st.i + 1] !== '\n') append(cur, st.s[st.i + 1]);
-      st.i += 2;
-    } else {
-      append(cur, c);
-      st.i++;
-    }
-  }
+  while (st.i < st.s.length && st.s[st.i] !== '"') doubleStep(st, cur);
+  st.i++;
 }
 
 function escaped(st, cur) {
@@ -67,21 +73,16 @@ function escaped(st, cur) {
   st.i += 2;
 }
 
-function readPart(st, cur) {
+// A blank ends the word, a $ in front of a quote ($'..', $"..") is dropped, and any other character is part of it.
+function plain(st, cur) {
   const c = st.s[st.i];
-  if (c === ' ' || c === '\t') {
-    st.i++;
-    endWord(cur);
-  } else if (c === "'") singleQuoted(st, cur);
-  else if (c === '"') doubleQuoted(st, cur);
-  else if (c === '`') backticks(st, cur);
-  else if (c === '\\') escaped(st, cur);
-  else if (c === '$' && `'"`.includes(st.s[st.i + 1] ?? '\n')) st.i++; // $'..' and $"..": the $ is not part of the word
-  else {
-    append(cur, c);
-    st.i++;
-  }
+  if (c === ' ' || c === '\t') endWord(cur);
+  else if (!(c === '$' && oneOf(`'"`, st.s[st.i + 1]))) append(cur, c);
+  st.i++;
 }
+
+const PARTS = { "'": singleQuoted, '"': doubleQuoted, '`': backticks, '\\': escaped };
+const readPart = (st, cur) => (PARTS[st.s[st.i]] ?? plain)(st, cur);
 
 // `<<[-] WORD`, `<<[-] 'WORD'` or `<<[-] "WORD"`. The body comes after the next line break.
 const DELIMITER = /^-?[ \t]*(?:'([^']*)'|"([^"]*)"|(\\?[^\s;&|()<>]+))/;

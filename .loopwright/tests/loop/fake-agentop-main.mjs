@@ -47,14 +47,18 @@ function endSession(state, id, args) {
   return { status: 0, stdout: args.includes('--json') ? json({ id, retired: true }) : `Killed ${id}.\n` };
 }
 
+function sessionVerb(state, [sub, ...rest], cwd) {
+  if (sub === 'claude') return startSession(state, rest, cwd);
+  if (sub === 'list' && rest.join(' ') === '--json') return listSessions(state);
+  if (sub === 'kill' && rest.length === 1) return endSession(state, rest[0], rest);
+  if (sub === 'retire' && rest.length === 2 && rest[1] === '--json') return endSession(state, rest[0], rest);
+  return undefined;
+}
+
 function answer(state, argv, cwd) {
-  const [verb, sub, ...rest] = argv;
-  if (argv.length === 1 && verb === '--version') return { status: 0, stdout: 'agentop v2.275.0\n' };
-  if (verb === 'session' && sub === 'claude') return startSession(state, rest, cwd);
-  if (verb === 'session' && sub === 'list' && rest.length === 1 && rest[0] === '--json') return listSessions(state);
-  const ends = { kill: rest.length === 1, retire: rest.length === 2 && rest[1] === '--json' };
-  if (verb === 'session' && ends[sub]) return endSession(state, rest[0], rest);
-  return { status: 2, stderr: `fake agentop: unknown arguments: ${argv.join(' ')}\n` };
+  if (argv.join(' ') === '--version') return { status: 0, stdout: 'agentop v2.275.0\n' };
+  const found = argv[0] === 'session' && sessionVerb(state, argv.slice(1), cwd);
+  return found || { status: 2, stderr: `fake agentop: unknown arguments: ${argv.join(' ')}\n` };
 }
 
 /** Runs one call of the fake, and returns what the program is to do: print, exit, and maybe hang for a while. */
