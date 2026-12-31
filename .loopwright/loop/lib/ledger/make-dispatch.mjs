@@ -14,7 +14,7 @@ const fail = (problems) => ({ problems });
 function eventOf({ ctx, id, prompt, built, reason, head }) {
   const { brief, area, others, model } = built.checked;
   return {
-    type: 'dispatch', at: ctx.now.toISOString(), id, task: brief.task, role: brief.role, step: brief.step, fix: brief.fix, scope: brief.scope, reviews: brief.reviews,
+    type: 'dispatch', at: ctx.now.toISOString(), id, task: brief.task, role: brief.role, step: brief.step, fix: brief.fix, finding: brief.finding, investigation: brief.investigation, cause: brief.cause, scope: brief.scope, reviews: brief.reviews,
     area, others, persona: built.persona, model, modelReason: brief.modelReason, reason, paths: brief.paths, criteria: brief.criteria.map(({ id: one }) => one), head, prompt,
   };
 }

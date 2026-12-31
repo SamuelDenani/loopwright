@@ -1,15 +1,9 @@
 /** What the ledger refuses in a dispatch: work that is not there, that is over, that is repeated, or a review of what cannot be reviewed. */
 import { problem } from './checks.mjs';
-import { dispatchOf, keyOf, outcomeOf, twinOf } from './keys.mjs';
+import { checkCause } from './cause.mjs';
+import { dispatchOf, keyOf, notDone, twinOf } from './keys.mjs';
 
 const says = (what) => problem('dispatch', what);
-
-function notDone(named) {
-  const outcome = outcomeOf(named);
-  if (outcome === 'done') return null;
-  if (named.replacedBy) return `it was replaced by ${named.replacedBy}`;
-  return outcome === null ? 'it is still open' : `it came back ${outcome}`;
-}
 
 function reviewsOf(state, event) {
   return (event.reviews ?? []).flatMap((id) => {
@@ -51,7 +45,7 @@ export function checkWork(state, event) {
 
 /** The work, and then whether it is being done or is done already, which only a reason allows. */
 export function checkDispatch(state, event) {
-  const found = checkWork(state, event);
+  const found = [...checkWork(state, event), ...checkCause(state, event)];
   if (found.length > 0 || event.reason !== undefined) return found;
   const task = state.tasks[event.task];
   const twin = twinOf(state, event);

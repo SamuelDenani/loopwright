@@ -65,6 +65,7 @@ export function run(argv, ctx) {
   if (where.error) return problem(where.error);
   const { value, error } = parseJson(readInput(input, ctx));
   if (error) return problem(error.replace('the input', 'the brief'));
+  if (value?.investigation !== undefined) return problem('investigation is the id of a dispatch of the ledger, which loop brief has none of: use loop ledger dispatch, or give the cause in cause');
   const built = assemble(ctx, map, value);
   if (built.problems) return refused(built.problems);
   if (out === null) return { code: 0, out: built.prompt };

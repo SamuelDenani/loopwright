@@ -44,7 +44,7 @@ describe('a coder sent for a fix (1)', () => {
     await returns(root, 'd1', CODER_DONE);
     await dispatchOf(root, reviewBrief(['d1']));
     await returns(root, 'd2', reviewDone('changes', { findings: ['The branch drops the fee.'], criteria: [MISS('A1', 'FAIL: no fee')] }));
-    const text = await prompt(root, briefOf('coder', { step: undefined, fix: 'Put the fee back.' }));
+    const text = await prompt(root, briefOf('coder', { step: undefined, fix: 'Put the fee back.', finding: 'The fee is gone' }));
     expect(text).toContain('The last branch review of checkout (d2) asked for changes. Its findings:\n> The branch drops the fee.');
     expect(text).toContain('Criteria it did not find met:\n> A1: ran `go test -run A1` and saw FAIL: no fee');
   });
