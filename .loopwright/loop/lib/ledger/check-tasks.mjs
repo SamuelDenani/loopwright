@@ -3,7 +3,9 @@ import { problem } from './checks.mjs';
 import { readTask, shown } from './ids.mjs';
 
 const says = (what) => problem('tasks', what);
-const same = (a, b) => JSON.stringify([a.title, a.paths, a.blockedBy, a.criteria, a.labels]) === JSON.stringify([b.title, b.paths, b.blockedBy, b.criteria, b.labels]);
+const unchanged = (a, b) => JSON.stringify([a.title, a.paths, a.blockedBy, a.criteria, a.labels]) === JSON.stringify([b.title, b.paths, b.blockedBy, b.criteria, b.labels]);
+// A text counts once both sides have one: a task that was registered with none may get its text.
+const same = (a, b) => unchanged(a, b) && (a.textHash == null || b.textHash == null || a.textHash === b.textHash);
 
 /** The ids of the first circle that the graph (`id => [blockers]`) has, in order and closed, or null. */
 function circleIn(graph) {

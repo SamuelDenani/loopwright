@@ -10,7 +10,7 @@ describe('ruling', () => {
     const root = await registered();
     await dispatchOf(root, coderBrief());
     for (const body of [RULING, { ...RULING, task: undefined, dispatch: 'd1' }, { ...RULING, task: undefined }]) expect((await ledger(root, 'ruling', body)).code).toBe(0);
-    expect(eventsOf(root).slice(2).map(({ type: _type, at: _at, ...rest }) => rest)).toEqual([RULING, { ...RULING, task: undefined, dispatch: 'd1' }, { ...RULING, task: undefined }].map((one) => JSON.parse(JSON.stringify(one))));
+    expect(eventsOf(root).slice(3).map(({ type: _type, at: _at, ...rest }) => rest)).toEqual([RULING, { ...RULING, task: undefined, dispatch: 'd1' }, { ...RULING, task: undefined }].map((one) => JSON.parse(JSON.stringify(one))));
   });
 
   it.each([

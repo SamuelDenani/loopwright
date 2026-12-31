@@ -242,9 +242,33 @@ Exit codes: 0, 1 refused, 2 for an event that does not exist, no `--rfc` or no
 #### `loop ledger tasks`
 
 Registers the approved set: id, title, paths, `blockedBy` and criteria of each
-task, and the `base` branch its PRs go into.
+task, and the `base` branch its PRs go into. A task may also carry `text`, its body
+as `tracker text` prints it: the ledger keeps only its hash, which an approval
+covers. The ledger never calls the tracker, so a text that somebody changed there
+shows only when the skills register the set again from `tracker text`, which they
+do at the start of each run, a resumed one too, and `/babysit-pr` before it dispatches anything.
 Exit codes: 0, 1 for a set the ledger refuses (an empty list, a blocker that is
 nowhere, a circle of blockers, a task that is done being changed).
+
+#### `loop ledger approval`
+
+Records who approved the text of a task, or who accepted a plan. A task takes
+`{ "task", "by", "who", "where" }` and a plan `{ "dispatch", "by", "who", "where" }`,
+exactly one of `task` and `dispatch`, where the dispatch is a planner that came
+back `done`. `by` is `person` or `agent` and has no default; `who` is their GitHub login,
+not their name, since the PR body may be public;
+`where` says how it came about, in the words of whoever gave it ("answered in the
+/grill-rfc session, 2026-12-31"). An agent that approves because the person told
+it to is `by: agent`, with that instruction in `where`. The command cannot check
+who approved: `loop pr-body` shows it as it was reported. The ledger works out
+the hash of the title, paths, criteria and text of the task, and a body that
+brings one is refused. Only the last approval of a task counts.
+A dispatch, for any role, is refused for a task with no approval, or whose title,
+paths, criteria or text changed after it (not its `blockedBy` or labels), and
+the line says to ask the person and record it here. A ledger from before this
+event reads as before: its tasks wait for an approval.
+Exit codes: 0, 1 for a body with a gap (all of them at once), a task that is not
+registered or has ended, or a dispatch that is not a planner that came back done.
 
 #### `loop ledger dispatch`
 
@@ -253,7 +277,8 @@ agent. Flags: `--reason <why>` to dispatch work that is open or done, and `--jso
 It refuses a second fix of one finding that names no new cause. The prompt of a
 branch review ends with what the coders and the step reviews of the task did not
 check: the reviewer checks each one, or repeats it in its own `notChecked`.
-Exit codes: 0, 1 for a task that is not registered or has ended, a dispatch that
+Exit codes: 0, 1 for a task that is not registered, has ended or has no approval of its
+current text, a dispatch that
 twins one that has not come back, or work that is open or done with no
 `--reason`. 2 for `--reason` or `--json` on another event.
 
@@ -291,7 +316,7 @@ Exit codes: 0, 1 for a task that is not registered or has ended already.
 ### `loop status`
 
 Who is on what in each task of an RFC, how many dispatches and fix rounds it has
-had, what is blocked, what waits on the person, and the rulings. With no `--rfc`, one line for each ledger of the repo.
+had, what is blocked, what waits on the person (a task with no approval of its current text has a line of its own), and the rulings. With no `--rfc`, one line for each ledger of the repo.
 Flags: `--rfc <N>`, `--json`.
 Exit codes: 0, also when there is no ledger. 2 for a `--rfc` that is not a
 number, or an extra argument.
@@ -327,7 +352,8 @@ registered), 2 with no `--rfc` or no `--task`.
 
 ### `loop pr-body`
 
-The criteria with what was run and seen, the rulings and what was not checked, as
+The approval of the task and the acceptance of its plan as they were recorded (an agent's is
+written as an agent's, never as a person's, and who and where are cut and quoted), the criteria with what was run and seen, the rulings and what was not checked, as
 Markdown between `<!-- loop pr-body -->` markers, for the body of a task PR. Run
 it in the worktree of the task. When `loop ready` would say yes, it lists only
 what the branch reviews left, because they were told what the coders and the step

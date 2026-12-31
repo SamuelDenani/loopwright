@@ -24,6 +24,11 @@ describe('loop pr-body', () => {
     expect(code).toBe(0);
     expect(out.split('\n')).toEqual([
       '<!-- loop pr-body -->',
+      '## Approval',
+      '',
+      '- Text and criteria: approved by a person, "octocat" ("answered in the /grill-rfc session, 2026-12-31").',
+      '- Plan: no plan.',
+      '',
       '## Criteria',
       '',
       '| Criterion | What I ran | What I saw | By |',
@@ -53,6 +58,11 @@ describe('loop pr-body, for a task with nothing on record', () => {
     expect(code).toBe(0);
     expect(out.split('\n')).toEqual([
       '<!-- loop pr-body -->',
+      '## Approval',
+      '',
+      '- Text and criteria: approved by a person, "octocat" ("answered in the /grill-rfc session, 2026-12-31").',
+      '- Plan: no plan.',
+      '',
       '## Criteria',
       '',
       '| Criterion | What I ran | What I saw | By |',

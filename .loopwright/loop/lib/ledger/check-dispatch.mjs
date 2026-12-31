@@ -1,5 +1,6 @@
 /** What the ledger refuses in a dispatch: work that is not there, that is over, that is repeated, or a review of what cannot be reviewed. */
 import { problem } from './checks.mjs';
+import { approvalProblems } from './approval.mjs';
 import { checkCause } from './cause.mjs';
 import { dispatchOf, keyOf, notDone, twinOf } from './keys.mjs';
 import { shown } from './ids.mjs';
@@ -33,7 +34,7 @@ function finished(task, event, key) {
   return found ? [found] : [];
 }
 
-/** What is wrong with the work itself: its task, its criteria and what it reviews. Needs nothing of the brief but what it says. */
+/** What is wrong with the work itself: its task and whether a person approved it, its criteria and what it reviews. Needs nothing of the brief but what it says. */
 export function checkWork(state, event) {
   const task = state.tasks[event.task];
   if (!task?.registered) return [says(`task ${shown(event.task)} is not registered: record the approved set with loop ledger tasks first`)];
@@ -41,7 +42,7 @@ export function checkWork(state, event) {
   if (ended) return [says(`task ${shown(task.id)} is ${ended}: nothing is dispatched on it`)];
   const own = task.criteria.map(({ id }) => id);
   const unknown = event.criteria.filter((id) => !own.includes(id)).map((id) => says(`criterion ${id} is not one of task ${shown(task.id)}, which has ${own.join(', ')}`));
-  return [...unknown, ...reviewsOf(state, event)];
+  return [...approvalProblems(task).map(says), ...unknown, ...reviewsOf(state, event)];
 }
 
 /** The work, and then whether it is being done or is done already, which only a reason allows. */

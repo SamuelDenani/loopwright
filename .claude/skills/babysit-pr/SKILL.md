@@ -60,7 +60,7 @@ A PR is a task's when its branch is `task/<N>-...` or its body has the line that
 `<N>` is the task, and its RFC is the `Parent RFC:` line that
 `node .loopwright/tracker/cli.mjs text <N>` prints, registered first by section 2 of
 `/execute-issue` if it has no ledger. A PR on `feat/rfc-<RFC>-...` is the RFC's own
-PR, no task's. Any other PR has none. On each tick,
+PR, no task's. Any other PR has none. Before it dispatches anything on a task, register the tasks again as section 2 of `/execute-issue` says. Any dispatch may be refused for a task with no approval of its current text: ask the person and record it as that section says; with nobody there (under `/loop`), report the task as waiting for the person and do not ask again on each tick. On each tick,
 `node .loopwright/tracker/cli.mjs renew <RFC>` for the RFC of a task's PR, as in
 section 4 of `/execute-issue`.
 

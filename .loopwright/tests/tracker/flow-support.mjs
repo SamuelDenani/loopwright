@@ -16,6 +16,9 @@ const skill = (name) => read(`.claude/skills/${SKILL[name]}/SKILL.md`);
 /** The fields of a task in the JSON example of section 2 of /execute-issue: a flow registers those and no others. */
 export const fieldsOfExample = () => Object.keys(JSON.parse(/```json\n(\{ "base"[^]*?)\n```/.exec(skill('execute'))[1]).tasks[0]);
 
+/** The keys of the body of `ledger approval` that /grill-rfc names: the flow records those and no others. */
+export const fieldsOfApproval = () => /ledger approval[^]*?`\{ ((?:"\w+"(?:, )?)+) \}`/.exec(skill('grill'))[1].match(/\w+/g);
+
 /** What the header of /babysit-pr says to do when a command exits 3, from its own text: the commands that stop it, and those it goes on from. */
 export function atExit3() {
   const clauses = /exits 3([^]*?)\n\n/.exec(skill('babysit'))[1].replace(/\s+/g, ' ').split(';');

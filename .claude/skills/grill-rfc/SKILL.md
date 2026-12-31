@@ -393,6 +393,10 @@ node .loopwright/tracker/cli.mjs write <N> --body-file refined.md
 
 The text is what `/execute-issue`'s planner reads: a stale breakdown misleads it.
 
+Then register the set as section 2 of `/execute-issue` does, `text` included, with `node .loopwright/loop/cli.mjs ledger tasks --rfc <N> --input <file>`, and record who approved it, once per task: `node .loopwright/loop/cli.mjs ledger approval --rfc <N> --input <file>` with
+`{ "task", "by", "who", "where" }`. `by` is `person`, `who` their GitHub login, not their name (a PR body may be public), and `where` their own words of approval. If the person told you to approve for them, `by` is `agent` and `where` quotes that instruction: a session
+that may act alone is not that instruction.
+
 `write` and `add-task` may leave the text in the repo. When
 `git status --porcelain docs/rfcs` prints something: on the default branch,
 `git switch -c feat/rfc-<N>-<slug>` first (`<slug>` is the name of the `docs/rfcs/<slug>` folder; never commit it there), commit that

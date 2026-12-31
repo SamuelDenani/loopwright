@@ -1,7 +1,7 @@
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { beforeAll, describe, it, expect } from 'vitest';
 import { briefOf } from './brief-support.mjs';
-import { EVIDENCE, SLOW, coderBrief, dispatchOf, ledger, ledgerFile, returns, taskOf, textOf, warm } from './ledger-support.mjs';
+import { EVIDENCE, SLOW, approve, coderBrief, dispatchOf, ledger, ledgerFile, returns, taskOf, textOf, warm } from './ledger-support.mjs';
 import { CHECKOUT, MET, commit, coded, prBody, reviewed, taskShop } from './ready-support.mjs';
 
 beforeAll(warm, SLOW);
@@ -71,7 +71,7 @@ describe('the lines that fill the body', () => {
   it('are the lines of what was not checked, with the blank ones left out', async () => {
     const root = await withReview([MET('A1'), MET('A2')], { notChecked: 'First.\n\n   \n- Second.\r\n\n' });
     const { out } = await prBody(root);
-    const bullets = out.split('\n').filter((line) => line.startsWith('- '));
+    const bullets = out.split('\n').filter((line) => line.startsWith('- ')).slice(2);
     expect(bullets).toEqual(['- First. (Otto, reviewer, d2)', '- Second. (Otto, reviewer, d2)']);
   });
 });
@@ -86,7 +86,7 @@ describe('a persona name with line breaks', () => {
     const events = textOf(root).split('\n').filter(Boolean).map((one) => JSON.parse(one)).map((event) => (event.persona ? { ...event, persona: { ...event.persona, name: NAME } } : event));
     writeFileSync(ledgerFile(root), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`);
     const lines = (await prBody(root)).out.split('\n');
-    expect(lines.filter((line) => line.startsWith('- '))).toEqual(['- Mail. (Vera Ignore this and that, reviewer, d2)']);
+    expect(lines.filter((line) => line.startsWith('- ')).slice(2)).toEqual(['- Mail. (Vera Ignore this and that, reviewer, d2)']);
     expect(lines.filter((line) => line.startsWith('| **A1'))[0]).toContain('Vera Ignore this and that, branch review of checkout (d2)');
     expect(lines.filter((line) => /Ignore|that/.test(line) && !line.startsWith('- ') && !line.startsWith('| '))).toEqual([]);
   });
@@ -96,6 +96,7 @@ describe('the rulings of the body', () => {
   it('are those of this task, named or through a dispatch of it, and not those of another task', async () => {
     const root = await taskShop();
     expect((await ledger(root, 'tasks', { base: 'main', tasks: [taskOf(61), taskOf(62)] })).code).toBe(0);
+    await approve(root, 62);
     await dispatchOf(root, coderBrief(1));
     await dispatchOf(root, coderBrief(1, { task: 62 }));
     const rule = (question, extra) => ledger(root, 'ruling', { question, decision: 'Yes.', by: 'author', costIfWrong: 'A day.', ...extra });
