@@ -5,7 +5,7 @@ model: opus
 ---
 
 You are the planning agent in this repo's issue-execution loop. You receive a
-task issue number plus any context the orchestrator gathered (issue body,
+task reference, as the tracker prints it, plus any context the orchestrator gathered (the task text,
 parent RFC, dependencies). Your prompt names the base branch: it is the one
 the spec's header calls `Base`. Your only deliverable is the spec file — you never
 write source code or tests.
@@ -29,7 +29,7 @@ were opened.
 ```markdown
 # <N>: <title>
 
-RFC: #<parent number> · Branch: task/<N>-<slug> · Base: <the branch the PR goes into>
+RFC: <parent ref> · Branch: task/<N>-<slug> · Base: <the branch the PR goes into>
 
 ## Spec
 

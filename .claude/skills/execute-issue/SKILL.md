@@ -39,7 +39,7 @@ node .loopwright/loop/cli.mjs onboard status
 - Exit 1: say what `status` lists as missing, and start `/onboard`. Do nothing
   of this skill until it is complete.
 
-Then ask which tracker is in use, and tell the person the line it prints:
+Then tell the person the line that says which tracker is in use:
 
 ```bash
 node .loopwright/tracker/cli.mjs which
@@ -52,7 +52,7 @@ node .loopwright/tracker/cli.mjs show <N>
 node .loopwright/tracker/cli.mjs text <ref>
 ```
 
-`text` prints the body of `<ref>`: call it for each task that you need. `kind`
+`text <ref>` prints the body of `<ref>`, `<N>` or the `ref` of an entry of `tasks`: call it for each task you need. With `docs/rfcs/` holding the RFC's text, the coordinator's checkout is on the RFC's feature branch, up to date with origin (`text` says so at exit 1 otherwise). `kind`
 `rfc`: the RFC is `<N>`, and its `tasks` have their `state`, `labels` and `blockedBy`
 (an entry with `landing` is no task: leave it out). `kind` `task`: the RFC is its
 `parent`, and this run is that one task. Neither, or a task with no parent: stop and report.
@@ -92,13 +92,13 @@ Resuming, in a fresh session or after a compaction:
 
 Skip when `status` lists every task of `show` that is not done. Otherwise record the approved set
 that `/grill-rfc` wrote: `paths` from the `Paths:` line or the Paths field of the form (each path
-in backticks, which come off), `criteria` from the `**A<n>**` lines, `blockedBy`
-from the `blockedBy` of `show`, `id` the `ref` (a whole number is a number). A blocker in another repository
-(`owner/repo#5`) has no place in the ledger: while it is open its task does not start, and the person is told.
+in backticks, which come off), `criteria` from the `**A<n>**` lines, `labels` from `show`, `blockedBy` the `ref` of each
+entry of the `blockedBy` of `show`, `id` the `ref` (a whole number is a number). A task with a blocker in another repository
+(`owner/repo#5`) is left out while it is open, and so is each task that depends on it, until it is registered; the person is told.
 
 ```json
 { "base": "<branch>", "tasks": [{ "id": 61, "title": "...", "paths": ["dir/**"], "blockedBy": [60],
-  "criteria": [{ "id": "A1", "action": "...", "effect": "...", "check": "..." }] }] }
+  "labels": [], "criteria": [{ "id": "A1", "action": "...", "effect": "...", "check": "..." }] }] }
 ```
 
 `base` is the branch that task PRs go into: the feature branch
@@ -117,7 +117,7 @@ A task with no `Paths:` line is registered with `paths: []`, and so runs alone.
 A task that is already done (a blocker too) is registered, then recorded
 with `node .loopwright/loop/cli.mjs ledger merged --rfc <RFC> --input <file>`
 (`{ "task", "pr", "commit", "files" }`, found with
-`gh pr list --state merged --search "#<N>" --json number,mergeCommit` ; `commit` is
+`gh pr list --state merged --search "#<N>" --json number,mergeCommit`; `commit` is
 `mergeCommit.oid`, `files` as /babysit-pr rule 1), to free what it blocks. `/execute-issue <task>` with no
 ledger registers that task alone, under its RFC; if a blocker of it is open,
 stop and report; never leave an edge out to get past a refusal.
@@ -139,14 +139,13 @@ lead with the task, RFC and base. Keep a native task (TaskCreate) per task and s
 for the person's view; `status` is the record.
 
 ```bash
+node .loopwright/tracker/cli.mjs start <N>
 git fetch origin
 git worktree add <folder outside the checkout> -b task/<N>-<slug> origin/<base>
 npm ci --prefix .loopwright    # in the worktree, once
-node .loopwright/tracker/cli.mjs start <N>
 ```
 
-`start` exit 1: somebody else has the task, it does not start, tell the person.
-Exit 3: it does not start.
+`start` comes first, so that a refusal leaves no worktree or branch. Exit 1: somebody else has the task, tell the person. Exit 3: the same, the task does not start.
 
 With no remote, branch from `<base>`. A lead stops and reports if `next` lists its
 task under `Waits` or, for a task that starts, its worktree is not clean. Once a

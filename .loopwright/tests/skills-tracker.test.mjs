@@ -30,9 +30,25 @@ export function wrongIn(words) {
 
 const calls = FILES.flatMap((file) => callsIn(read(file), TRACKER_CLI).map(({ words }) => ({ file, words })));
 
+/** What names GitHub issues, a board or an address: `gh` with flags before `issue`, `gh api` on an issues path, and the loopback. */
+export const FORBIDDEN = /\bgh(\s+-{1,2}[\w-]+(=\S+|\s+[^\s-]\S*)?)*\s+issue\b|\bgh\s+api\b(?:[^\n\\]|\\\n)*\/issues|addSubIssue|graphql|agentistics|agentask|47291|localhost|127\.0\.0\.1|https?:\/\//i;
+
 describe('A1: what the skills and the agents never name', () => {
   it.each(FILES)('%s names no tracker, no board and no address', (file) => {
-    expect(read(file)).not.toMatch(/gh issue|addSubIssue|graphql|agentistics|agentask|47291|localhost|https?:\/\//i);
+    expect(read(file)).not.toMatch(FORBIDDEN);
+  });
+
+  it.each([
+    'gh issue view 3', 'gh -R o/r issue list', 'gh --repo o/r issue list', 'gh\nissue view 3', 'gh --repo=o/r\n  issue view 3',
+    'gh api repos/{owner}/{repo}/issues/3', 'gh api \\\n  "repos/{owner}/{repo}/issues/3/comments"', 'curl 127.0.0.1:47291', 'ws://localhost',
+  ])('refuses %j, so that the check can fail', (sample) => {
+    expect(sample).toMatch(FORBIDDEN);
+  });
+
+  it.each([
+    'gh pr view 3 --json state', 'gh api repos/{owner}/{repo}/pulls/3/files --paginate', 'gh repo view --json defaultBranchRef', 'gh pr list --search "issue"',
+  ])('lets %j through', (sample) => {
+    expect(sample).not.toMatch(FORBIDDEN);
   });
 });
 
@@ -66,5 +82,40 @@ describe('what each skill asks first', () => {
     const text = read(`.claude/skills/${name}/SKILL.md`);
     expect(callsIn(text, TRACKER_CLI)[0].words).toEqual(['which']);
     expect(flat(`.claude/skills/${name}/SKILL.md`)).toMatch(/tracker could not be asked/);
+  });
+});
+
+describe('what the review of #63 asked for', () => {
+  const [execute, babysit, grill] = ['execute-issue', 'babysit-pr', 'grill-rfc'].map((name) => flat(`.claude/skills/${name}/SKILL.md`));
+
+  it('/execute-issue starts the task before it makes the worktree, so that a refusal leaves none', () => {
+    const fence = /```bash\n(node \.loopwright\/tracker\/cli\.mjs start <N>\n|git fetch origin\n)[^]*?```/.exec(read('.claude/skills/execute-issue/SKILL.md'))[0];
+    expect(fence.indexOf('cli.mjs start')).toBeGreaterThan(-1);
+    expect(fence.indexOf('cli.mjs start')).toBeLessThan(fence.indexOf('git worktree add'));
+  });
+
+  it.each([['/execute-issue', execute], ['/babysit-pr', babysit]])('%s says where the checkout is when docs/rfcs holds the text', (_, text) => {
+    expect(text).toMatch(/`docs\/rfcs\/` holding the RFC's text,? (this|the coordinator's) checkout is on the RFC's feature branch, up to date with origin/);
+  });
+
+  it('/babysit-pr tells the PR of an RFC from the PR of a task, by `kind`', () => {
+    expect(babysit).toMatch(/`kind` `rfc` \(branch `feat\/rfc-<RFC>-\.\.\.`\): the RFC's own PR, no task's/);
+  });
+
+  it.each([
+    ['/execute-issue defines the ref of text', execute, /`text <ref>` prints the body of `<ref>`, `<N>` or the `ref` of an entry of `tasks`/],
+    ['/execute-issue says what blockedBy is', execute, /`blockedBy` the `ref` of each entry of the `blockedBy` of `show`/],
+    ['/execute-issue leaves out what depends on a blocker elsewhere', execute, /and so is each task that depends on it, until it is registered/],
+    ['/grill-rfc says what the slug is', grill, /`<slug>` is the name of the `docs\/rfcs\/<slug>` folder/],
+  ])('%s', (_, text, wording) => {
+    expect(text).toMatch(wording);
+  });
+
+  it.each(['.claude/skills/execute-issue/SKILL.md', '.claude/skills/babysit-pr/SKILL.md'])('%s has no space before a semicolon', (file) => {
+    expect(read(file)).not.toMatch(/ ;/);
+  });
+
+  it('the planner writes the reference of its RFC as the tracker prints it, and asks for a task, not an issue', () => {
+    expect(read('.claude/agents/planner.md')).not.toMatch(/RFC: #<parent number>|task issue number/);
   });
 });

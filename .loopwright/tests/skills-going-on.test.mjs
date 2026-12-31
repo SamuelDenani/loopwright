@@ -81,7 +81,7 @@ describe('/babysit-pr when a PR ends or has no gate', () => {
   });
 
   it('registers a task PR with no ledger by section 2 of /execute-issue', () => {
-    expect(flat(BABYSIT)).toMatch(/If that RFC has no ledger, section 2 of `\/execute-issue` registers it first/);
+    expect(flat(BABYSIT)).toMatch(/registered first by section 2 of `\/execute-issue` if it has no ledger/);
   });
 
   it('has a trigger that fits a PR with no gate, and the comment names the short hash of the head, so that a later tick knows it is there', () => {

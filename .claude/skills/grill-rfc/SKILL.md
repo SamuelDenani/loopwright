@@ -395,9 +395,9 @@ The text is what `/execute-issue`'s planner reads: a stale breakdown misleads it
 
 `write` and `add-task` may leave the text in the repo. When
 `git status --porcelain docs/rfcs` prints something: on the default branch,
-`git switch -c feat/rfc-<N>-<slug>` first (never commit it there), commit that
+`git switch -c feat/rfc-<N>-<slug>` first (`<slug>` is the name of the `docs/rfcs/<slug>` folder; never commit it there), commit that
 folder alone, push it, and tell the person which branch they are on now. That is
-the feature branch of the RFC, even with a single task. Nothing printed: nothing to do.
+the feature branch of the RFC, even with a single task. Nothing printed: skip.
 
 ## 5. Report
 

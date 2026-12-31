@@ -11,6 +11,18 @@ const key = (words) => (['ledger', 'onboard'].includes(words[0]) ? `${words[0]} 
 /** The commands that a skill names, taken from its text: a command that leaves the skill leaves the flow with it. */
 const named = (skill, cli) => new Set(callsIn(read(`.claude/skills/${SKILL[skill]}/SKILL.md`), cli).map(({ words }) => key(words)));
 
+const skill = (name) => read(`.claude/skills/${SKILL[name]}/SKILL.md`);
+
+/** The fields of a task in the JSON example of section 2 of /execute-issue: a flow registers those and no others. */
+export const fieldsOfExample = () => Object.keys(JSON.parse(/```json\n(\{ "base"[^]*?)\n```/.exec(skill('execute'))[1]).tasks[0]);
+
+/** What the header of /babysit-pr says to do when a command exits 3, from its own text: the commands that stop it, and those it goes on from. */
+export function atExit3() {
+  const clauses = /exits 3([^]*?)\n\n/.exec(skill('babysit'))[1].replace(/\s+/g, ' ').split(';');
+  const commands = (pattern) => clauses.filter((clause) => pattern.test(clause)).flatMap((clause) => [...clause.matchAll(/`([a-z-]+)`/g)].map(([, name]) => name));
+  return { stop: commands(/\bstop\b/), goOn: commands(/tick goes on/) };
+}
+
 const pull = (number, state) => () => ok({ number, merged: true, base: { ref: state.bases[number] }, html_url: `https://github.com/o/r/pull/${number}`, body: '' });
 
 /** A board, a repo on `main` with one commit, and `gh` that knows the three PRs by number once their bases are known. */
