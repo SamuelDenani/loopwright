@@ -31,22 +31,24 @@ const misplaced = (key) => {
 };
 const none = () => null;
 
-// Walks the real structure, so a key written with a dot in it can never pass for a nested one.
-function walk(file, doc, tree, path, wrongPlace) {
-  if (!isMap(doc)) return [`${file}: ${path.length ? `"${path.join('.')}"` : 'the file'} must be a mapping`];
-  return Object.entries(doc).flatMap(([key, value]) => {
-    const here = [...path, key];
-    const name = here.join('.');
-    const rule = Object.hasOwn(tree, key) ? tree[key] : undefined;
-    const elsewhere = rule === undefined ? wrongPlace(name) : null;
-    if (elsewhere) return [elsewhere];
-    if (key.includes('.')) return [`${file}: "${name}" is one key with a dot in it. Write it nested: ${nested(name.split('.'))}`];
-    if (rule === undefined) return [`${file}: unknown key "${name}" (accepted: ${accepted(tree).join(', ')})`];
-    return typeof rule === 'function' ? rule(file, name, value) : walk(file, value, rule, here, wrongPlace);
-  });
+// Walks the real structure, so a key written with a dot in it can never pass for a nested one. An unknown key is answered with every key the file takes, by full name.
+function check(file, doc, root, wrongPlace) {
+  const list = accepted(root).join(', ');
+  const walk = (node, tree, path) => {
+    if (!isMap(node)) return [`${file}: ${path.length ? `"${path.join('.')}"` : 'the file'} must be a mapping`];
+    return Object.entries(node).flatMap(([key, value]) => {
+      const here = [...path, key];
+      const name = here.join('.');
+      const rule = Object.hasOwn(tree, key) ? tree[key] : undefined;
+      const elsewhere = rule === undefined ? wrongPlace(name) : null;
+      if (elsewhere) return [elsewhere];
+      if (key.includes('.')) return [`${file}: "${name}" is one key with a dot in it. Write it nested: ${nested(name.split('.'))}`];
+      if (rule === undefined) return [`${file}: unknown key "${name}" (accepted: ${list})`];
+      return typeof rule === 'function' ? rule(file, name, value) : walk(value, rule, here);
+    });
+  };
+  return doc === undefined || doc === null ? [] : walk(doc, root, []);
 }
-
-const check = (file, doc, tree, wrongPlace) => (doc === undefined || doc === null ? [] : walk(file, doc, tree, [], wrongPlace));
 
 // The other top-level keys of config.json belong to the gate; only `tracker` and `workers` (or a key that tries to be one) are looked at here.
 function checkProject(project) {
