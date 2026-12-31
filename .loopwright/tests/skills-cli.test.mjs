@@ -92,6 +92,13 @@ describe('the old question about parallel work', () => {
 describe('what an old install left behind', () => {
   const DOCS = ['README.md', ...['loop-harness', 'principles', 'quality-gate'].map((name) => `docs/loopwright/${name}.md`)];
 
+  it('is looked for in every agent, with the wordings of the skills', () => {
+    expect(AGENTS.length).toBeGreaterThan(6);
+    expect([...FILES, ...DOCS]).toEqual(expect.arrayContaining(AGENTS));
+    expect(AGENTS.filter((file) => asksOld(flat(file)))).toEqual([]);
+    expect(asksOld('Ask the author whether the tasks go in parallel or one after the other.')).toBe(true);
+  });
+
   it.each([...FILES, ...DOCS])('%s has neither the old ledger folder nor the old question', (file) => {
     expect(read(file)).not.toContain('loop-ledgers');
     expect(asksOld(flat(file))).toBe(false);

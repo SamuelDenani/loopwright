@@ -29,7 +29,7 @@ were opened.
    the test with, stop and ask for it: never commit code that nothing ran.
 6. Commit the step: conventional message, e.g. `feat: <step goal> (#<N>)`.
 
-The end of your prompt may carry what the ledger records: the findings and the
+Your prompt may carry, after your brief and before how to answer, what the ledger records: the findings and the
 criteria that the last review of your step, or the last branch reviews, did not
 find met. Those are what you fix. If the step text says that an agent before you
 left uncommitted edits, read them with `git diff` and keep or undo each one.

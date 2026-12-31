@@ -65,8 +65,9 @@ What is merged or closed is finished and off the table. A task that `status`
 shows as anything but `waiting`, `merged` or `closed` may have merged or closed
 while nobody watched: ask, for each,
 `gh pr list --head <its branch> --state all --json number,state,mergeCommit` (`[]`
-is no PR yet) and, before `next`, record `ledger merged` or `ledger closed` as in
-section 2, and close its issue as `/babysit-pr` does.
+is no PR yet) and, before `next`, record `ledger merged` (see section 2), or
+`ledger closed` (`{ "task", "why" }`) with
+`node .loopwright/loop/cli.mjs ledger closed --rfc <RFC> --input <file>`, and close its issue as `/babysit-pr` does.
 
 That is the whole of resuming, in a fresh session or after a compaction:
 
@@ -210,8 +211,8 @@ For each step of the plan, in order:
    `node .loopwright/loop/cli.mjs commands`.
 3. Dispatch the **reviewer** with `scope: step`, `reviews` the coder's id and
    `diff` the range (`git diff <noted commit>..HEAD`).
-4. A failed check or a blocker or major finding is a round: a coder with the same
-   `step` whose `text` has your failed check, a review of the fix. Five at most; from the fourth the coder
+4. A failed check, or a blocker or major finding, is a round. Dispatch a coder with the same `step`,
+   whose `text` has your failed check, and then a review of the fix. Five at most; from the fourth the coder
    is fresh and more capable (`model` with `modelReason`). At the cap, rule on each
    open finding: park it, or, if it shows a defect in the plan, rule on the
    correction and carry it into the next step. A minor finding is ruled deferred.

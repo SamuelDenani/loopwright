@@ -35,6 +35,13 @@ describe('/execute-issue in a session that goes on', () => {
   });
 });
 
+describe('/execute-issue when a PR ended', () => {
+  it('gives the body of ledger closed where it sends a PR that closed, and does not send to a section that has only merged', () => {
+    expect(section(1)).toMatch(/`ledger closed` \(`\{ "task", "why" \}`\)/);
+    expect(section(1)).not.toMatch(/as in section 2/);
+  });
+});
+
 describe('/execute-issue when registering', () => {
   it('stops and reports a single task with an open blocker, and never leaves an edge out to get past a refusal', () => {
     expect(section(2)).toMatch(/if a blocker of it is open, stop and report; never leave an edge out to get past a refusal/);
@@ -49,7 +56,7 @@ describe('/execute-issue when registering', () => {
 
 describe('/execute-issue when a task does not go straight', () => {
   it('puts the failed check of the lead in step.text, and leaves the findings of the review to the prompt', () => {
-    expect(section(7)).toMatch(/same `step` whose `text` has your failed check/);
+    expect(section(7)).toMatch(/A failed check, or a blocker or major finding, is a round\. Dispatch a coder with the same `step`, whose `text` has your failed check, and then a review of the fix\./);
   });
 
   it('reviews the branch against the base with the coder dispatches that came back done, and stops at five rounds with a draft', () => {
@@ -73,8 +80,9 @@ describe('/babysit-pr when a PR ends or has no gate', () => {
     expect(flat(BABYSIT)).toMatch(/If that RFC has no ledger, section 2 of `\/execute-issue` registers it first/);
   });
 
-  it('comments once per head when there is no gate, and then drops the PR', () => {
-    expect(rule(4)).toMatch(/Say why in one comment, once per head,.*and drop the PR from the list/);
+  it('comments once per head when there is no gate, and keeps watching the PR for its merge or its close', () => {
+    expect(rule(4)).toMatch(/Say why in one comment, once per head,.*and keep watching the PR for its merge or its close/);
+    expect(rule(4)).not.toMatch(/drop the PR/);
   });
 
   it('points to section 8 of /execute-issue for the review that is missing', () => {
@@ -98,6 +106,14 @@ describe('/grill-rfc drafts and look-ups', () => {
 describe('the agents, with what the prompt now carries', () => {
   it('has the reviewer know the step text, the rulings and the base branch that its prompt ends with', () => {
     expect(flat('.claude/agents/reviewer.md')).toMatch(/for a step review, the text of the step that each reviewed dispatch did; for a branch review, the rulings on the task/);
+  });
+
+  it('has the coder ask for one json block, and name where the ledger records come: after the brief, before how to answer', () => {
+    const text = flat('.claude/agents/coder.md');
+    expect(text).toMatch(/one json block/);
+    expect(text).toMatch(/what the ledger records/);
+    expect(text).toMatch(/after your brief and before how to answer/);
+    expect(text).not.toMatch(/end of your prompt/);
   });
 
   it('has the coder read the findings of the review and the uncommitted edits that an agent before it left', () => {

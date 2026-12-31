@@ -104,7 +104,7 @@ the top of its issue. If that RFC has no ledger, section 2 of
      none): there is no verdict, so rules 3 and 7 do not apply and the PR stays a
      draft. Say why in one comment, once per head, keep the block above in its
      body, tell the person what to judge (the criteria, what was not checked),
-     and drop the PR from the list.
+     and keep watching the PR for its merge or its close.
    - A PR that is no task's has no `ready`: the gate alone promotes it.
 5. **Unaddressed review findings** (Claude review or human) → triage each:
    - Real problem → a coder `fix` as in rule 3, push, reply with what changed.
