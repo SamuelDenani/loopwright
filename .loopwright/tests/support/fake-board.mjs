@@ -46,7 +46,8 @@ async function handle(board, req, res) {
   if (board.mode === 'redirect') return res.writeHead(302, { location: '/elsewhere' }).end();
   if (req.method === 'DELETE') return reply(res, 405, { error: 'method_not_allowed' });
   if (body === null) return reply(res, 415, { error: 'json_required', sentence: 'Send JSON.' });
-  const [status, answer] = route(board.book, req.method, path, body);
+  const scripted = board.scripts.findIndex((script) => script.pattern.test(path) && req.method === 'POST');
+  const [status, answer] = scripted >= 0 ? board.scripts.splice(scripted, 1)[0].answer : route(board.book, req.method, path, body);
   if (board.dropOnce && req.method === 'POST') {
     board.dropOnce = false;
     return req.socket.destroy();
@@ -56,7 +57,7 @@ async function handle(board, req, res) {
 
 /** Starts a fake Agentistics board on a free local port. Fail the test that uses it by closing it: `close()` rejects on a violation. */
 export async function startBoard({ version = '2.275.0', mode = 'json', now } = {}) {
-  const board = { book: newBook(version, now), mode, requests: [], violations: [], dropOnce: false, port: 0 };
+  const board = { book: newBook(version, now), mode, requests: [], violations: [], scripts: [], dropOnce: false, port: 0 };
   const server = createServer((req, res) => handle(board, req, res));
   const stop = () => new Promise((resolve) => (server.closeAllConnections(), server.close(() => resolve())));
   const restart = () =>
@@ -78,6 +79,10 @@ export async function startBoard({ version = '2.275.0', mode = 'json', now } = {
     restart,
     close,
     dropNext: () => (board.dropOnce = true),
+    // The next POST to a path that matches gets this answer and changes nothing: for a refusal that the fake does not model.
+    answerNext: (pattern, status, body) => board.scripts.push({ pattern, answer: [status, body] }),
+    addSession: (id, conversationId) => board.book.registry.push({ id, conversationId }),
+    addConversation: (id) => board.book.history.push(id),
     addCard: (fields) => addCard(board.book, fields),
     addPiece: (entry, title) => addPieceTo(board.book, entry, title),
   });

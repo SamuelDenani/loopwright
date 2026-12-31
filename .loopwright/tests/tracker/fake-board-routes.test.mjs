@@ -100,6 +100,6 @@ describe('fake board comments', () => {
   });
 
   it('answers 404 for a route it does not model', async () => {
-    expect((await send(board, 'POST', '/api/tasks/t-1/claim', { by: 'x' })).status).toBe(404);
+    expect((await send(board, 'POST', '/api/tasks/t-1/move', { index: 1 })).status).toBe(404);
   });
 });
