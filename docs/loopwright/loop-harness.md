@@ -5,7 +5,9 @@ gate (`docs/loopwright/quality-gate.md`) is the enforcement half; this is the
 execution half. The opinions both halves serve are stated in
 `docs/loopwright/principles.md`. A repo is onboarded once, before anything
 below runs: `docs/loopwright/onboarding.md` says how, and has the reference of
-every `loop` command.
+every `loop` command. RFCs and tasks live in GitHub issues unless you choose
+the Agentistics board: `docs/loopwright/tracker.md` says how, and what lives
+where.
 
 ## Flow
 
@@ -16,27 +18,28 @@ Repo, once
   │  with no gate). /grill-rfc and /execute-issue stop until
   │  `loop onboard status` exits 0.
   ▼
-RFC issue (label: rfc)
+RFC (label: rfc)
   │  human writes the initial deliberation
   │  /grill-rfc <N> — agent interrogates, then:
   │    architect phase → boundary ledger, boundary-reviewer checks the
-  │                      extraction, mermaid per seam posted as ONE issue
-  │                      comment for visual approval (never the body)
-  │    rewrites the body as the refined RFC (original kept as a comment)
-  │    drafts sub-issues as files → set-reviewer (whole set) → N
+  │                      extraction, mermaid per seam posted as ONE
+  │                      comment for visual approval (never the text)
+  │    rewrites the text as the refined RFC (the original is kept)
+  │    drafts tasks as files → set-reviewer (whole set) → N
   │      sub-issue-reviewers (one draft each, parallel) → your approval,
   │      shown as waves (each draft has its paths and areas)
-  │    creates the sub-issues with native parent + blocked-by edges
+  │    creates the tasks, each with its parent RFC and its blockers
   ▼
-Task sub-issue (label: task)
+Task (label: task)
   │  /execute-issue <N> — accepts a task OR the RFC itself. The coordinator
   │  registers the tasks on the ledger, and `loop next` says what starts:
   │  blockers merged, paths apart, room under loop.maxParallel. The author
   │  is shown the wave and asked nothing.
-  │  RFC with >1 sub-issue or any blocked-by edge → feature branch
-  │  (feat/rfc-<N>-<slug>): task PRs target it ("Part of #task"), and the
-  │  feature branch becomes ONE draft PR to the default branch carrying
-  │  "Closes #<RFC>".
+  │  `tracker start` takes the task before its worktree is made.
+  │  RFC with >1 task or any blocker → feature branch (feat/rfc-<N>-<slug>),
+  │  and always when the RFC's text is kept in the repo: task PRs target it,
+  │  and the feature branch becomes ONE draft PR to the default branch
+  │  carrying the trailer of the RFC.
   │  Per task, a lead in a worktree of its own, every agent opened by a
   │  dispatch (the persona of its area, then a brief) that comes back in one
   │  of four ways: done, needs-clarification, outside-scope or blocked:
@@ -47,7 +50,7 @@ Task sub-issue (label: task)
   │                            then one per area that the branch touches
   │    investigator (Opus)   → finds the cause before a fix that is not
   │                            plain, and before a second fix of one finding
-  │  → draft PR (Closes #N, or Part of #N into a feature branch)
+  │  → draft PR, its body carrying the line `tracker trailer` prints
   ▼
 Draft PR
   │  /loop /babysit-pr <PR> — orchestrator ticks:
@@ -58,7 +61,7 @@ Draft PR
   │    review findings   → fix or reply with reasons, never ignore
   │    fixes, no review  → reviewer agent reads what they changed
   │    all settled       → CI verdict on the head, if verdict.ci asks for one
-  │    merged            → ledger, close the task, `loop next`: next wave;
+  │    merged            → ledger, `tracker finish`, `loop next`: next wave;
   │                        after the last task, `loop audit --rfc`
   ▼
 Ready PR, gate green, reviews addressed → merge
@@ -86,11 +89,12 @@ Ready PR, gate green, reviews addressed → merge
   reviews did not check. A blocker that was closed without a merge keeps what
   waits for it waiting, until the person's words are recorded with
   `loop ledger force`.
-- **Closing keywords only fire on the default branch**: task PRs against a
-  feature branch say `Part of #<task>`, and the babysit loop closes the task
-  issue explicitly when its PR merges into the feature branch. "Unblocked"
-  therefore always means the same thing: all blocker issues merged. The
-  PR from the feature branch carries `Closes #<RFC>`.
+- **A PR names its task** with the line `tracker trailer` prints. On GitHub a
+  closing keyword only fires on the default branch, so a task PR against a
+  feature branch says `Part of #<task>`, and the babysit loop runs
+  `tracker finish` when it merges. "Unblocked" therefore always means the same
+  thing: all blockers merged. The PR from the feature branch carries the
+  trailer of the RFC.
 - **Draft until ready**: PRs open as drafts. The quality gate runs on drafts
   (cheap, mechanical signal for the babysitting loop); the Claude review
   workflow skips drafts, and only runs in a repo that turned it on.
@@ -121,14 +125,14 @@ Ready PR, gate green, reviews addressed → merge
   Inside an RFC that is normally one PR, the feature branch into the default
   branch. See `docs/loopwright/quality-gate.md`.
 - **The grill phase is session-scoped.** `/grill-rfc` holds its task spine
-  and its sub-issue drafts in the session that runs it: the spine is a native
+  and its task drafts in the session that runs it: the spine is a native
   task list, the drafts are `draft-<slug>.md` files in a scratch directory,
   and neither is committed. A crashed grill restarts.
 - **Architecture is scaffolding, not a spec.** The architect phase's mermaid
   lives in a comment on the RFC and never in its text, because
   `planner.md` reads the text via `tracker text` and comments are not
-  printed. Its consumers are the sub-issue slicing step and the human eye;
-  its job ends when the sub-issues are created. Nothing downstream reads it,
+  printed. Its consumers are the task slicing step and the human eye;
+  its job ends when the tasks are created. Nothing downstream reads it,
   so it cannot mislead when it drifts.
 - **`boundary-reviewer` is the first thing to cut.** It is the weakest of the
   three refinement agents: same input and model as the session that wrote the
@@ -159,12 +163,12 @@ of them bear directly on the mechanics above:
 | Refinement agents (boundary-reviewer / set-reviewer / sub-issue-reviewer) | `.claude/agents/` |
 | Skills (onboard / grill-rfc / execute-issue / babysit-pr) | `.claude/skills/` |
 | CLI: onboarding, this repo's commands and shortcut spellings, the ledger, what may start. Every command is in `docs/loopwright/onboarding.md` | `.loopwright/loop/cli.mjs` |
+| CLI: where RFCs and tasks live. It lists its commands, and `docs/loopwright/tracker.md` follows them | `.loopwright/tracker/cli.mjs` |
 | Map and personas of this repo | `.loopwright/map.yml`, `.loopwright/onboarding.yml`, `.loopwright/personas/` |
 | Specs | `docs/specs/issue-<N>.md` |
 | Quality gate | `.loopwright/scripts/quality-gate.mjs`, `docs/loopwright/quality-gate.md` |
 | CI | `.github/workflows/quality-gate.yml`, `claude-code-review.yml` |
 
-The skills reach RFCs and tasks only through `node .loopwright/tracker/cli.mjs`:
-on GitHub issues the relationships are GitHub's native fields — no custom project
-fields (`parent`/`subIssues` for RFC→task hierarchy, `blockedBy` for dependencies,
-the `rfc`/`task` labels to type the issues) — and the tracker writes them.
+The skills reach RFCs and tasks only through `node .loopwright/tracker/cli.mjs`,
+so they work the same on GitHub issues and on the board. Choosing between them
+is in `docs/loopwright/tracker.md`.

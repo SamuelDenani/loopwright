@@ -22,6 +22,8 @@ const FIRST_TWELVE = [
   'Policy', 'Irreversibles', 'Test first', 'Fresh review', 'Vertical slices', 'Vocabulary',
 ];
 
+const flat = (id) => opinions.get(id).body.replace(/\s+/g, ' ');
+
 describe('the opinions', () => {
   it('keep the id and the name of the first twelve, and add P13 and P14 after them', () => {
     expect([...opinions].map(([id, { name }]) => `${id} ${name}`)).toEqual([
@@ -46,9 +48,42 @@ describe('the opinions', () => {
   });
 
   it('say P13 and P14 as RFC #33 worded them', () => {
-    const flat = (id) => opinions.get(id).body.replace(/\s+/g, ' ');
     expect(flat('P13')).toContain('What may run together, what is finished and what may be reopened are computed from recorded facts, never recalled by the agent that directs the work.');
     expect(flat('P14')).toContain('What the loop ships is method. What is true of a host is written in the host, by its onboarding, and approved there. No agent touches code without it.');
+  });
+});
+
+describe('the amendments of RFC #32', () => {
+  it('P1 says RFC, task and PR, and that the approved text is readable where the PR is reviewed', () => {
+    expect(flat('P1')).toContain('Work flows RFC, then tasks, then PRs. Where they are tracked is detail (T10), and their approved text is readable from where the PR is reviewed. State lives in artifacts, never in session memory. The trigger is detail; the flow is core.');
+    expect(flat('P1')).toMatch(/`rejects:` a loop that keeps task state in session memory.*a tracker that holds the only copy of an approved text where the reviewer of the PR cannot read it/);
+  });
+
+  it('P1 names the files that write the approved text into the repo and read it back', () => {
+    expect(pointersOf(opinions.get('P1'))).toEqual(expect.arrayContaining([
+      '.claude/skills/execute-issue/SKILL.md',
+      '.loopwright/tracker/lib/rfc-folder.mjs',
+      '.loopwright/tracker/adapters/agentask-write.mjs',
+    ]));
+  });
+
+  it('P7 names the settings loader as what refuses the keys of both files', () => {
+    expect(flat('P7')).toMatch(/`\.loopwright\/tracker\/lib\/settings\.mjs`, which refuses any key of the user file that it does not list, and any tracker or workers key of the project file that it does not list/);
+  });
+
+  it('P7 says that the file of the user is not policy, takes a closed list of keys, and names the loader', () => {
+    expect(flat('P7')).toContain('The file of the user (`~/.loopwright/config.yml`) is not policy. It takes a closed list of keys, none of which can change what the gate demands, and any other key is refused.');
+    expect(pointersOf(opinions.get('P7'))).toEqual(expect.arrayContaining(['.loopwright/scripts/lib/paths.mjs', '.loopwright/tracker/lib/settings.mjs']));
+  });
+
+  it('keep the other ten opinions as they were', () => {
+    expect(flat('P2')).toContain('"Done" is determined by configured checks');
+    expect(flat('P8')).toContain('Irreversible actions require a human by default.');
+  });
+
+  it('an artifact before production is a tracked item and a PR, not an issue and a PR', () => {
+    expect(text).toContain('A tracked item and a PR exist before');
+    expect(text).not.toContain('An issue and a PR exist');
   });
 });
 
@@ -56,9 +91,23 @@ describe('the territories', () => {
   const rows = [...text.matchAll(/^\| (T\d+) \| (.*?) \| (.*?) \| (.*?) \|$/gm)].map(([, id, name, seam, standard]) => ({ id, name, seam, standard }));
 
   it('keep T1 to T8 in place and add T9, the persona', () => {
-    expect(rows.map(({ id }) => id)).toEqual(['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9']);
+    expect(rows.map(({ id }) => id).slice(0, 9)).toEqual(['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9']);
     expect(rows[8]).toMatchObject({ seam: '`persona`', name: 'How a repo is divided and described' });
     expect(rows[8].standard).toMatch(/`map\.yml`.*builder.*reviewer.*`\/onboard`/);
+  });
+});
+
+describe('T10, where work is tracked', () => {
+  const rows = [...text.matchAll(/^\| (T\d+) \| (.*?) \| (.*?) \| (.*?) \|$/gm)].map(([, id, name, seam, standard]) => ({ id, name, seam, standard }));
+
+  it('is the last row, with the seam tracker and issues as the default, and says that T8 is how work enters', () => {
+    expect(rows.map(({ id }) => id)).toEqual(['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10']);
+    expect(rows[9]).toMatchObject({ seam: '`tracker`', name: 'Where work is tracked' });
+    expect(rows[9].standard).toMatch(/`github` \(issues\).*T8 is how work enters/);
+  });
+
+  it('leaves T3 as it was', () => {
+    expect(rows[2]).toMatchObject({ name: 'Where and how agents execute', seam: '`runtime`', standard: 'local session' });
   });
 });
 
@@ -68,5 +117,11 @@ describe('the amendments', () => {
   it('start with a dated entry that names RFC #33, and no longer say that there are none', () => {
     expect(amendments).not.toContain('There are no amendments yet');
     expect(amendments).toMatch(/^- \d{4}-\d{2}-\d{2}, RFC #33: [\s\S]*P13[\s\S]*P14[\s\S]*T9/m);
+  });
+
+  it('has one more, dated, that names RFC #32 and what it changed, after the one of RFC #33', () => {
+    expect(amendments).toMatch(/^- \d{4}-\d{2}-\d{2}, RFC #32: [\s\S]*P1[\s\S]*P7[\s\S]*T10/m);
+    expect(amendments).toMatch(/RFC #32: [\s\S]*Two sentences of the\s+Context/);
+    expect(amendments.indexOf('RFC #33')).toBeLessThan(amendments.indexOf('RFC #32'));
   });
 });

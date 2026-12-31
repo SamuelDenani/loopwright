@@ -74,6 +74,8 @@ const INVALID = [
   ['unknown empty mapping under tracker', { user: { tracker: { foo: {} } } }, [YML, 'unknown key "tracker.foo"']],
   ['unknown empty mapping under agentask', { user: { tracker: { agentask: { foo: {} } } } }, [YML, 'unknown key "tracker.agentask.foo"']],
   ['unknown empty mapping in the project', { project: { tracker: { foo: {} } } }, [JSN, 'unknown key "tracker.foo"']],
+  ['an unknown key lists the whole user file, with full names', { user: { tracker: { agentask: { foo: 1 } } } }, ['accepted: tracker.provider, tracker.agentask.url, workers.provider)']],
+  ['an unknown key in the project lists its full names', { project: { tracker: { foo: 1 } } }, ['accepted: tracker.provider)']],
   ['url in a list', { user: { tracker: { agentask: { url: ['http://a'] } } } }, [YML, '"tracker.agentask.url"']],
 ];
 
