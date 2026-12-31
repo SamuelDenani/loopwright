@@ -34,6 +34,14 @@ function isOurs(path) {
   }
 }
 
+/** Takes the settings file out when it is ours, and says whether it did: one that a person made, or one that is not there, is left. */
+export function takeSettingsOut(root) {
+  const path = join(root, SETTINGS);
+  if (!isOurs(path)) return false;
+  rmSync(path);
+  return true;
+}
+
 /** What stops the files from being written: no agent file for the role, a settings file that git tracks, or one that the person made. */
 export function fileProblems(root, role) {
   const found = [];
