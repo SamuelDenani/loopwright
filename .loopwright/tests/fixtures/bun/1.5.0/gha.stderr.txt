@@ -1,0 +1,79 @@
+
+::group::math.test.ts:
+(pass) math <group> & "q" > adds [0.47ms]
+error: expect(received).toBe(expected)
+
+Expected: 3
+Received: 2
+
+
+::error title=error: expect(received).toBe(expected)::Expected: 3%0AReceived: 2%0A
+(fail) math <group> & "q" > inner > breaks [0.22ms]
+2 | import { add } from './src/math';
+3 | describe('math <group> & "q"', () => {
+4 |   test('adds', () => expect(add(1, 2)).toBe(3));
+5 |   describe('inner', () => {
+6 |     test('breaks', () => expect(add(1, 1)).toBe(3));
+7 |     test('throws', () => { throw new TypeError('boom\nsecond line'); });
+                                                                      ^
+TypeError: boom
+second line
+      at <anonymous> (/repo/math.test.ts:7:67)
+
+::error file=math.test.ts,line=7,col=67,title=TypeError: boom::second line%0A      at <anonymous> (/repo/math.test.ts:7:67)
+(fail) math <group> & "q" > inner > throws [0.29ms]
+::error title=error: Test "slow" timed out after 10ms::
+(fail) math <group> & "q" > inner > slow [11.43ms]
+  ^ this test timed out after 10ms.
+(skip) math <group> & "q" > inner > skipped
+(todo) math <group> & "q" > inner > todo
+ 9 |     test.skip('skipped', () => {});
+10 |     test.todo('todo');
+11 |   });
+12 | });
+13 | describe('hook', () => {
+14 |   beforeAll(() => { throw new Error('hook failed'); });
+                                                      ^
+error: hook failed
+      at <anonymous> (/repo/math.test.ts:14:50)
+
+::error file=math.test.ts,line=14,col=50,title=error: hook failed::%0A      at <anonymous> (/repo/math.test.ts:14:50)
+(fail) hook > (unnamed) [0.65ms]
+
+::endgroup::
+
+::group::missing.test.ts:
+
+# Unhandled error between tests
+-------------------------------
+error: Cannot find module './nope' from '/repo/missing.test.ts'
+-------------------------------
+
+
+::endgroup::
+
+::group::syntax.test.ts:
+
+# Unhandled error between tests
+-------------------------------
+1 | const = ;
+          ^
+error: Expected identifier but found "="
+    at /repo/syntax.test.ts:1:7
+
+1 | const = ;
+          ^
+error: This constant must be initialized
+    at /repo/syntax.test.ts:1:7
+-------------------------------
+
+
+::endgroup::
+
+ 1 pass
+ 1 skip
+ 1 todo
+ 6 fail
+ 2 errors
+ 2 expect() calls
+Ran 9 tests across 3 files. [42.00ms]

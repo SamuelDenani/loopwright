@@ -105,7 +105,7 @@ detects which one you're on:
 |---|---|
 | `typecheck` | `tsc` |
 | `lint` | `eslint`, `biome` |
-| `tests` + coverage | `vitest`, `jest` |
+| `tests` + coverage | `vitest`, `jest`, `bun` (`bun test`) |
 | `audit` | `npm-audit` |
 | `duplication` | `jscpd` |
 
@@ -121,7 +121,7 @@ Infrastructure failure must never look like success.
 
 ### Package managers
 
-npm, pnpm and yarn all work. Adapters invoke bare binaries (`tsc`, `vitest`, …)
+npm, pnpm, yarn and Bun all work. Adapters invoke bare binaries (`tsc`, `vitest`, …)
 and the engine resolves them from your `node_modules/.bin` — never through
 `npx`, which falls back to the registry and will happily download an unrelated
 package of the same name when your dependencies aren't installed. The CI
@@ -132,7 +132,13 @@ names, on the Node version your project declares (`.nvmrc`, `.node-version` or
 `audit` is the one collector that is npm-only: `pnpm audit --json` and
 `yarn npm audit` emit a different report shape than `npm-audit` parses, so on a
 pnpm or yarn host the detector leaves `audit` **unconfigured** rather than
-wiring an adapter that would silently report zero advisories.
+wiring an adapter that would silently report zero advisories. A `bun.lock` host
+is left the same way.
+
+Bun as package manager and `bun test` as runner are separate things: a project
+that installs with Bun and tests with vitest or jest gets that adapter. See
+[tests under Bun](docs/loopwright/quality-gate.md#tests-under-bun) for what
+`bun test` can and cannot measure.
 
 ### Private repos and Actions minutes
 

@@ -75,6 +75,12 @@ jobs:
       - name: Check the Node version
         run: node .loopwright/scripts/node-version.mjs --check
 
+      # setup-bun reads the version from package.json's `packageManager` or
+      # `engines.bun`, and takes the latest when there is neither.
+      - name: Set up Bun
+        if: hashFiles('bun.lock', 'bun.lockb') != ''
+        uses: oven-sh/setup-bun@v2
+
       # The collectors run the host's own binaries out of node_modules/.bin, so
       # this step is what makes them resolve at all. Skipping it does not fail
       # here — it fails later, as every collector reporting 'n/a', which reads
@@ -89,6 +95,8 @@ jobs:
             yarn install --immutable || yarn install --frozen-lockfile
           elif [ -f package-lock.json ]; then
             npm ci
+          elif [ -f bun.lock ] || [ -f bun.lockb ]; then
+            bun install --frozen-lockfile
           else
             echo "no lockfile — skipping host install; install host deps in a preceding step if needed"
           fi

@@ -10,9 +10,10 @@ import eslint from './eslint.mjs';
 import biome from './biome.mjs';
 import vitest from './vitest.mjs';
 import jest from './jest.mjs';
+import bun from './bun.mjs';
 import npmAudit from './npm-audit.mjs';
 import jscpd from './jscpd.mjs';
 
 export const ADAPTERS = Object.fromEntries(
-  [tsc, eslint, biome, vitest, jest, npmAudit, jscpd].map((adapter) => [adapter.name, adapter]),
+  [tsc, eslint, biome, vitest, jest, bun, npmAudit, jscpd].map((adapter) => [adapter.name, adapter]),
 );

@@ -8,7 +8,7 @@ detail to fix it and push again without a human in the loop.
 
 **`.loopwright/scripts/quality-gate.mjs` is the only step allowed to fail the build.**
 
-Everything upstream — `tsc`, `eslint`, `vitest`, `npm audit`, `jscpd` — runs
+Everything upstream — `tsc`, `eslint`, the test runner, `npm audit`, `jscpd` — runs
 non-blocking and just writes reports to `.loopwright/reports/`. That way a
 failing test still produces a complete picture instead of aborting the
 workflow half-way, and the agent always gets one authoritative verdict to
@@ -18,7 +18,7 @@ work against.
 node .loopwright/scripts/run-report.mjs --all
   ├─ typecheck (tsc)      ─┐
   ├─ lint (eslint/biome)   │
-  ├─ tests (vitest/jest)   ├─ each adapter exits 0, writes .loopwright/reports/*.json
+  ├─ tests (runner)        ├─ each adapter exits 0, writes .loopwright/reports/*.json
   ├─ audit (npm audit)     │
   └─ duplication (jscpd)  ─┘
        │
@@ -186,6 +186,39 @@ rm .github/workflows/quality-gate.yml
 curl -fsSL https://raw.githubusercontent.com/SamuelDenani/loopwright/main/install.sh | bash
 git diff
 ```
+
+## Tests under Bun
+
+The `bun` adapter runs `bun test` with a JUnit report and an lcov file, and
+reads Bun's stderr for what the report leaves out: the reason of each failure
+and, before Bun 1.5, the test files that did not load.
+
+The installer picks it when the `test` script of `package.json` runs
+`bun test` and not vitest or jest, or, with neither of those installed, when
+another script or a test file uses it. Bun as package manager alone does not
+pick it.
+
+| Metric | Under `bun test` |
+|---|---|
+| Failing tests and test files | measured |
+| Line and function coverage | measured, over the files the tests load |
+| Branch and statement coverage | **not measured**: a warning, never a number |
+
+- A source file that no test imports is not in Bun's coverage at all, so adding
+  one does not lower the number. If no source file is loaded, the collector
+  fails, as with any run that leaves no coverage.
+- A `coverageThreshold` in `bunfig.toml` does not decide anything here: the
+  floors are the gate's, in `metrics`.
+- Bun versions count covered lines differently. Declare yours in
+  `package.json` (`"packageManager": "bun@1.3.14"`), so that CI and your machine
+  measure the same thing.
+- A custom `command` has to keep both reporters and their paths.
+
+An existing install keeps its `config.json` and its workflow. Set
+`collectors.tests` to `{ "adapter": "bun" }`, and add the two Bun steps of the
+current `.github/workflows/quality-gate.yml` (`Set up Bun` and the `bun.lock`
+branch of `Install host dependencies`). Then record the baseline again, and say
+so in the PR.
 
 ## Baselines
 
