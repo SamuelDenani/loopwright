@@ -1,10 +1,11 @@
 /** The check of the `areas` answer: every area valid, none overlapping, and no source or test file left without a place. `view` is the survey's `sourceView`. */
 import { matcher, normalise, overlaps, ownerIndex } from './globs.mjs';
 import { uncovered } from './survey.mjs';
+import { uncoveredUnits } from './uncovered-units.mjs';
 import { REST } from './map.mjs';
 import { isObject, unknownFields as unknown } from './shape.mjs';
 
-const ID = /^[a-z0-9-]+$/;
+export const ID = /^[a-z0-9-]+$/;
 const SHOWN = 30;
 
 function pathsOf(area, where, tracked) {
@@ -70,5 +71,7 @@ export function confirmAreas(input, ctx) {
   }
   const { errors, areas } = errorsOf(input, ctx);
   if (errors.length > 0) return { problems: errors.map((what) => ({ rule: 'areas', what })) };
-  return { problems: [], value: { areas, rest: input.rest === true } };
+  // What the person put in rest, so that the audit asks about what came after and not about this.
+  const accepted = input.rest === true ? uncoveredUnits(ctx.view, areas) : [];
+  return { problems: [], value: { areas, rest: input.rest === true, ...(accepted.length > 0 ? { accepted } : {}) } };
 }

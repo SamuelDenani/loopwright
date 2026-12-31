@@ -1,6 +1,6 @@
 ---
 name: onboard
-description: Onboard this repo once so that the loop's agents know where they are. Surveys the repo, interviews the person, maps each area, runs each area's test once, writes a builder and a reviewer persona per area, and opens one PR that the person merges. Resumes from wherever the last run stopped. Usage - /onboard.
+description: Onboard this repo once so that the loop's agents know where they are. Surveys the repo, interviews the person, maps each area, runs each area's test once, writes a builder and a reviewer persona per area, and opens one PR that the person merges. Resumes from wherever the last run stopped. Also refreshes one area or adds one. Usage - /onboard [refresh <area> | add <path>].
 ---
 
 # Onboard this repo
@@ -185,3 +185,30 @@ The body, from `map.yml` and `contradicts` in `status --json`:
   and not run, files of `rest` past the 200 given, and answers of "I don't know".
 - **Read the personas.** From here on they direct the agents: ask the person to
   read each file in `.loopwright/personas/` before merging.
+
+## 9. Refresh or add (`/onboard refresh <area>`, `/onboard add <path>`)
+
+For a repo that is onboarded and has moved on. Do section 1, cutting `chore/onboarding`
+again from the default branch when its PR was merged. Show the person
+`node .loopwright/loop/cli.mjs audit`, which writes nothing, then:
+
+```bash
+node .loopwright/loop/cli.mjs onboard refresh <area>
+node .loopwright/loop/cli.mjs onboard add <path> [--id <id>]
+```
+
+Then sections 2 to 8, which ask for that area alone: its report, its check, its
+two personas. The mapper of a refresh also gets the old report of the area from
+`map.yml` and the lines that `audit` printed for it: it keeps what still holds.
+A persona that the person changed is kept, with the proposal beside it.
+
+After an add, send one mapper to each other area, to look only for references to
+the new one, and pass each result on:
+
+```bash
+cat <<'JSON' | node .loopwright/loop/cli.mjs onboard map --links <new> --input -
+{ "area": "<other area>", "relations": [] }
+JSON
+```
+
+Only relations to the new area, each with its evidence, are taken. One PR, as in section 8.

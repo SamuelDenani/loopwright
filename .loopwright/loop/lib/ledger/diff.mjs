@@ -50,3 +50,11 @@ export function changedOnBase(root, base) {
   if (changed === null) throw new Error(`git could not tell what ${ref} changed`);
   return [...new Set(namesIn(fields(changed)))].sort();
 }
+
+/** The paths that a commit changed against its first parent, sorted, or null when this clone does not have the commit. */
+export function changedBy(root, commit) {
+  if (!exists(root, commit)) return null;
+  const changed = git(root, ['show', '--first-parent', '-m', '--format=', '--name-status', '-M', '-z', commit]);
+  if (changed === null) throw new Error(`git could not tell what ${commit} changed`);
+  return [...new Set(namesIn(fields(changed)))].sort();
+}

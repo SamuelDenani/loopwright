@@ -135,7 +135,7 @@ function commit({ root, now }, { checked, reasons, progress, gate }) {
   const state = readState(root);
   const after = { ...state, checked, phases: { ...state.phases, check: today(now) } };
   writeState(root, after);
-  if (personaStatus(root, progress.areas.all).missing.length === 0) writeAreas(root, doc.toJS());
+  if (personaStatus(root, progress.areas.all, after.refresh).missing.length === 0) writeAreas(root, doc.toJS());
   return describeNext(standing(root, after, doc.toJS(), gate).next);
 }
 

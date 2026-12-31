@@ -9,7 +9,7 @@ import { personaStatus } from './persona-files.mjs';
 
 export function standing(root, state, map, gate) {
   const progress = progressOf(state, map, gate);
-  const personas = personaStatus(root, progress.areas.all);
+  const personas = personaStatus(root, progress.areas.all, state?.refresh);
   const check = { changed: changedTests(state, map), red: redAreas(map) };
   const some = progress.areas.all.length > 0;
   const holds = {

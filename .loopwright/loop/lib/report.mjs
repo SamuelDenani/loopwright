@@ -79,3 +79,21 @@ export function checkReport(input, { root, ids, tracked }) {
   const fields = { does: input.does.trim(), stack: parts.stack.value, entry: parts.entries.value, rules: parts.rules.value, relations: parts.relations.value, test: parts.test.value };
   return { problems: [], area: input.area, fields, contradicts: parts.contradicts.value };
 }
+
+/**
+ * The report of a scan of one area for references to `to`, a new area: `{ area, relations }`, and
+ * every relation points to `to`. Nothing else of the area can come in this way. `{ problems, area, relations }`.
+ */
+export function checkLinks(input, { root, ids, tracked, to }) {
+  const refuse = (errors) => ({ problems: errors.map((what) => ({ rule: 'map', what })) });
+  if (!isObject(input)) return refuse(['the report must be a JSON object { "area", "relations" }']);
+  const errors = unknownFields(input, ['area', 'relations'], 'the report');
+  if (!ids.includes(to)) errors.push(`no area "${to}"; the areas are ${ids.join(', ')}`);
+  if (!ids.includes(input.area)) errors.push(`unknown area ${JSON.stringify(input.area)}; the areas are ${ids.join(', ')}`);
+  else if (input.area === to) errors.push(`${to} is the area that the relations point to: send the others`);
+  if (!Array.isArray(input.relations)) errors.push('relations must be a list; an empty one says that nothing refers to it');
+  const found = each(input.relations, 'relations', (item, where) => relation(item, where, { root, tracked, ids, area: input.area }));
+  const elsewhere = found.value.flatMap((one, at) => (one.to !== to && isSentence(one.to) && ids.includes(one.to) ? [`relations[${at}]: only relations to ${to} are taken here, and this one is to ${one.to}`] : []));
+  errors.push(...found.errors, ...elsewhere);
+  return errors.length > 0 ? refuse(errors) : { problems: [], area: input.area, relations: found.value };
+}

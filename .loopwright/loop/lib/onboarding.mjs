@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { askedWith } from './answers.mjs';
 import { readYaml, writeYaml } from './files.mjs';
 import { areaList, sameList } from './map.mjs';
+import { pendingOf } from './refresh.mjs';
 
 // The key of the map that holds the answer, where it is not the key of the question.
 const PART = { names: 'coordinator' };
@@ -36,7 +37,8 @@ export function progressOf(state, map, gate) {
   const holds = (key) => (key === 'areas' ? areas.length > 0 : map != null && Object.hasOwn(map, PART[key] ?? key));
   const given = (key) => key in (state?.answers ?? {}) && holds(key);
   const all = areas.map(({ id }) => id);
-  const mapped = areas.filter(({ does }) => does).map(({ id }) => id);
+  // An area that is being refreshed keeps its old report, and is still to map until the new one comes.
+  const mapped = areas.filter(({ id, does }) => does && !pendingOf(state, id).includes('report')).map(({ id }) => id);
   return {
     answered: asked.filter(given),
     missing: asked.filter((key) => !given(key)),

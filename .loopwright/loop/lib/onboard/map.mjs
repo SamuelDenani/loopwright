@@ -1,15 +1,16 @@
 /** `loop onboard map --input <file|->`: the report of one area, checked against the repo, and kept in that area and nowhere else. */
 import { gateIsPresent, readConfig } from '../gate.mjs';
-import { openMap, setReport } from '../map-doc.mjs';
+import { openMap, setRelationsTo, setReport } from '../map-doc.mjs';
 import { lockPath, readState } from '../onboarding.mjs';
 import { save } from '../onboard-save.mjs';
-import { parseJson, readInput, splitInput, usage } from '../onboard-io.mjs';
+import { parseJson, readInput, splitInput, takeFlag, usage } from '../onboard-io.mjs';
 import { refused } from '../refusal.mjs';
-import { checkReport } from '../report.mjs';
+import { settled } from '../refresh.mjs';
+import { checkLinks, checkReport } from '../report.mjs';
 import { trackedFiles } from '../tracked.mjs';
 import { withLock } from '../lock.mjs';
 
-export const summary = 'Record the report of one area, from JSON. Every line of evidence is checked against the files.';
+export const summary = 'Record the report of one area, from JSON. Every line of evidence is checked against the files. With --links <area>: only the relations of another area to a new one.';
 
 const problem = (what) => refused([{ rule: 'map', what }]);
 
@@ -33,16 +34,31 @@ function apply({ root, now }, value) {
   const checked = checkReport(value, { root, ids, tracked: new Set(trackedFiles(root)) });
   if (checked.problems.length > 0) return refused(checked.problems);
   setReport(doc, checked.area, checked.fields);
-  const { progress, line } = save(root, { state: withContradicts(state, checked), answers: state.answers, doc, gate: gateIsPresent(readConfig(root)), now });
+  const { progress, line } = save(root, { state: settled(withContradicts(state, checked), checked.area, 'report'), answers: state.answers, doc, gate: gateIsPresent(readConfig(root)), now });
   const { all, mapped, missing } = progress.areas;
   const count = `Saved the report of ${checked.area}. ${mapped.length} of ${all.length} areas are mapped${missing.length > 0 ? `; still to map: ${missing.join(', ')}` : ''}.`;
   return { code: 0, out: [count, ...contradictions(checked.contradicts), line].join('\n') };
 }
 
+/** The scan of one area for references to the new area `to`: only its relations to it change. */
+function applyLinks(ctx, value, to) {
+  const state = readState(ctx.root);
+  if (state === null) return problem('onboarding was not started: run loop onboard start first');
+  const doc = openMap(ctx.root);
+  const ids = (doc.toJS().areas ?? []).map(({ id }) => id);
+  const checked = checkLinks(value, { root: ctx.root, ids, tracked: new Set(trackedFiles(ctx.root)), to });
+  if (checked.problems.length > 0) return refused(checked.problems);
+  setRelationsTo(doc, checked.area, to, checked.relations);
+  const gate = gateIsPresent(readConfig(ctx.root));
+  const { line } = save(ctx.root, { state, answers: state.answers, doc, gate, now: ctx.now });
+  return { code: 0, out: [`Saved the relations of ${checked.area} to ${to}: ${checked.relations.length}.`, line].join('\n') };
+}
+
 export async function run(argv, ctx) {
-  const { rest, input } = splitInput(argv);
-  if (rest.length > 0 || input === undefined) return usage('loop onboard map: it takes --input <file|->, the report of one area as JSON.');
+  const { rest: other, input } = splitInput(argv);
+  const { rest, value: links } = takeFlag(other, '--links');
+  if (rest.length > 0 || input === undefined || (other.includes('--links') && links === undefined)) return usage('loop onboard map: it takes --input <file|->, the report of one area as JSON, or --links <area> with it for the relations to a new area.');
   const { value, error } = parseJson(readInput(input, ctx));
   if (error) return problem(error);
-  return withLock(lockPath(ctx.root), () => apply(ctx, value));
+  return withLock(lockPath(ctx.root), () => (links === undefined ? apply(ctx, value) : applyLinks(ctx, value, links)));
 }

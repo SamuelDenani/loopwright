@@ -7,7 +7,7 @@ import { save } from '../onboard-save.mjs';
 import { parseJson, readInput, splitInput, usage } from '../onboard-io.mjs';
 import { refused } from '../refusal.mjs';
 import { sourceView } from '../survey.mjs';
-import { resolveNames } from '../names.mjs';
+import { nameNewAreas } from '../name-new-areas.mjs';
 import { withLock } from '../lock.mjs';
 
 export const summary = 'Record one answer of the interview, from JSON. Refused with every problem at once.';
@@ -24,15 +24,6 @@ function keptNames(key, value, map) {
 }
 
 const whoLine = (key, { names }) => (names && (key === 'names' || key === 'areas') ? [`Names: ${sentenceOf(names)}.`] : []);
-
-/** Once the names were answered, an area that came later is named too, and nobody else is touched. */
-function nameNewAreas(doc, state, answers) {
-  if (!state.answers.names) return { answers };
-  const resolved = resolveNames(doc.toJS(), {});
-  if (resolved.problems.length > 0) return { problems: resolved.problems };
-  setAnswer(doc, 'names', resolved.value);
-  return { answers: { ...answers, names: resolved.value } };
-}
 
 function apply(ctx, key, value) {
   const { root, now } = ctx;

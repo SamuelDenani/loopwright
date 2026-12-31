@@ -15,7 +15,7 @@ function textOf({ phases, questions, areas, personas, check, next, notes }) {
   const detail = {
     interview: `${questions.answered.length} of ${total} questions answered`,
     map: `${areas.mapped.length} of ${areas.all.length} areas mapped${areas.missing.length > 0 ? ` (missing: ${areas.missing.join(', ')})` : ''}`,
-    personas: `${areas.all.length * 2 - personas.missing.length} of ${areas.all.length * 2} on disk${personas.missing.length > 0 ? ` (missing: ${personas.missing.map(({ area, role }) => `${area} ${role}`).join(', ')})` : ''}`,
+    personas: `${areas.all.length * 2 - personas.missing.length} of ${areas.all.length * 2} written${personas.missing.length > 0 ? ` (missing: ${personas.missing.map(({ area, role }) => `${area} ${role}`).join(', ')})` : ''}`,
     check: check.changed.length > 0 ? `the test of ${check.changed.join(', ')} was not checked as it is now` : '',
   };
   const lines = PHASES.map((phase) => `${phase.padEnd(10)} ${phases[phase] ? `done ${phases[phase]}` : 'not done'}${!phases[phase] && detail[phase] ? `: ${detail[phase]}` : ''}`);
