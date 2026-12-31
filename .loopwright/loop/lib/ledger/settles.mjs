@@ -2,8 +2,9 @@
 import { mergeFiles } from './merge-files.mjs';
 
 /** The problems of `settles` in a ruling about `task`, for the state as it is. */
-export function settlesProblems(state, { task, settles = [] }, root) {
+export function settlesProblems(state, { task, settles = [], by }, root) {
   if (settles.length === 0) return [];
+  if (by !== 'author') return ['settles is for the author: only a ruling by the author settles an item'];
   if (task === undefined) return ['settles needs "task": it settles what belongs to one task'];
   const found = state.tasks[task];
   if (!found?.registered) return [];
