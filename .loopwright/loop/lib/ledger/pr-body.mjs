@@ -11,7 +11,9 @@ const MISSING = ['missing', 'missing', 'no branch review answers it'];
 /** The way every text is written for a PR that may be public: on one line, and with the home folder as `~`. */
 function writer(home) {
   const own = home.length > 1 ? new RegExp(`${home.replace(/\/+$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-]|\\.\\w)`, 'g') : null;
-  const flat = (text) => (own ? text.replace(own, '~') : text).replace(/\s*[\r\n\u2028\u2029]+\s*/g, ' ').trim();
+  // A comment opener or closer is broken up, so that an agent cannot write one of the markers, or a comment that is not shown.
+  const quiet = (text) => text.replaceAll('<!--', '<!\u200b--').replaceAll('-->', '--\u200b>');
+  const flat = (text) => quiet((own ? text.replace(own, '~') : text).replace(/\s*[\r\n\u2028\u2029]+\s*/g, ' ').trim());
   const cut = (text) => (Array.from(text).length > CELL ? `${Array.from(text).slice(0, CELL - 1).join('')}…` : text);
   // A backslash before a pipe is doubled, or the escape of the pipe would eat it.
   const cell = (text) => cut(flat(text)).replace(/(\\*)\|/g, '$1$1\\|');
@@ -43,7 +45,7 @@ function notCheckedPart(dispatches, flat) {
   const said = dispatches.filter((one) => ['coder', 'reviewer'].includes(one.role) && one.returned?.answer.outcome === 'done').flatMap((one) => (
     one.returned.answer.notChecked.split(/\r?\n/).map((text) => text.trim().replace(/^[-*]\s+/, '')).filter(Boolean).map((text) => ({ text, one }))
   )).filter(({ text }) => !seen.has(text) && seen.add(text));
-  return ['## Not checked', '', ...(said.length > 0 ? said.map(({ text, one }) => `- ${flat(text)} (${one.persona?.name ?? 'someone'}, ${one.role}, ${one.id})`) : ['Nothing was recorded.'])];
+  return ['## Not checked', '', ...(said.length > 0 ? said.map(({ text, one }) => `- ${flat(`${text} (${one.persona?.name ?? 'someone'}, ${one.role}, ${one.id})`)}`) : ['Nothing was recorded.'])];
 }
 
 /**

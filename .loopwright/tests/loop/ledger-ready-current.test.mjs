@@ -46,6 +46,29 @@ describe('the files that make a tree not clean', () => {
   });
 });
 
+describe('the files that make a tree not clean, for what git shows beside them', () => {
+  it('are not followed by "and 0 more" when there are five, and show a folder that is not known by its files', async () => {
+    const { root } = await finished();
+    writeFiles(root, { 'f1.txt': 'x\n', 'f2.txt': 'x\n', 'f3.txt': 'x\n', 'newdir/b.txt': 'x\n', 'newdir/a.txt': 'x\n' });
+    expect(treeLine((await ready(root)).out)).toEqual(['REFUSED ready: the tree is not clean: f1.txt, f2.txt, f3.txt, newdir/a.txt, newdir/b.txt']);
+  });
+
+  it('give both names of a rename that git shows in its second column, with intent to add', async () => {
+    const { root } = await finished();
+    renameSync(join(root, 'src/checkout/totals.ts'), join(root, 'src/checkout/sums.ts'));
+    git(root, 'add', '-N', 'src/checkout/sums.ts');
+    expect(treeLine((await ready(root)).out)).toEqual(['REFUSED ready: the tree is not clean: src/checkout/sums.ts, src/checkout/totals.ts']);
+  });
+
+  it.each([['staged', ['add', '-A']], ['with intent to add', ['add', '-N', 'src/checkout/copy.ts']]])('give a copy, %s, once for the file that it was copied from', async (_, add) => {
+    const { root } = await finished();
+    git(root, 'config', 'status.renames', 'copies');
+    writeFiles(root, { 'src/checkout/place.ts': `${CHECKOUT['src/checkout/place.ts']}export const more = 2;\n`, 'src/checkout/copy.ts': `${CHECKOUT['src/checkout/place.ts']}export const more = 2;\n` });
+    git(root, ...add);
+    expect(treeLine((await ready(root)).out)).toEqual(['REFUSED ready: the tree is not clean: src/checkout/copy.ts, src/checkout/place.ts']);
+  });
+});
+
 describe('loop ready, with no map', () => {
   it('is refused, and says to onboard first', async () => {
     const { root } = await finished();

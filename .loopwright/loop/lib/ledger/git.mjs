@@ -34,5 +34,5 @@ export function dirtyFiles(root) {
     // A rename or a copy is followed by the name it came from, with no status of its own.
     if (/^[RC]|^.[RC]/.test(tokens[at])) names.push(tokens[++at]);
   }
-  return names;
+  return [...new Set(names)];
 }
