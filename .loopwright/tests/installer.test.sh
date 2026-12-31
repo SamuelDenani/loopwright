@@ -56,8 +56,18 @@ git clone -q . clone
 [ "$(git -C clone config core.hooksPath)" = .githooks ] || { echo "FAIL: npm ci in a clone left the hooks off"; exit 1; }
 rm -rf clone
 
+# The tracker CLI is vendored and runs with nothing set. A throwaway HOME keeps a real
+# ~/.loopwright/config.yml from deciding the answer.
+fake_home=$(mktemp -d)
+[ "$(HOME="$fake_home" node .loopwright/tracker/cli.mjs which | head -1)" = "tracker: github (base default)" ] || { echo "FAIL: tracker which did not print the base default"; exit 1; }
+# A file that no longer exists upstream must not survive the next install.
+echo 'stale' > .loopwright/tracker/stale-leftover.mjs
+
 # Idempotency: second run must not duplicate the CLAUDE.md section or gitignore lines
 LOOPWRIGHT_SOURCE="$SOURCE" bash "$SOURCE/install.sh"
 [ "$(grep -c 'loopwright:start' CLAUDE.md)" = "1" ] || { echo "FAIL: CLAUDE.md section duplicated"; exit 1; }
 [ "$(grep -cx '\.loopwright/reports/' .gitignore)" = "1" ] || { echo "FAIL: gitignore duplicated"; exit 1; }
+[ ! -e .loopwright/tracker/stale-leftover.mjs ] || { echo "FAIL: a stale file survived the second install of tracker/"; exit 1; }
+HOME="$fake_home" node .loopwright/tracker/cli.mjs which >/dev/null || { echo "FAIL: tracker which broke after the second install"; exit 1; }
+rm -rf "$fake_home"
 echo "installer smoke test: PASS"
