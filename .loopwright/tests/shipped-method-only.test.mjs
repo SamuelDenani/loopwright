@@ -13,6 +13,7 @@ import { SAMPLES } from './host-samples.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const SECTION = '.loopwright/claude-md-section.md';
+const NO_GATE = '.loopwright/claude-md-section.no-gate.md';
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
 
 /** The same set install.sh copies: all of .claude, and the section. */
@@ -23,6 +24,7 @@ const SHIPPED = [
       .map((path) => `${dir}/${path}`),
   ),
   SECTION,
+  NO_GATE,
 ];
 
 describe('what install.sh ships', () => {
@@ -30,6 +32,7 @@ describe('what install.sh ships', () => {
     const installer = read('install.sh');
     expect(installer).toMatch(/find \.claude\b/);
     expect(installer).toContain('claude-md-section.md');
+    expect(installer).toContain('claude-md-section.no-gate.md');
     expect(SHIPPED).toEqual(expect.arrayContaining(['.claude/agents/coder.md', '.claude/skills/execute-issue/SKILL.md', SECTION]));
   });
 });
@@ -106,10 +109,29 @@ function actsListed(text) {
 describe('the seven acts', () => {
   const words = Object.values(SHORTCUTS).map(({ act }) => act.split(',')[0].toLowerCase());
 
-  it.each(['.claude/agents/coder.md', '.claude/agents/reviewer.md', SECTION])('are named in %s, all of them in the gate order and nothing else among them', (path) => {
+  it.each(['.claude/agents/coder.md', '.claude/agents/reviewer.md', SECTION, NO_GATE])('are named in %s, all of them in the gate order and nothing else among them', (path) => {
     const listed = actsListed(read(path)).map((line) => line.slice(2).toLowerCase());
     expect(listed.map((line, index) => line.startsWith(words[index]))).toEqual(words.map(() => true));
     expect(listed).toHaveLength(words.length);
+  });
+});
+
+describe('the section for a repo with no gate', () => {
+  const noGate = () => read(NO_GATE).replace(/\s+/g, ' ');
+
+  it('lists the seven acts in the words of the usual section', () => {
+    expect(actsListed(read(NO_GATE))).toEqual(actsListed(read(SECTION)));
+  });
+
+  it('says what to do when the loop knows no command and no spelling, and names no hook that is not there', () => {
+    expect(noGate()).toMatch(/no command is known.*never one from habit/);
+    expect(noGate()).toMatch(/no spelling is known.*go by the acts/i);
+    expect(noGate()).not.toContain('--no-verify');
+  });
+
+  it('says that there is no verdict, and that no verdict is not a green one', () => {
+    expect(noGate()).toMatch(/no verdict is not a green one/);
+    expect(noGate()).toMatch(/every PR stays a draft/i);
   });
 });
 

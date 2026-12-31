@@ -5,7 +5,6 @@
 set -euo pipefail
 
 [ -d .git ] || { echo "install.sh: run this from the root of a git repo."; exit 1; }
-[ -f package.json ] || { echo "install.sh: no package.json — loopwright targets JS/TS repos."; exit 1; }
 
 # --- fetch source ------------------------------------------------------------
 # The latest release by default. LOOPWRIGHT_VERSION pins another one, or takes
@@ -42,6 +41,18 @@ fi
 src="$LOOPWRIGHT_SOURCE"
 echo "source:      ${LOOPWRIGHT_REF:-$src (local override)}"
 
+# --- gate or no gate ---------------------------------------------------------
+# A repo with a package.json gets the gate. One without gets the loop alone:
+# nothing in it can measure, so it has no verdict. A config.json that is
+# already there keeps its gate, whatever became of the package.json.
+gate=yes
+if [ ! -f package.json ] && [ ! -f .loopwright/config.json ]; then
+  gate=no
+  echo "no gate:     no package.json, so this repo gets the loop and no verdict"
+elif [ ! -f package.json ]; then
+  echo "package.json: none, but the gate in .loopwright/config.json is kept as it is"
+fi
+
 # --- engine: always synced ---------------------------------------------------
 # .loopwright/tests is deliberately NOT vendored: hosts don't run engine
 # tests (the CI steps that do are repo-guarded to SamuelDenani/loopwright),
@@ -52,7 +63,7 @@ for dir in scripts loop; do
   rm -rf ".loopwright/$dir"
   cp -R "$src/.loopwright/$dir" .loopwright/
 done
-for f in package.json package-lock.json config.default.json vitest.config.mjs claude-md-section.md; do
+for f in package.json package-lock.json config.default.json vitest.config.mjs claude-md-section.md claude-md-section.no-gate.md; do
   cp "$src/.loopwright/$f" ".loopwright/$f"
 done
 echo "engine:      synced .loopwright/scripts and .loopwright/loop (never edits config.json/baseline.json)"
@@ -67,7 +78,11 @@ while IFS= read -r rel; do
     cp "$src/$rel" "$rel"
     copied=$((copied+1))
   fi
-done < <(cd "$src" && find .claude .github .githooks docs/loopwright setup.sh -type f ! -path .github/workflows/release.yml)
+done < <(cd "$src" && if [ "$gate" = yes ]; then
+  find .claude .github .githooks docs/loopwright setup.sh -type f ! -path .github/workflows/release.yml
+else
+  find .claude .github docs/loopwright setup.sh -type f ! -path '.github/workflows/*'
+fi)
 echo "integration: $copied file(s) copied, $skipped left untouched"
 
 # --- host touches ------------------------------------------------------------
@@ -79,18 +94,31 @@ grep -qx '\.loopwright/reports/' .gitignore || echo '.loopwright/reports/' >> .g
 grep -qx '\.loopwright/node_modules/' .gitignore || echo '.loopwright/node_modules/' >> .gitignore
 start='<!-- loopwright:start -->'; end='<!-- loopwright:end -->'
 touch CLAUDE.md
+section=.loopwright/claude-md-section.md
+[ "$gate" = yes ] || section=.loopwright/claude-md-section.no-gate.md
 if grep -qF "$start" CLAUDE.md; then
   grep -qF "$end" CLAUDE.md || { echo "install.sh: CLAUDE.md has a loopwright:start marker but no end marker — fix the file manually"; exit 1; }
-  awk -v s="$start" -v e="$end" -v f=".loopwright/claude-md-section.md" '
-    $0==s {print; while ((getline line < f) > 0) print line; skip=1; next}
-    $0==e {print; skip=0; next}
+  # A marker line may end in \r (CRLF). It is printed as it was, and the section takes its ending.
+  awk -v s="$start" -v e="$end" -v f="$section" '
+    { l = $0; cr = ""; if (sub(/\r$/, "", l)) cr = "\r" }
+    l==s {print; while ((getline line < f) > 0) print line cr; skip=1; next}
+    l==e {print; skip=0; next}
     !skip {print}' CLAUDE.md > CLAUDE.md.tmp && mv CLAUDE.md.tmp CLAUDE.md
 else
-  { echo ""; echo "$start"; cat .loopwright/claude-md-section.md; echo "$end"; } >> CLAUDE.md
+  { echo ""; echo "$start"; cat "$section"; echo "$end"; } >> CLAUDE.md
 fi
 echo "host:        .gitignore + CLAUDE.md section updated"
 
 # --- config + deps -----------------------------------------------------------
+if [ "$gate" = no ]; then
+  (cd .loopwright && npm ci)
+  echo
+  echo "Done. This repo has no gate and no verdict, so every PR stays a draft until one exists."
+  echo "Next: run ./setup.sh (needs gh auth) to create the labels, then run /onboard in"
+  echo "Claude Code before the first /grill-rfc or /execute-issue. A package.json at the"
+  echo "root of the repo and another run of this installer bring the gate."
+  exit 0
+fi
 if [ -f .loopwright/config.json ]; then
   echo "config:      .loopwright/config.json exists — left as is"
 else
@@ -101,3 +129,4 @@ node .loopwright/scripts/wire-hooks.mjs   # again, for an npm that ignores scrip
 echo
 echo "Done. Next: review .loopwright/config.json, then run ./setup.sh (needs gh auth)"
 echo "to configure labels, branch protection and record the initial baseline."
+echo "Then run /onboard in Claude Code, before the first /grill-rfc or /execute-issue."
