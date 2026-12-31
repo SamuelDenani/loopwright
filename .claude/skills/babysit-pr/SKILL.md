@@ -76,21 +76,31 @@ verdict nobody computed is a green build that was bought.
    description; treat an unexplained baseline change as a red flag on review.
 4. **Gate green and PR is draft** → promote it only with both: the gate green
    on the head, **and** `node .loopwright/loop/cli.mjs ready --rfc <RFC> --task <task>`
-   at exit 0, run in the worktree of the task with the head checked out. The
-   task is the `Part of #<task>` of the PR body, and the RFC is its parent. The
-   gate says nothing of `ready` and `ready` says nothing of the gate, so a
-   green gate with `ready` refused leaves the PR a draft. Each `REFUSED ready:`
-   line is a thing to do: dispatch the review that is missing, or the fix of
-   what a review asked for. Then `gh pr ready <N>`. In a repo
-   that turned the Claude review on, this starts the `claude-review` check
-   within a minute, and rule 2 waits for it. On a ready PR, a check that is
-   skipped or absent means the review is off: do not wait for it.
+   at exit 0, run in the worktree of the task with the head checked out. A PR
+   is a task's when its body has `Part of #<N>` **or** its branch is
+   `task/<N>-...`: `<N>` is the task. The RFC is the `Parent RFC: #<N>` line
+   at the top of the task issue. The gate says nothing of `ready` and `ready`
+   says nothing of the gate, so a green gate with `ready` refused leaves the PR
+   a draft. Each `REFUSED ready:` line is a thing to do: dispatch the review
+   that is missing, or the fix of what a review asked for. When the task is
+   not registered, `ready` refuses: the PR stays a draft. Then `gh pr ready <N>`.
+   In a repo that turned the Claude review on, this starts the `claude-review`
+   check within a minute, and rule 2 waits for it. On a ready PR, a check that
+   is skipped or absent means the review is off: do not wait for it.
+   - **The body.** `node .loopwright/loop/cli.mjs pr-body --rfc <RFC> --task <task>`
+     prints the criteria, the rulings and what was not checked between
+     `<!-- loop pr-body -->` and `<!-- /loop pr-body -->`. Put that block in the
+     PR body in place of the one that an earlier run put there, or at the end
+     when there is none. Never replace the rest of the body, `Part of #<N>`
+     above all. Paste nothing when the output has no such block: for a task
+     that is not registered it is one sentence.
    - **No gate** (`node .loopwright/loop/cli.mjs commands` says that this repo
      has no gate): there is no verdict, so this rule is never met and the PR
-     stays a draft. Say why in a comment on the PR, and put what `node .loopwright/loop/cli.mjs pr-body --rfc <RFC> --task <task>`
-     prints in its body, so that a person can judge it.
-   - A PR that is no task's, such as a feature branch into the default branch,
-     has no `ready` to run: it is promoted on the gate alone.
+     stays a draft. Say why in a comment on the PR, and keep the block above in
+     its body, so that a person can judge it.
+   - A PR that is no task's, with neither `Part of #<N>` nor a `task/<N>-...`
+     branch, such as a feature branch into the default branch, has no `ready`
+     to run: it is promoted on the gate alone.
 5. **Unaddressed review findings** (Claude review or human) → triage each:
    - Real problem → dispatch a coder fix, push, reply to the comment with
      what changed.

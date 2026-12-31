@@ -4,7 +4,8 @@ import { spawnSync } from 'node:child_process';
 export function git(root, args) {
   const { status, stdout, error } = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
   if (error) throw error;
-  return status === 0 ? stdout.trim() : null;
+  // Only the last line break is cut: a name or a status code may begin with a space.
+  return status === 0 ? stdout.replace(/\r?\n$/, '') : null;
 }
 
 /** The commit of the worktree. */
@@ -22,10 +23,16 @@ export function isBranch(root, name) {
   return !name.startsWith('-') && name !== '@' && name !== 'HEAD' && git(root, ['check-ref-format', '--branch', name]) === name;
 }
 
-/** What `git status` shows as not clean, one path to a line (a rename shows `old -> new`). */
+/** The paths that `git status` shows as not clean, names only: a rename gives both of its names. */
 export function dirtyFiles(root) {
-  const text = git(root, ['status', '--porcelain', '--untracked-files=all']);
+  const text = git(root, ['status', '--porcelain', '-z', '--untracked-files=all']);
   if (text === null) throw new Error(`git status failed in ${root}`);
-  // The first line loses its leading space to the trim of `git`: strip the status without counting on it.
-  return text === '' ? [] : text.split('\n').map((line) => line.replace(/^\S+ +/, ''));
+  const tokens = text.split('\0').filter(Boolean);
+  const names = [];
+  for (let at = 0; at < tokens.length; at += 1) {
+    names.push(tokens[at].slice(3));
+    // A rename or a copy is followed by the name it came from, with no status of its own.
+    if (/^[RC]|^.[RC]/.test(tokens[at])) names.push(tokens[++at]);
+  }
+  return names;
 }

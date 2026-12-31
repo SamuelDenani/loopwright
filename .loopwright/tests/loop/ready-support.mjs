@@ -46,3 +46,14 @@ export async function reviewed(root, over, { verdict = 'approved', criteria = [A
 export const CATALOG = { area: 'catalog', paths: ['src/catalog/price.ts'] };
 export const ready = (root, ...args) => callLoop(['ready', '--rfc', String(RFC), '--task', '61', ...args], { root });
 export const prBody = (root, ...args) => callLoop(['pr-body', '--rfc', String(RFC), '--task', '61', ...args], { root });
+
+export const CHECKOUT = { 'src/checkout/place.ts': 'export type Cents = number;\nexport const fee = 1;\n' };
+
+/** Work on checkout, committed, coded and reviewed with every criterion met. */
+export async function finished() {
+  const root = await taskShop();
+  commit(root, CHECKOUT);
+  const coder = await coded(root);
+  await reviewed(root, coder);
+  return { root, coder };
+}

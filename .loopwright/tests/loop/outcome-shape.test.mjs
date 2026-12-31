@@ -35,4 +35,8 @@ describe('the shape to answer in', () => {
     expect(answerShape('reviewer')).toContain('"approved" needs every one met');
     for (const role of ['planner', 'coder', 'investigator']) expect(answerShape(role)).not.toContain('"approved"');
   });
+
+  it('tells a reviewer that each criterion of the brief gets one entry, and that one that is not in the brief gets none', () => {
+    expect(answerShape('reviewer')).toContain('Every criterion of the brief gets an entry, once each, and none that is not in the brief.');
+  });
 });

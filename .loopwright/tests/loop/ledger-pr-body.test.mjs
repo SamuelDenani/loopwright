@@ -23,6 +23,7 @@ describe('loop pr-body', () => {
     const { code, out } = await prBody(await twoRounds());
     expect(code).toBe(0);
     expect(out.split('\n')).toEqual([
+      '<!-- loop pr-body -->',
       '## Criteria',
       '',
       '| Criterion | What I ran | What I saw | By |',
@@ -40,6 +41,7 @@ describe('loop pr-body', () => {
       '- Gift cards of two currencies. (Otto, reviewer, d2)',
       '',
       'Rounds: 2',
+      '<!-- /loop pr-body -->',
     ]);
   });
 });
@@ -50,6 +52,7 @@ describe('loop pr-body, for a task with nothing on record', () => {
     const { code, out } = await prBody(root);
     expect(code).toBe(0);
     expect(out.split('\n')).toEqual([
+      '<!-- loop pr-body -->',
       '## Criteria',
       '',
       '| Criterion | What I ran | What I saw | By |',
@@ -66,6 +69,7 @@ describe('loop pr-body, for a task with nothing on record', () => {
       'Nothing was recorded.',
       '',
       'Rounds: 0',
+      '<!-- /loop pr-body -->',
     ]);
   });
 });
