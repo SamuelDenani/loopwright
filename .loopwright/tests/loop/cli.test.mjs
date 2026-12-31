@@ -75,3 +75,14 @@ describe('a command file', () => {
     }
   });
 });
+
+describe('a command whose run gives no result', () => {
+  it.each([['nothing', 'undefined'], ['a string', '"done"'], ['a result with no code', '{ out: "x" }'], ['a result with no out', '{ code: 0 }']])(
+    'which is %s, could not run: 2 and not a refusal',
+    async (_, value) => {
+      const dir = mkdtempSync(join(tmpdir(), 'lw-commands-'));
+      writeFileSync(join(dir, 'vague.mjs'), `export const summary = "Vague.";\nexport const run = () => ${value};\n`);
+      expect(await runLoop(['vague'], {}, dir)).toEqual({ code: 2, out: 'loop vague could not run: it returned no { code, out }' });
+    },
+  );
+});
