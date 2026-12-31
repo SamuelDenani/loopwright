@@ -9,7 +9,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json-summary'],
       reportsDirectory: 'reports/coverage',
-      include: ['scripts/**/*.mjs'],
+      include: ['scripts/**/*.mjs', 'tracker/**/*.mjs'],
     },
   },
 });
