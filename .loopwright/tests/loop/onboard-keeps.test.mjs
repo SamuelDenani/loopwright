@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { MAP, answer, answerAll, edit, edited, lines, mapOf, onboard, report, reportOf, shop, stateOf, status } from './onboard-support.mjs';
+import { sendAll } from './personas-support.mjs';
+import { MAP, answer, answerAll, edit, edited, lines, mapOf, onboard, report, reportOf, shop, status } from './onboard-support.mjs';
 
 describe('a question whose part is gone from map.yml', () => {
   it('is missing again, and status exits 1 and names it', async () => {
@@ -20,7 +20,8 @@ describe('a question whose part is gone from map.yml', () => {
   it('does not stop an area list that differs from the record: map.yml wins, with a note', async () => {
     const root = await edited();
     for (const area of ['catalog', 'rest']) await report(root, reportOf(area));
-    writeFileSync(join(root, '.loopwright/onboarding.yml'), `phases: ${JSON.stringify({ survey: 'a', interview: 'a', map: 'a', personas: 'a', check: 'a' })}\nanswers: ${JSON.stringify(stateOf(root).answers)}\n`);
+    await sendAll(root);
+    await onboard(root, ['check']);
     const result = await status(root);
     expect(result.complete).toBe(true);
     expect(result.notes).toHaveLength(1);
@@ -29,13 +30,13 @@ describe('a question whose part is gone from map.yml', () => {
 });
 
 describe('the names, answered again with fewer', () => {
-  it('leave the map saying what the answer says, and print what they dropped', async () => {
+  it('keep the names of an area that the answer leaves out, and say so', async () => {
     const root = shop();
     await answerAll(root);
     await answer(root, 'names', { coordinator: 'Nora', areas: { checkout: { builder: 'Vera', reviewer: 'Otto' }, catalog: { builder: 'Ines', reviewer: 'Joao' } } });
     const result = await answer(root, 'names', { coordinator: 'Nora', areas: { checkout: { builder: 'Vera', reviewer: 'Otto' } } });
-    expect(result.out).toMatch(/Dropped the names of catalog/);
-    expect(mapOf(root).areas.map(({ id, names }) => [id, Boolean(names)])).toEqual([['checkout', true], ['catalog', false], ['rest', false]]);
+    expect(result.out).toMatch(/Kept the names of catalog, rest: the answer left them out/);
+    expect(mapOf(root).areas.map(({ id, names }) => [id, names?.builder])).toEqual([['checkout', 'Vera'], ['catalog', 'Ines'], ['rest', expect.any(String)]]);
   });
 });
 

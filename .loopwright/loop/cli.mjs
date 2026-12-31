@@ -6,8 +6,9 @@
  * `loop <command>` runs commands/<command>.mjs. The file name is the only
  * registration. A command exports `summary`, one line for the list, and
  * `run(argv, ctx)`, which returns `{ code, out }`. `ctx` is everything it may
- * know about the outside: `root` (the repo), `home`, `now` (a Date) and
- * `stdin()` (all of it, as text).
+ * know about the outside: `root` (the repo), `home`, `now` (a Date),
+ * `stdin()` (all of it, as text) and, for a command that runs long, `log(line)`,
+ * which says something while it runs. A command with no `log` puts it in `out`.
  *
  * Exit codes are the gate's: 0 fine, 1 refused, 2 could not run.
  *
@@ -65,7 +66,7 @@ export async function runLoop([name, ...argv], ctx, dir = COMMANDS_DIR) {
 
 if (isMain(import.meta.url)) {
   const stdin = () => readFileSync(0, 'utf8');
-  const { code, out } = await runLoop(process.argv.slice(2), { root: HOST_ROOT, home: homedir(), now: new Date(), stdin });
+  const { code, out } = await runLoop(process.argv.slice(2), { root: HOST_ROOT, home: homedir(), now: new Date(), stdin, log: (line) => console.error(line) });
   console.log(out);
   process.exitCode = code;
 }

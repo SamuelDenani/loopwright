@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { writeYaml } from '../../loop/lib/files.mjs';
+import { sendAll } from './personas-support.mjs';
 import { AREAS, answer, answerAll, inNewProcess, lines, onboard, report, reportOf, shop, stateOf, status } from './onboard-support.mjs';
+
+const ALL_PERSONAS = ['checkout', 'catalog', 'rest'].flatMap((area) => ['builder', 'reviewer'].map((role) => ({ area, role })));
 
 describe('loop onboard', () => {
   it('lists its subcommands, one line each, when it gets none or one it does not have', async () => {
@@ -62,6 +64,8 @@ describe('status', () => {
       next: { phase: 'interview', action: 'answer', key: 'product', expects: expect.any(String) },
       questions: { answered: ['areas'], missing: ['product', 'never', 'offLimits', 'replacing', 'commands', 'shortcuts', 'names'] },
       areas: { all: ['checkout', 'catalog', 'rest'], mapped: [], missing: ['checkout', 'catalog', 'rest'] },
+      personas: { missing: ALL_PERSONAS, proposals: [] },
+      check: { changed: ['checkout', 'catalog', 'rest'], red: {} },
       notes: [],
     });
   });
@@ -71,9 +75,9 @@ describe('status', () => {
     await answerAll(root);
     for (const area of ['checkout', 'catalog', 'rest']) await report(root, reportOf(area));
     expect((await onboard(root, ['status'])).code).toBe(1);
-    const state = stateOf(root);
-    const done = { survey: '2026-01-02', interview: '2026-01-02', map: '2026-01-02', personas: '2026-01-02', check: '2026-01-02' };
-    writeYaml(join(root, '.loopwright/onboarding.yml'), { ...state, phases: done });
+    await sendAll(root);
+    expect((await onboard(root, ['status'])).code).toBe(1);
+    expect((await onboard(root, ['check'])).code).toBe(0);
     const result = await onboard(root, ['status']);
     expect(result.code).toBe(0);
     expect((await status(root)).next).toBeNull();

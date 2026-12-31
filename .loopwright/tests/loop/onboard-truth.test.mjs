@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { sendAll } from './personas-support.mjs';
 import { AREAS, MAP, answer, answerAll, edit, edited, lines, mapOf, onboard, report, reportOf, shop, stateOf, status } from './onboard-support.mjs';
 
 describe('a map that was edited by hand', () => {
@@ -92,7 +93,8 @@ describe('what is complete', () => {
     const root = shop();
     await answerAll(root);
     for (const area of ['checkout', 'catalog', 'rest']) await report(root, reportOf(area));
-    forced(root);
+    await sendAll(root);
+    await onboard(root, ['check']);
     expect((await onboard(root, ['status'])).code).toBe(0);
   });
 });

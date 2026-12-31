@@ -6,6 +6,7 @@
 import { SHORTCUTS } from '../../scripts/lib/shortcuts.mjs';
 import { confirmAreas } from './confirm-areas.mjs';
 import { normalise } from './globs.mjs';
+import { resolveNames } from './names.mjs';
 import { isObject, isSentence, unknownFields } from './shape.mjs';
 
 const ok = (value) => ({ problems: [], value });
@@ -71,14 +72,12 @@ function nameErrors(input, known) {
   return [...errors, ...Object.entries(input.areas ?? {}).flatMap(([id, who]) => areaNameErrors(id, who, known))];
 }
 
-/** Blanks are allowed here: filling them, and keeping every name different, is the personas' step. */
-function names(input, { areaIds: known }) {
+/** Blanks are allowed: they are filled, and every name kept different, from the names that the map already has. */
+function names(input, { areaIds: known, map }) {
   if (known.length === 0) return refuse('names', 'answer the areas first: the names are for the people of each area');
   if (!isObject(input)) return refuse('names', 'names must be { "coordinator", "areas": { "<id>": { "builder", "reviewer" } } }');
   const errors = nameErrors(input, known);
-  if (errors.length > 0) return refuseAll('names', errors);
-  const areas = Object.entries(input.areas ?? {}).map(([id, who]) => [id, { builder: (who.builder ?? '').trim(), reviewer: (who.reviewer ?? '').trim() }]);
-  return ok({ coordinator: (input.coordinator ?? '').trim(), areas: Object.fromEntries(areas) });
+  return errors.length > 0 ? refuseAll('names', errors) : resolveNames(map, input);
 }
 
 const noGate = (gate) => !gate;
