@@ -78,5 +78,6 @@ export function describeNext(next) {
   if (next.action === 'start') return 'Next: loop onboard start';
   if (next.action === 'answer') return `Next: loop onboard answer ${next.key} ${INPUT} (expects ${next.expects})`;
   if (next.action === 'map') return `Next: map the areas that are missing (${next.areas.join(', ')}) with loop onboard map ${INPUT}, one report each`;
-  return `Next: loop onboard ${next.action}`;
+  if (next.action === 'personas') return `Next: write the personas that are missing, a builder and a reviewer for each area, with loop onboard personas ${INPUT}, one persona each`;
+  return `Next: loop onboard ${next.action}${next.action === 'check' ? ' [--input <file|->]' : ''}`;
 }

@@ -60,6 +60,31 @@ git clone -q . clone
 [ "$(git -C clone config core.hooksPath)" = .githooks ] || { echo "FAIL: npm ci in a clone left the hooks off"; exit 1; }
 rm -rf clone
 
+# Onboarding, with CLI calls only, then a reinstall over it: what it wrote stays, so `status` still exits 0
+# and CLAUDE.md still lists the areas, outside the markers that the installer owns.
+loop() { node .loopwright/loop/cli.mjs "$@"; }
+loop onboard start >/dev/null
+printf '%s' '{"areas":[{"id":"app","paths":["app/**"]}],"rest":true}' | loop onboard answer areas --input - >/dev/null
+printf '%s' '"An app."' | loop onboard answer product --input - >/dev/null
+for key in never offLimits replacing; do printf '[]' | loop onboard answer "$key" --input - >/dev/null; done
+printf '%s' '{"coordinator":"Nora","areas":{"app":{"builder":"Vera","reviewer":"Otto"},"rest":{"builder":"Ines","reviewer":"Luca"}}}' | loop onboard answer names --input - >/dev/null
+for area in app rest; do printf '{"area":"%s","does":"It is %s.","test":null}' "$area" "$area" | loop onboard map --input - >/dev/null; done
+for who in app:Vera:builder app:Otto:reviewer rest:Ines:builder rest:Luca:reviewer; do
+  IFS=: read -r area name role <<<"$who"
+  direct=''; [ "$role" = builder ] && direct=$'\n<!-- direct session -->\nPair with the person.'
+  printf '{"area":"%s","role":"%s","body":%s}' "$area" "$role" "$(node -e 'process.stdout.write(JSON.stringify(process.argv[1]))' "You are $name. It starts in app/answer.ts:1.$direct")" | loop onboard personas --input - >/dev/null
+done
+loop onboard check >/dev/null
+loop onboard status >/dev/null || { echo "FAIL: onboarding is not complete before the reinstall"; exit 1; }
+grep -q 'loopwright:areas:start' CLAUDE.md || { echo "FAIL: CLAUDE.md has no list of areas"; exit 1; }
+cp CLAUDE.md before.md
+LOOPWRIGHT_SOURCE="$SOURCE" bash "$SOURCE/install.sh" >/dev/null
+loop onboard status >/dev/null || { echo "FAIL: status does not exit 0 after the reinstall"; exit 1; }
+areas() { sed -n '/loopwright:areas:start/,/loopwright:areas:end/p' "$1"; }
+[ -n "$(areas CLAUDE.md)" ] && [ "$(areas CLAUDE.md)" = "$(areas before.md)" ] || { echo "FAIL: the reinstall changed the list of areas in CLAUDE.md"; exit 1; }
+grep -q 'Builder: Vera' CLAUDE.md || { echo "FAIL: CLAUDE.md lost the builder of app"; exit 1; }
+rm before.md
+
 # Idempotency: second run must not duplicate the CLAUDE.md section or gitignore
 # lines, and what a new version no longer ships must go.
 touch .loopwright/loop/commands/gone.mjs .loopwright/scripts/gone.mjs

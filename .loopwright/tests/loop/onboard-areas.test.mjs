@@ -85,7 +85,9 @@ describe('confirming the areas again', () => {
     expect(result.out).toMatch(/Dropped the report of catalog: .*gone/);
     const map = mapOf(root);
     expect(map.areas.map(({ id, does }) => [id, does])).toEqual([['checkout', undefined], ['billing', undefined], ['rest', 'rest does its part.']]);
-    expect(stateOf(root).answers.names.areas).toEqual({ checkout: { builder: 'Vera', reviewer: 'Otto' } });
+    const named = stateOf(root).answers.names.areas;
+    expect(Object.keys(named)).toEqual(['checkout', 'billing', 'rest']);
+    expect(named.checkout).toEqual({ builder: 'Vera', reviewer: 'Otto' });
     expect(result.out).toMatch(/names of catalog/);
   });
 
