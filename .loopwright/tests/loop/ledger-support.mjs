@@ -22,6 +22,10 @@ export const status = async (root, ...args) => JSON.parse((await callLoop(['stat
 export const warm = () => onboarded().then(() => undefined);
 export const SLOW = 60_000;
 
+/** What a person's approval says, as `/grill-rfc` records it. */
+export const PERSON = { by: 'person', who: 'octocat', where: 'answered in the /grill-rfc session, 2026-12-31' };
+export const approve = (root, task = 61, extra = {}) => ledger(root, 'approval', { task, ...PERSON, ...extra });
+
 /** An onboarded shop with `tasks` registered. */
 export async function registered(tasks = [taskOf(61)]) {
   const root = await onboarded();

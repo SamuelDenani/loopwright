@@ -2,7 +2,7 @@
 import { checkDispatch } from './check-dispatch.mjs';
 import { checkTasks } from './check-tasks.mjs';
 import { answeredProblems } from './criteria.mjs';
-import { dispatchOf } from './keys.mjs';
+import { dispatchOf, notDone } from './keys.mjs';
 import { shown } from './ids.mjs';
 
 export const problem = (rule, what) => ({ rule, what });
@@ -43,6 +43,17 @@ const checkEnd = (type) => (state, { task }) => {
   return found.length > 0 || !ended(state, task) ? found : [say(`task ${shown(task)} is ${ended(state, task)} already`)];
 };
 
-const CHECKS = { tasks: checkTasks, dispatch: checkDispatch, return: checkReturn, ruling: checkRuling, force: checkForce, merged: checkEnd('merged'), closed: checkEnd('closed') };
+/** A task is approved while it is open; a plan is the dispatch of a planner that came back done. */
+function checkApproval(state, event) {
+  const say = says('approval');
+  if (event.task !== undefined) return checkEnd('approval')(state, event);
+  const dispatch = dispatchOf(state, event.dispatch);
+  if (dispatch === undefined) return [say(`there is no dispatch ${event.dispatch}; the ledger has ${state.order.join(', ') || 'none'}`)];
+  if (dispatch.role !== 'planner') return [say(`${dispatch.id} is a ${dispatch.role}: only the dispatch of a planner has a plan to accept`)];
+  const why = notDone(dispatch);
+  return why === null ? [] : [say(`${dispatch.id} has not come back done (${why})`)];
+}
+
+const CHECKS = { approval: checkApproval, tasks: checkTasks, dispatch: checkDispatch, return: checkReturn, ruling: checkRuling, force: checkForce, merged: checkEnd('merged'), closed: checkEnd('closed') };
 
 export const checkEvent = (state, event) => CHECKS[event.type](state, event);

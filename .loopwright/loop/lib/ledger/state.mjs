@@ -6,7 +6,7 @@
 import { dispatchOf, keyOf } from './keys.mjs';
 import { settle } from './settle.mjs';
 
-const fresh = (id) => ({ id, registered: false, title: null, paths: [], blockedBy: [], criteria: [], labels: [], textHash: null, merged: null, closed: null, dispatches: [], branch: {}, steps: {} });
+const fresh = (id) => ({ id, registered: false, title: null, paths: [], blockedBy: [], criteria: [], labels: [], textHash: null, approval: null, merged: null, closed: null, dispatches: [], branch: {}, steps: {} });
 const taskOf = (state, id) => (state.tasks[id] ??= fresh(id));
 
 /** A review that came back done moves what is approved; work that came back done takes the approval of what it changed. */
@@ -45,6 +45,11 @@ const APPLY = {
     dispatch.returned = { at, head, answer };
     if (answer.outcome === 'done') judge(taskOf(state, dispatch.task), dispatch, answer, state.dispatches);
   },
+  approval(state, { task, dispatch, hash, at, by, who, where }) {
+    // The last approval of a task is the one that counts, and so is the last acceptance of a plan.
+    if (task === undefined) state.accepted[dispatch] = { at, by, who, where };
+    else taskOf(state, task).approval = { at, by, who, where, hash };
+  },
   ruling: (state, event) => state.rulings.push(event),
   force(state, event, at) {
     state.forces.push(event);
@@ -61,9 +66,9 @@ const APPLY = {
   },
 };
 
-/** The state: `{ base, started, tasks, taskOrder, dispatches, order, next, rulings, forces }`, `taskOrder` being the ids in the order they were registered; each task has its `status`, `open`, `asks`, `waitsOn`, `rounds` and `review` worked out. */
+/** The state: `{ base, started, tasks, taskOrder, dispatches, order, next, rulings, forces, accepted }`, `accepted` being the acceptance of each plan by its dispatch id, `taskOrder` being the ids in the order they were registered; each task has its `status`, `open`, `asks`, `waitsOn`, `rounds` and `review` worked out. */
 export function stateOf(events) {
-  const state = { base: null, started: false, tasks: {}, taskOrder: [], dispatches: {}, order: [], rulings: [], forces: [], forceAt: [], closedAt: {} };
+  const state = { base: null, started: false, tasks: {}, taskOrder: [], dispatches: {}, order: [], rulings: [], forces: [], accepted: {}, forceAt: [], closedAt: {} };
   // `forceAt` and `closedAt` are the place of each event among the events, which order a force and a close that share a time.
   events.forEach((event, at) => APPLY[event.type](state, event, at));
   return settle(state);

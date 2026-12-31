@@ -20,9 +20,14 @@ const SHAPES = {
   force: { task: isTask, over: isTask, said: text },
   merged: { task: isTask, pr: whole, commit: text, files: maybe(list) },
   closed: { task: isTask, why: text },
+  // A task has the hash of what was approved and a plan has none: one of the two, never both and never neither.
+  approval: {
+    task: (value, event) => (value === undefined ? text(event.dispatch) : isTask(value) && text(event.hash) && event.dispatch === undefined),
+    dispatch: maybe(text), hash: maybe(text), by: (value) => value === 'person' || value === 'agent', who: text, where: text,
+  },
 };
 
 export const TYPES = Object.keys(SHAPES);
 
 export const isEvent = (value) => object(value) && text(value.at) && Object.hasOwn(SHAPES, value.type)
-  && Object.entries(SHAPES[value.type]).every(([field, check]) => check(value[field]));
+  && Object.entries(SHAPES[value.type]).every(([field, check]) => check(value[field], value));
