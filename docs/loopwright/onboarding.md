@@ -410,7 +410,9 @@ rewrites its section of `CLAUDE.md`. Your `config.json` and `baseline.json` are
 not touched. The task form comes back with the fields Paths and Areas, which the
 loop reads; keep your own form if you edited it, and add those two. The
 pre-commit hook is not in the list: it changed in its message and a comment, and
-refuses what it refused, so the old one stays.
+refuses what it refused, so the old one stays. So do `setup.sh` and the
+`quality-gate.yml` workflow, which changed only for a repo with no gate and for
+loopwright's own CI.
 
 Whoever skips the removal keeps the old agents and skills. They have no guard:
 they run with no personas, no areas and no ledger, as before, next to the new
