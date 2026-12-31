@@ -1,13 +1,16 @@
 /** What installing the engine does to the hooks of a repo. Real git, scratch repos. */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 let host;
 
-vi.mock('../scripts/lib/paths.mjs', () => ({ get HOST_ROOT() { return host; } }));
+vi.mock('../scripts/lib/paths.mjs', () => ({
+  get HOST_ROOT() { return host; },
+  get CONFIG_PATH() { return join(host, '.loopwright/config.json'); },
+}));
 
 const { wireHooks } = await import('../scripts/wire-hooks.mjs');
 
@@ -28,6 +31,8 @@ beforeEach(() => {
   vi.stubEnv('GIT_CONFIG_GLOBAL', join(host, 'gitconfig'));
   vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
   mkdirSync(join(host, '.githooks'));
+  mkdirSync(join(host, '.loopwright'));
+  writeFileSync(join(host, '.loopwright/config.json'), '{}');
   git('init', '-q');
 });
 
@@ -43,7 +48,7 @@ describe('a repo with no hooks of its own', () => {
 
   it('gets them from a linked worktree too', () => {
     writeFileSync(join(host, '.githooks/pre-push'), '');
-    git('add', '.githooks');
+    git('add', '.githooks', '.loopwright');
     git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'hooks');
     const tree = join(host, 'tree');
     git('worktree', 'add', '-q', tree, '-b', 'task');
@@ -80,6 +85,12 @@ describe('a repo with hooks of its own', () => {
 });
 
 describe('where there is nothing to configure', () => {
+  it('leaves a repo with no gate alone, even one that has a .githooks folder of its own', () => {
+    rmSync(join(host, '.loopwright/config.json'));
+    expect(wire()).toBe('');
+    expect(hooksPath()).toBe('');
+  });
+
   it('leaves a repo alone when loopwright is not at its root', () => {
     const outer = host;
     host = join(outer, 'nested');

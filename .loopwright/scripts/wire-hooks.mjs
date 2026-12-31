@@ -4,6 +4,9 @@
  * run once in every clone. It is the `prepare` script of the engine, because
  * the local gate needs `npm ci --prefix .loopwright` there anyway.
  *
+ * A repo with no config.json has no gate, so there is nothing for the hooks to
+ * check, even if it keeps a folder of its own by that name.
+ *
  * It never replaces hooks the project already has, and it never fails the
  * install: a tarball or a container build has no repo to configure.
  */
@@ -11,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isMain } from './lib/is-main.mjs';
-import { HOST_ROOT } from './lib/paths.mjs';
+import { CONFIG_PATH, HOST_ROOT } from './lib/paths.mjs';
 
 const HOOKS = '.githooks';
 
@@ -37,6 +40,7 @@ function callsOurs(folder) {
 
 export function wireHooks() {
   const root = git('rev-parse', '--show-toplevel');
+  if (!existsSync(CONFIG_PATH)) return;
   if (!root || realpathSync(root) !== realpathSync(HOST_ROOT) || !existsSync(resolve(HOST_ROOT, HOOKS))) return;
 
   const inUse = hooksInUse();

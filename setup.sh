@@ -23,6 +23,18 @@ ensure_label() {
 }
 ensure_label rfc  0e8a16 "RFC: top-level design and intent"
 ensure_label task 1d76db "Task: implementable unit linked to an RFC"
+
+# --- no gate -----------------------------------------------------------------
+# No config.json: the installer found no package.json, so there is no verdict to
+# require, no hook to wire and no baseline to record.
+if [ ! -f .loopwright/config.json ]; then
+  echo "no gate:        this repo has no .loopwright/config.json, so there is no verdict."
+  echo "                Branch protection is not asked for: no check would ever publish."
+  echo "                Every PR stays a draft. Add a package.json, run install.sh again,"
+  echo "                then run this script again to protect the branch."
+  echo "Done."
+  exit 0
+fi
 ensure_label run-gate fbca04 "Ask CI for a Quality gate verdict on this PR"
 
 # --- Claude review in CI -----------------------------------------------------
