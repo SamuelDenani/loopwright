@@ -8,9 +8,11 @@
   "engines": { "node": ">=20.11" },
   "scripts": {
     "quality": "node .loopwright/scripts/run-report.mjs --all && node .loopwright/scripts/quality-gate.mjs",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "release:prepare": "changeset version && npm install --package-lock-only"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.2.0",
     "@eslint/js": "^9.17.0",
     "eslint": "^9.17.0",
     "globals": "^15.14.0"

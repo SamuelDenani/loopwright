@@ -41,6 +41,6 @@ export default {
 
     const summary = summarizeTestResults(raw, result.status === 0, hostRoot);
     writeReport(reportsDir, 'test-summary.json', summary);
-    console.log(`tests: exit ${result.status}, ${summary.failures.length} failing assertion(s)`);
+    console.log(`tests: exit ${result.status}, ${summary.failures.length} failing assertion(s), ${summary.fileFailures.length} broken file(s)`);
   },
 };

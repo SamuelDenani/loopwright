@@ -10,6 +10,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, relative, resolve } from 'node:path';
 import { analyzeSources } from './analyze-source.mjs';
+import { describeFailingTests } from './evaluate.mjs';
 import { REPORTS_DIR } from './paths.mjs';
 
 function readJson(dir, relativePath) {
@@ -169,6 +170,9 @@ function collectTests(ctx) {
     line: 0,
     snippet: `${failure.title} — ${failure.message.split('\n')[0] ?? ''}`,
   }));
+  ctx.evidence['tests.suitesFailed'] = (report.fileFailures ?? [])
+    .slice(0, 10)
+    .map((failure) => ({ file: failure.file, line: 0, snippet: failure.message }));
 }
 
 /**
@@ -177,6 +181,11 @@ function collectTests(ctx) {
  * runs once `tests` is confirmed neither unconfigured nor failed, and a
  * missing coverage-summary.json while tests ran is recorded as a `tests`
  * failure (not a separate "coverage" collector) — see `COLLECTOR_METRICS`.
+ *
+ * It is left out while any test fails. Vitest then writes no coverage at all,
+ * and a test that stopped at its first assertion covers less code, so either
+ * way the gate would blame coverage for a broken test. The run is blocked
+ * without it: see `failingTestsViolation` in evaluate.mjs.
  */
 function collectCoverage(ctx) {
   const report = readJson(resolve(REPORTS_DIR, 'coverage'), 'coverage-summary.json');
@@ -346,7 +355,7 @@ export function collectMetrics(root, config) {
   collectLint(ctx);
   collectTests(ctx);
   const testsOk = !ctx.unconfigured.includes('tests') && !ctx.failed.some((entry) => entry.collector === 'tests');
-  if (testsOk) collectCoverage(ctx);
+  if (testsOk && !describeFailingTests(ctx.metrics)) collectCoverage(ctx);
   collectAudit(ctx);
   collectDuplication(ctx);
 

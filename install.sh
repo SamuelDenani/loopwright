@@ -8,16 +8,39 @@ set -euo pipefail
 [ -f package.json ] || { echo "install.sh: no package.json — loopwright targets JS/TS repos."; exit 1; }
 
 # --- fetch source ------------------------------------------------------------
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-if [ -n "${LOOPWRIGHT_SOURCE:-}" ]; then
-  src="$LOOPWRIGHT_SOURCE"
-  echo "source:      $src (local override)"
-else
-  curl -fsSL https://codeload.github.com/SamuelDenani/loopwright/tar.gz/refs/heads/main | tar -xz -C "$tmp"
-  src="$tmp/loopwright-main"
-  echo "source:      github.com/SamuelDenani/loopwright@main"
+# The latest release by default. LOOPWRIGHT_VERSION pins another one, or takes
+# `main` for unreleased code. The installer that runs is the one that version
+# shipped, so an old version never meets a newer installer's file list.
+if [ -z "${LOOPWRIGHT_SOURCE:-}" ]; then
+  repo=SamuelDenani/loopwright
+  ref="${LOOPWRIGHT_VERSION:-latest}"
+  if [ "$ref" = latest ]; then
+    # GitHub redirects this to the release's tag, or to the empty list.
+    url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest") \
+      || { echo "install.sh: could not ask GitHub for the latest release."; exit 1; }
+    case "$url" in
+      */releases/tag/*) ref="${url##*/}" ;;
+      */releases) ref=main; echo "source:      no release yet, using main" ;;
+      *) echo "install.sh: could not read the latest release from $url"; exit 1 ;;
+    esac
+  fi
+  if [ "$ref" != main ]; then
+    ref="v${ref#v}"
+    [[ "$ref" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+      || { echo "install.sh: LOOPWRIGHT_VERSION takes a version such as 0.2.0, or main."; exit 1; }
+  fi
+  path="refs/tags/$ref"
+  [ "$ref" != main ] || path=refs/heads/main
+
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  curl -fsSL "https://codeload.github.com/$repo/tar.gz/$path" | tar -xz -C "$tmp" --strip-components=1 \
+    || { echo "install.sh: could not download loopwright $ref."; exit 1; }
+  LOOPWRIGHT_SOURCE="$tmp" LOOPWRIGHT_REF="$ref" bash "$tmp/install.sh" </dev/null
+  exit
 fi
+src="$LOOPWRIGHT_SOURCE"
+echo "source:      ${LOOPWRIGHT_REF:-$src (local override)}"
 
 # --- engine: always synced ---------------------------------------------------
 # .loopwright/tests is deliberately NOT vendored: hosts don't run engine
@@ -33,6 +56,8 @@ done
 echo "engine:      synced .loopwright/scripts (never edits config.json/baseline.json)"
 
 # --- integration files: copy only when absent --------------------------------
+# release.yml publishes loopwright itself. A host gets no workflow that tags
+# or publishes unless it opts in (P8).
 copied=0 skipped=0
 while IFS= read -r rel; do
   if [ -e "$rel" ]; then skipped=$((skipped+1)); else
@@ -40,7 +65,7 @@ while IFS= read -r rel; do
     cp "$src/$rel" "$rel"
     copied=$((copied+1))
   fi
-done < <(cd "$src" && find .claude .github .githooks docs/loopwright setup.sh -type f)
+done < <(cd "$src" && find .claude .github .githooks docs/loopwright setup.sh -type f ! -path .github/workflows/release.yml)
 echo "integration: $copied file(s) copied, $skipped left untouched"
 
 # --- host touches ------------------------------------------------------------

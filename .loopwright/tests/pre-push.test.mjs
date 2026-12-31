@@ -27,7 +27,9 @@ function git(...args) {
 function commit(relativePath, content) {
   writeFileSync(join(host, relativePath), content);
   git('add', '-A');
-  git('commit', '-qm', `add ${relativePath}`);
+  // Past the pre-commit hook, which would reject the bait before the gate saw it.
+  const { status, stderr } = git('commit', '--no-verify', '-qm', `add ${relativePath}`);
+  if (status !== 0) throw new Error(stderr);
   return git('rev-parse', 'HEAD').stdout.trim();
 }
 
@@ -82,7 +84,7 @@ describe('pre-push hook', { timeout: 30_000 }, () => {
   });
 
   it('gives a commit with a focused test a red verdict', () => {
-    const only = '.only'; // assembled so the pre-commit scanner does not take it for a real one
+    const only = '.only'; // assembled: bait for the gate, not a real focused test
     const sha = commit('src/a.test.mjs', `it${only}('x', () => { expect(1).toBe(1); });\n`);
     expect(git('push', '-q', 'origin', 'task').status).toBe(0);
     expect(remoteHead()).toBe(sha);

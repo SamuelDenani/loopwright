@@ -142,6 +142,27 @@ The pushed commit is first uploaded to `refs/loopwright/gate`, because GitHub
 refuses a status on a commit it does not have and a hook runs before the push.
 The ref is overwritten each time and can be deleted at any moment.
 
+## Which Node CI runs on
+
+The version the project declares, from the first of these that names one:
+`.nvmrc`, `.node-version`, then `volta.node`, `devEngines.runtime` or
+`engines.node` in `package.json`. A project that declares none gets 22. A range
+such as `>=20` gets the newest version on the runner that fits it; to pin one,
+add a `.nvmrc`. The step `Choose the Node version` logs the choice.
+
+The engine needs Node 20.11 or newer. When the project's version is older, the
+job stops at `Check the Node version` and says which file asked for it.
+
+A workflow installed before this existed runs on 22 whatever the project says.
+`install.sh` does not overwrite it, so replace it from a clean branch, and read
+the diff to put back what you had changed in it:
+
+```bash
+rm .github/workflows/quality-gate.yml
+curl -fsSL https://raw.githubusercontent.com/SamuelDenani/loopwright/main/install.sh | bash
+git diff
+```
+
 ## Baselines
 
 `.loopwright/baseline.json` is the ratchet. It is committed, and every PR is scored
@@ -166,6 +187,7 @@ git add .loopwright/baseline.json && git commit -m "chore: ratchet quality basel
 
 The gate refuses to write a baseline from incomplete reports, so you cannot
 accidentally record a "0 failures" state that just means the tests never ran.
+Nor does it take one from a run with failing tests.
 
 ## How a verdict is reached
 
@@ -201,7 +223,9 @@ rewrote it, it should meet the current limits.
 ## What is measured
 
 **Correctness** — failing tests, failing suites, TypeScript errors, ESLint
-errors. All `hardMax: 0`.
+errors. All `hardMax: 0`. The terminal and the PR comment name each failing
+test, and each test file that did not load. A failing test blocks even in a
+config that dropped both of its policies.
 
 **Security** — `npm audit` over the whole dependency tree, with **no
 production/dev split**: if an agent opened the PR, that PR has to be deployable,
@@ -238,7 +262,8 @@ permanent exemption that nobody revisits. Active suppressions are counted in
 rather than passing silently.
 
 **Coverage** — lines, branches, functions, statements, each with a floor and a
-ratchet.
+ratchet. Not scored while a test fails: a test that stopped early covers less
+code, and the thing to fix is the test.
 
 **Duplication** — `jscpd` percentage, floor of 5% and a 0.2pp ratchet.
 
@@ -274,7 +299,7 @@ Everything lives in `.loopwright/config.json`. Common adjustments:
 - **A metric should warn, not block** — set `onRegression: "warn"`.
 - **A limit is wrong for this codebase** — change `limits`, not the baseline.
 - **A metric does not apply** — delete its entry; the gate only scores what is
-  configured.
+  configured. Failing tests are the exception: they always block.
 - **Test files drown the shape metrics** — list them in `sources.shapeIgnore`,
   then take a new baseline and say so in the PR:
 
