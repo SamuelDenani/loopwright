@@ -32,7 +32,7 @@ async function fileSession({ ctx, board }, card, piece, flag) {
 
 // Without its landing piece the card would close with its last task, although nothing landed.
 const landingGone = (card, landing) =>
-  new TrackerError(`The merge stands, but ${landing}, the piece that this RFC lands through, is no longer on the card ${card} on the board, so nothing was written: finishing the last task would close the card although nothing landed. To make the piece again, run \`tracker add-task ${card} --title <title> --body-file <file>\` for a task the RFC already has, with the same title and text. Then run finish again.`, 1);
+  new TrackerError(`The merge stands, but ${landing ? `${landing}, the piece that this RFC lands through, is no longer on the card ${card} on the board` : 'the index of this RFC names no piece that it lands through'}, so nothing was written: finishing the last task would close the card although nothing landed. To make the piece again, run \`tracker add-task ${card} --title <title> --body-file <file>\` for a task the RFC already has, with the same title and text. Then run finish again.`, 1);
 
 const movedLine = (from) => `The session was moved here from ${shown(from.taskId)}${from.subtaskId ? ` (${shown(from.subtaskId)})` : ''}.`;
 
@@ -44,7 +44,7 @@ export async function finish(env, ref, { pr, session }) {
   const branch = landing ? await defaultBranch(ctx) : pull.base;
   if (branch !== pull.base) throw new TrackerError(`PR #${pr} was merged into ${pull.base}, but an RFC lands only when its PR reaches ${branch}. Nothing was written to the board.`, 1);
   const read = await board.card(card);
-  if (landingRef && !read.pieces.some((found) => found.id === landingRef)) throw landingGone(card, landingRef);
+  if (!read.pieces.some((found) => found.id === landingRef)) throw landingGone(card, landingRef);
   const { status } = pieceOn(read, piece);
   if (status === 'done') return `${piece} is already done, nothing to do`;
   if (status === 'abandoned') throw new TrackerError(`${piece} is abandoned: a person abandoned it on the board, so it is not closed from here. Reopen it there first, then run finish again. ${MERGE_STANDS}`, 1);

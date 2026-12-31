@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { addTask, boardCtx, rfcIndex, rfcWithTasks, piece, posts } from './board-ctx.mjs';
 import { ok } from './fake-gh.mjs';
@@ -66,6 +68,16 @@ describe('the landing piece taken off the board', () => {
       expect(result.out).toMatch(/tracker add-task .*same title and text/i);
     }
     expect([posts(board).length, piece(board, tasks[0]).status]).toEqual([before, 'todo']);
+  });
+
+  it('refuses a task when the index of the RFC names no landing piece', async () => {
+    const { board, tasks } = await twoTasks('main');
+    const path = join(board.ctx.root, 'docs/rfcs/my-rfc/index.json');
+    writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, 'utf8')), landing: undefined }));
+    const before = posts(board).length;
+    const result = await finish(board, tasks[0]);
+    expect([result.code, posts(board).length]).toEqual([1, before]);
+    expect(result.out).toMatch(/names no piece .*tracker add-task/);
   });
 
   it('is made again by add-task for a task the RFC has, and then finish passes and the card stays open', async () => {
