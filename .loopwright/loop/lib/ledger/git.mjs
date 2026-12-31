@@ -21,3 +21,11 @@ export const defaultBranch = (root) => git(root, ['symbolic-ref', '--short', 're
 export function isBranch(root, name) {
   return !name.startsWith('-') && name !== '@' && name !== 'HEAD' && git(root, ['check-ref-format', '--branch', name]) === name;
 }
+
+/** What `git status` shows as not clean, one path to a line (a rename shows `old -> new`). */
+export function dirtyFiles(root) {
+  const text = git(root, ['status', '--porcelain', '--untracked-files=all']);
+  if (text === null) throw new Error(`git status failed in ${root}`);
+  // The first line loses its leading space to the trim of `git`: strip the status without counting on it.
+  return text === '' ? [] : text.split('\n').map((line) => line.replace(/^\S+ +/, ''));
+}
