@@ -78,10 +78,11 @@ curl -fsSL https://raw.githubusercontent.com/SamuelDenani/loopwright/main/instal
 ./setup.sh        # gh auth required: labels, branch protection, initial baseline
 ```
 
-`install.sh` is idempotent. It syncs the engine under `.loopwright/scripts/`,
-copies integration files (`.claude/`, `.github/`, `.githooks/`, docs) only when
-they're absent, and never touches your `config.json` or `baseline.json`. Your
-stack stays yours: loopwright owns `.loopwright/` and nothing else.
+`install.sh` is idempotent. It syncs the engine under `.loopwright/scripts/`
+and the loop's CLI under `.loopwright/loop/`, copies integration files
+(`.claude/`, `.github/`, `.githooks/`, docs) only when they're absent, and never
+touches your `config.json` or `baseline.json`. Your stack stays yours:
+loopwright owns `.loopwright/` and nothing else.
 
 It installs the latest [release](https://github.com/SamuelDenani/loopwright/releases)
 and says which one. To choose, set `LOOPWRIGHT_VERSION` to a version such as
@@ -202,6 +203,7 @@ authoritative verdict.
 | Flow overview | `docs/loopwright/loop-harness.md` |
 | Gate design, metric by metric | `docs/loopwright/quality-gate.md` |
 | Gate engine + adapters | `.loopwright/scripts/` |
+| Loop CLI: `node .loopwright/loop/cli.mjs` lists its commands | `.loopwright/loop/` |
 | Policy (metrics, limits, collectors) | `.loopwright/config.json` |
 | Ratchet | `.loopwright/baseline.json` |
 | Agents / skills | `.claude/agents/`, `.claude/skills/` |
