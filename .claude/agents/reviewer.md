@@ -59,9 +59,10 @@ persona names, never one from habit, and report what you could not run.
 
 ## Output
 
-Report to the orchestrator one line for each criterion of your brief, all of
-them whatever the verdict (`A1: met | not met — what you ran — what it
-showed`), then a ranked list of findings, most severe first:
+Your final message is the answer your brief asks for, one json block. It has an
+entry in `criteria` for each criterion of your brief, whatever the verdict, with
+the command you ran and what it showed, and `findings` ranked most severe first,
+each one:
 
 - `[blocker|major|minor]` `file:line` — one-sentence defect, then the concrete
   failure scenario (input → wrong result).

@@ -1,0 +1,99 @@
+/** What /babysit-pr and /grill-rfc say that a command cannot enforce, and what must not change in any of the three skills. */
+import { describe, it, expect } from 'vitest';
+import { callsIn, flat, read } from './skills-support.mjs';
+
+const [EXECUTE, BABYSIT, GRILL] = ['execute-issue', 'babysit-pr', 'grill-rfc'].map((name) => `.claude/skills/${name}/SKILL.md`);
+const babysit = flat(BABYSIT);
+const rule = (n) => read(BABYSIT).split(/^\d\. \*\*/m)[n].replace(/\s+/g, ' ');
+
+describe('what the three skills never do', () => {
+  it.each([EXECUTE, BABYSIT, GRILL])('%s never merges', (file) => {
+    expect(read(file)).not.toMatch(/gh pr merge|--auto\b/);
+  });
+
+  it('says so where a PR ends: nothing merges in /execute-issue, and /babysit-pr never merges', () => {
+    expect(flat(EXECUTE)).toMatch(/Nothing\s+merges here/);
+    expect(babysit).toMatch(/Merging is the user's decision — never merge/);
+  });
+
+  it('checks the hooks of the clone before the first push, and never pushes past a refusal', () => {
+    const text = read(EXECUTE);
+    expect(text.indexOf('git config core.hooksPath')).toBeGreaterThan(-1);
+    expect(text.indexOf('git config core.hooksPath')).toBeLessThan(text.indexOf('git push'));
+    expect(flat(EXECUTE)).toMatch(/never with `--no-verify`/);
+  });
+
+  it('opens the PR as a draft, and promotes it only with the gate green and `ready` at exit 0', () => {
+    expect(read(EXECUTE)).toMatch(/gh pr create --draft/);
+    expect(rule(4)).toMatch(/promote it only with both: the gate green on the head, \*\*and\*\*/);
+    expect(rule(4)).toContain('ready --rfc <RFC> --task <task>');
+    expect(rule(4)).toMatch(/at exit 0/);
+  });
+
+  it('keeps the Claude review of CI off by default', () => {
+    expect(read('docs/loopwright/loop-harness.md')).toMatch(/The Claude review in CI is off by default/);
+  });
+});
+
+describe('rules 5 to 7 of /babysit-pr', () => {
+  it('keep their meaning', () => {
+    expect(rule(5)).toMatch(/Never silently ignore a finding/);
+    expect(rule(6)).toMatch(/fresh \*\*reviewer\*\*/);
+    expect(rule(6)).toMatch(/After two rounds, stop and report what is open/);
+    expect(rule(7)).toMatch(/run-gate/);
+    expect(rule(7)).toMatch(/never merge/);
+  });
+});
+
+describe('/babysit-pr on the ledger', () => {
+  const calls = callsIn(read(BABYSIT)).map(({ words }) => words.slice(0, 2).join(' '));
+
+  it('records a merge, closes the task issue, and starts the next wave', () => {
+    expect(calls).toEqual(expect.arrayContaining(['ledger merged', 'ledger closed', 'status --rfc', 'ready --rfc', 'pr-body --rfc']));
+    expect(rule(1)).toMatch(/`gh issue close <task>/);
+    expect(rule(1)).toMatch(/`\/execute-issue <RFC>` starts the next wave/);
+  });
+
+  it('tells the person which tasks waited for a PR that closed with no merge', () => {
+    expect(rule(1)).toMatch(/Closed, not merged.*`waitsOn`.*Tell the person which tasks waited/);
+  });
+
+  it('sends its fixes through the dispatch of /execute-issue, to the builder of the area of the failing file', () => {
+    expect(rule(3)).toMatch(/dispatch a \*\*coder\*\* with a `fix`.*as in `\/execute-issue` section 4: the area of the failing file leads/);
+  });
+
+  it('finds the RFC by the Parent RFC line, and stays a draft with no gate', () => {
+    expect(babysit).toMatch(/`Parent RFC: #<N>` line/);
+    expect(rule(4)).toMatch(/there is no verdict, so rules 3 and 7 do not apply.*stays a draft/);
+  });
+});
+
+describe('/grill-rfc drafts', () => {
+  const text = flat(GRILL);
+
+  it('open with the Parent RFC line, carry paths and areas, and are approved as waves', () => {
+    expect(text).toMatch(/a first line `Parent RFC: #<N>`/);
+    expect(text).toMatch(/`Paths:`.*`Areas:`/);
+    expect(text).toMatch(/as waves: what starts now, and what waits and for what/);
+  });
+
+  it('send what looks something up as the builder of the area, read only', () => {
+    expect(text).toMatch(/read-only agent .* sent as the builder of the area/);
+    expect(callsIn(read(GRILL)).map(({ command }) => command)).toContain('brief');
+  });
+
+  it.each(['set-reviewer', 'sub-issue-reviewer'])('%s judges the paths of the drafts', (name) => {
+    expect(flat(`.claude/agents/${name}.md`)).toMatch(/`Paths:`/);
+  });
+
+  it('flags two drafts with no edge between them whose paths overlap', () => {
+    expect(flat('.claude/agents/set-reviewer.md')).toMatch(/no edge between them.*`Paths:` overlap/);
+  });
+});
+
+describe('the size of the skills', () => {
+  // The lines each skill had before #54 moved them onto the CLI: prose that a command holds does not come back.
+  it.each([[EXECUTE, 256], [BABYSIT, 144], [GRILL, 404]])('%s is shorter than %i lines', (file, before) => {
+    expect(read(file).split('\n').length - 1).toBeLessThan(before);
+  });
+});

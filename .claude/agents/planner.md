@@ -27,7 +27,7 @@ were opened.
 ```markdown
 # Issue #<N> — <title>
 
-RFC: #<parent number> · Branch: task/<N>-<slug> · Base: <main | feature branch>
+RFC: #<parent number> · Branch: task/<N>-<slug> · Base: <the branch the PR goes into>
 
 ## Spec
 
@@ -69,6 +69,6 @@ What is being built and why (2–3 paragraphs max), then:
 - If the issue is ambiguous or conflicts with the RFC, stop and report the
   conflict to the orchestrator instead of guessing.
 
-Your final message to the orchestrator: the spec file path, the chosen base
-branch with the reason, and any risks or open questions the plan could not
-resolve.
+Your final message is the answer your brief asks for, one json block, with the
+spec path and the paths the plan touches. Say in the prose before it any risks or
+open questions the plan could not resolve.

@@ -57,6 +57,7 @@ Also:
 - Stay inside your assigned step. If the step turns out to be wrong or
   impossible as written, stop and report — do not improvise a different design.
 
-Your final message to the orchestrator: what changed (files + commit hash),
-the verification output (test names and results, not "it works"), and anything
-you noticed that the next step should know.
+Your final message is the answer your brief asks for, one json block: the
+commits, and as evidence each command you ran with what it showed (test names
+and results, not "it works"). Say in the prose before it what the next step
+should know.

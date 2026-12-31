@@ -16,41 +16,52 @@ RFC issue (label: rfc)
   │                      comment for visual approval (never the body)
   │    rewrites the body as the refined RFC (original kept as a comment)
   │    drafts sub-issues as files → set-reviewer (whole set) → N
-  │      sub-issue-reviewers (one draft each, parallel) → your approval
+  │      sub-issue-reviewers (one draft each, parallel) → your approval,
+  │      shown as waves (each draft has its paths and areas)
   │    creates the sub-issues with native parent + blocked-by edges
   ▼
 Task sub-issue (label: task)
-  │  /execute-issue <N> — accepts a task OR the RFC itself.
+  │  /execute-issue <N> — accepts a task OR the RFC itself. The coordinator
+  │  registers the tasks on the ledger, and `loop next` says what starts:
+  │  blockers merged, paths apart, room under loop.maxParallel. The author
+  │  is shown the wave and asked nothing.
   │  RFC with >1 sub-issue or any blocked-by edge → feature branch
   │  (feat/rfc-<N>-<slug>): task PRs target it ("Part of #task"), and the
-  │  feature branch becomes ONE draft PR to main carrying every "Closes".
-  │  The user chooses: parallelize unblocked tasks (background orchestrators
-  │  in worktrees) or run the next unblocked one sequentially.
-  │  Per task, the orchestrator session:
+  │  feature branch becomes ONE draft PR to the default branch carrying
+  │  every "Closes".
+  │  Per task, a lead in a worktree of its own, every agent opened by a
+  │  dispatch (persona, then a brief) that comes back in one of four ways:
   │    planner agent (Opus)  → docs/specs/issue-<N>.md, committed
   │    coder agents (Sonnet) → one fresh agent per plan step, strict TDD,
   │                            one commit per step
-  │    reviewer agent (Opus) → fresh context, read-only, diff vs spec
-  │  → draft PR (Closes #N)
+  │    reviewer agent (Opus) → fresh context, read-only; one per area
+  │                            that the diff touches
+  │  → draft PR (Closes #N, or Part of #N into a feature branch)
   ▼
 Draft PR
   │  /loop /babysit-pr <PR> — orchestrator ticks:
   │    every push        → verdict on the pushed commit: local, CI or both
   │    quality gate red  → dispatch coder fixes, push
-  │    gate green, draft → promote to ready (starts the Claude review, if on)
+  │    gate green, draft → `loop ready` at 0, then promote to ready (starts
+  │                        the Claude review, if on)
   │    review findings   → fix or reply with reasons, never ignore
   │    fixes, no review  → reviewer agent reads what they changed
   │    all settled       → CI verdict on the head, if verdict.ci asks for one
+  │    merged            → ledger, close the task, `loop next`: next wave
   ▼
 Ready PR, gate green, reviews addressed → merge
 ```
 
 ## Mechanics
 
-- **Base branch**: a task with no open `blockedBy` always branches from
-  `origin/main`. A task inside a feature-branch RFC branches from
-  `feat/rfc-<N>-<slug>` and its PR targets it. Branch naming:
+- **Base branch**: the ledger of an RFC records the branch its PRs go into
+  (`base`), read from the repo and never assumed. A task outside a
+  feature-branch RFC branches from the default branch. A task inside one
+  branches from `feat/rfc-<N>-<slug>` and its PR targets it. Branch naming:
   `task/<N>-<slug>`.
+- **The ledger** is `~/.loopwright/ledgers/<owner>/<repo>/rfc-<N>.jsonl`, written
+  only through `loop ledger`, which refuses what is not proven. A fresh session
+  reads `loop status --rfc <N>` and dispatches nothing that is finished.
 - **Closing keywords only fire on the default branch**: task PRs against a
   feature branch say `Part of #<task>`, and the babysit loop closes the task
   issue explicitly when its PR merges into the feature branch. "Unblocked"
@@ -120,7 +131,7 @@ of them bear directly on the mechanics above:
 | Execution agents (planner / coder / reviewer) | `.claude/agents/` |
 | Refinement agents (boundary-reviewer / set-reviewer / sub-issue-reviewer) | `.claude/agents/` |
 | Skills (grill-rfc / execute-issue / babysit-pr) | `.claude/skills/` |
-| CLI: this repo's commands, and its spellings of the forbidden shortcuts | `.loopwright/loop/cli.mjs` |
+| CLI: this repo's commands and shortcut spellings, the ledger, what may start | `.loopwright/loop/cli.mjs` |
 | Specs | `docs/specs/issue-<N>.md` |
 | Quality gate | `.loopwright/scripts/quality-gate.mjs`, `docs/loopwright/quality-gate.md` |
 | CI | `.github/workflows/quality-gate.yml`, `claude-code-review.yml` |
