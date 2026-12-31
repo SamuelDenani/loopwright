@@ -44,6 +44,8 @@ describe('confirming the areas', () => {
     expect(result.out).toMatch(/^REFUSED areas: .*rest/);
     for (const file of ['scripts/seed.ts', 'tools/gen.ts', 'tests/checkout/place.test.ts']) expect(result.out).toContain(`  ${file}`);
     expect(result.out).not.toContain('README.md');
+    expect(result.out).toMatch(/\d+ source files and \d+ test file/);
+    expect(result.out).toMatch(/^test files:\n {2}tests\/checkout\/place\.test\.ts/m);
     expect((await answer(root, 'areas', { ...input, rest: true })).code).toBe(0);
   });
 });

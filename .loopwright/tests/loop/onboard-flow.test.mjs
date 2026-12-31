@@ -62,6 +62,7 @@ describe('status', () => {
       next: { phase: 'interview', action: 'answer', key: 'product', expects: expect.any(String) },
       questions: { answered: ['areas'], missing: ['product', 'never', 'offLimits', 'replacing', 'commands', 'shortcuts', 'names'] },
       areas: { all: ['checkout', 'catalog', 'rest'], mapped: [], missing: ['checkout', 'catalog', 'rest'] },
+      notes: [],
     });
   });
 

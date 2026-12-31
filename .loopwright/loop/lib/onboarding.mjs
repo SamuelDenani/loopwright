@@ -2,7 +2,7 @@
 import { join } from 'node:path';
 import { askedWith } from './answers.mjs';
 import { readYaml, writeYaml } from './files.mjs';
-import { areaList } from './map.mjs';
+import { areaList, sameList } from './map.mjs';
 
 export const PHASES = ['survey', 'interview', 'map', 'personas', 'check'];
 const statePath = (root) => join(root, '.loopwright/onboarding.yml');
@@ -22,16 +22,33 @@ export function writeState(root, state) {
   writeYaml(statePath(root), { ...state, phases });
 }
 
-/** What is answered and what is mapped, from the state and the map as they stand. */
+/**
+ * What is answered and what is mapped. The areas are the map's: once it has them it is the truth,
+ * so an answer for the areas that the map does not hold is not an answer.
+ */
 export function progressOf(state, map, gate) {
   const asked = askedWith(gate).map(({ key }) => key);
-  const all = areaList(state?.answers.areas).map(({ id }) => id);
-  const mapped = all.filter((id) => map?.areas?.some((area) => area.id === id && area.does));
+  const areas = map?.areas ?? [];
+  const given = (key) => key in (state?.answers ?? {}) && (key !== 'areas' || areas.length > 0);
+  const all = areas.map(({ id }) => id);
+  const mapped = areas.filter(({ does }) => does).map(({ id }) => id);
   return {
-    answered: asked.filter((key) => key in (state?.answers ?? {})),
-    missing: asked.filter((key) => !(key in (state?.answers ?? {}))),
+    answered: asked.filter(given),
+    missing: asked.filter((key) => !given(key)),
     areas: { all, mapped, missing: all.filter((id) => !mapped.includes(id)) },
   };
+}
+
+/** One line when the state records areas that the map no longer holds, or none. */
+export function disagreement(state, map) {
+  if (!state?.answers.areas) return null;
+  const actual = map?.areas ?? [];
+  const record = areaList(state.answers.areas);
+  const same = record.length === actual.length && record.every(({ id, paths }) => {
+    const found = actual.find((area) => area.id === id);
+    return found && sameList(found.paths, paths);
+  });
+  return same ? null : 'map.yml and onboarding.yml disagree about the areas: map.yml wins. Answer the areas again to bring the record in line.';
 }
 
 /** Marks `interview` and `map` as done on `date`, or not done, from what is true now. */

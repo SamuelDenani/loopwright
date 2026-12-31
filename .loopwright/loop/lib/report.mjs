@@ -1,8 +1,8 @@
 /** The report of one area, as an agent sends it. Every problem at once, and `saw` filled in by the CLI. */
-import { checkEvidence } from './evidence.mjs';
+import { checkEvidence, symlinkIn } from './evidence.mjs';
 import { isObject, isSentence, unknownFields } from './shape.mjs';
 
-export const RELATION_TYPES = ['imports', 'published-by', 'consumes', 'exposed-by', 'shares-infra'];
+const RELATION_TYPES = ['imports', 'published-by', 'consumes', 'exposed-by', 'shares-infra'];
 const FIELDS = ['area', 'does', 'stack', 'entry', 'rules', 'relations', 'test', 'contradicts'];
 
 const texts = (value, where) => {
@@ -44,7 +44,9 @@ function relation(item, where, ctx) {
 }
 
 function entry(path, ctx) {
-  return ctx.tracked.has(path) ? { errors: [], value: path } : { errors: [`entry ${JSON.stringify(path)} is not tracked`] };
+  if (!ctx.tracked.has(path)) return { errors: [`entry ${JSON.stringify(path)} is not tracked`] };
+  const link = symlinkIn(ctx.root, path);
+  return link ? { errors: [`entry "${path}" goes through a symlink (${link})`] } : { errors: [], value: path };
 }
 
 function test(value) {

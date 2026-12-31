@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { withLock } from '../../loop/lib/lock.mjs';
@@ -8,19 +8,21 @@ import { withLock } from '../../loop/lib/lock.mjs';
 const COUNT = resolve(import.meta.dirname, 'fixtures/count.mjs');
 let dir;
 let lock;
+let counter;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'lw-lock-'));
   lock = join(dir, 'x.lock');
+  counter = join(dir, 'counter');
+  writeFileSync(counter, '0');
 });
 
 const finished = (child) => new Promise((done) => child.on('exit', done));
+const counters = (n) => Promise.all(Array.from({ length: n }, () => finished(spawn(process.execPath, [COUNT, lock, counter]))));
+const deadPid = () => Number(spawnSync(process.execPath, ['-p', 'process.pid']).stdout);
 
 describe('withLock', () => {
   it('keeps the count of processes that read, wait and write at the same moment', async () => {
-    const counter = join(dir, 'counter');
-    writeFileSync(counter, '0');
-    const codes = await Promise.all(Array.from({ length: 6 }, () => finished(spawn(process.execPath, [COUNT, lock, counter]))));
-    expect(codes).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(await counters(6)).toEqual(Array(6).fill(0));
     expect(readFileSync(counter, 'utf8')).toBe('6');
     expect(existsSync(lock)).toBe(false);
   });
@@ -31,25 +33,44 @@ describe('withLock', () => {
     expect(existsSync(lock)).toBe(false);
   });
 
-  it('takes over a lock whose process is dead', async () => {
-    const gone = spawnSync(process.execPath, ['-p', 'process.pid']);
-    mkdirSync(lock);
-    writeFileSync(join(lock, 'pid'), String(Number(gone.stdout)));
-    expect(await withLock(lock, () => 'took it', { waitMs: 1000 })).toBe('took it');
+  it('writes the owner whole: the lock holds our pid while we hold it', async () => {
+    await withLock(lock, () => expect(readFileSync(lock, 'utf8')).toBe(String(process.pid)));
   });
 
-  it('takes over a lock that never got an owner, once it is older than the grace', async () => {
-    mkdirSync(lock);
-    const old = new Date(Date.now() - 60_000);
-    utimesSync(lock, old, old);
-    expect(await withLock(lock, () => 'took it', { waitMs: 1000, graceMs: 1000 })).toBe('took it');
-  });
-
-  it('gives up, and says where, when a live process holds it past the wait', async () => {
-    mkdirSync(lock);
-    writeFileSync(join(lock, 'pid'), String(process.pid));
+  it('gives up, and says who holds it, when a live process holds it past the wait', async () => {
+    writeFileSync(lock, String(process.pid));
     const started = Date.now();
-    await expect(withLock(lock, () => 'never', { waitMs: 200 })).rejects.toThrow(`could not take the lock ${lock}`);
+    await expect(withLock(lock, () => 'never', { waitMs: 200 })).rejects.toThrow(`could not take the lock ${lock} in 200 ms: pid ${process.pid} holds it`);
     expect(Date.now() - started).toBeLessThan(2000);
+  });
+});
+
+describe('a lock whose owner is dead', () => {
+  it('is taken over', async () => {
+    writeFileSync(lock, String(deadPid()));
+    expect(await withLock(lock, () => 'took it', { waitMs: 1000 })).toBe('took it');
+    expect(existsSync(`${lock}.takeover`)).toBe(false);
+  });
+
+  it('is taken over once, by twenty processes that wait for it, and no count is lost', async () => {
+    writeFileSync(lock, String(deadPid()));
+    expect(await counters(20)).toEqual(Array(20).fill(0));
+    expect(readFileSync(counter, 'utf8')).toBe('20');
+    expect([existsSync(lock), existsSync(`${lock}.takeover`)]).toEqual([false, false]);
+  });
+
+  it('ends the wait with both files named when the takeover was left by a dead process', async () => {
+    const dead = deadPid();
+    writeFileSync(lock, String(dead));
+    writeFileSync(`${lock}.takeover`, String(dead));
+    await expect(withLock(lock, () => 'never', { waitMs: 200 })).rejects.toThrow(new RegExp(`${lock}.*${lock}\\.takeover.*gone`));
+    expect(readFileSync(lock, 'utf8')).toBe(String(dead));
+  });
+
+  it('waits and gives up when the takeover is held by a process that is running', async () => {
+    writeFileSync(lock, String(process.pid));
+    writeFileSync(`${lock}.takeover`, String(process.pid));
+    await expect(withLock(lock, () => 'never', { waitMs: 100 })).rejects.toThrow(/takeover.*still running/);
+    expect(readFileSync(lock, 'utf8')).toBe(String(process.pid));
   });
 });

@@ -6,6 +6,6 @@ import { withLock } from '../../../loop/lib/lock.mjs';
 const [lock, counter] = process.argv.slice(2);
 await withLock(lock, async () => {
   const count = Number(readFileSync(counter, 'utf8'));
-  await sleep(30);
+  await sleep(10);
   writeFileSync(counter, String(count + 1));
-});
+}, { waitMs: 30_000 });

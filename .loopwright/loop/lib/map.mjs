@@ -1,7 +1,7 @@
 /** `.loopwright/map.yml`: what onboarding learned about this repo. */
 import { join } from 'node:path';
 import { readYaml } from './files.mjs';
-import { matcher } from './globs.mjs';
+import { ownerIndex } from './globs.mjs';
 import { isObject } from './shape.mjs';
 
 /** Files that no area covers belong here, so that no agent touches a file without a persona. */
@@ -50,6 +50,8 @@ export function readMap(root) {
   return map === null ? null : validate(mapPath(root), map);
 }
 
+export const sameList = (a, b) => [...a].sort().join('\n') === [...b].sort().join('\n');
+
 /** The areas of a confirmed answer, with `rest` last unless an area already covers the whole repo. */
 export function areaList(confirmed) {
   const areas = confirmed?.areas ?? [];
@@ -57,5 +59,5 @@ export function areaList(confirmed) {
   return [...areas, { id: REST, paths: [] }];
 }
 
-/** The id of the area that a file belongs to: the one whose path matches it, or `rest`. */
-export const ownerOf = (map, file) => map.areas.find(({ paths }) => matcher(paths)(file))?.id ?? REST;
+/** The id of the area that a file belongs to, by the one rule that the survey uses (the nearest path wins), or `rest`. */
+export const ownerOf = (map, file) => ownerIndex(map.areas.map(({ id, paths }) => [id, paths]))(file) ?? REST;

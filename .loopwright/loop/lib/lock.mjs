@@ -1,16 +1,18 @@
 /**
- * A lock between processes: a directory, because creating one either works or
- * fails and nothing in between. Whoever holds it writes its pid in it, so that
- * a lock left by a process that died can be taken over. Waiting is bounded.
+ * A lock between processes: a file that appears whole, with the pid of its owner
+ * in it. It is written beside the lock and linked onto it, which is atomic and
+ * fails when the lock exists, so a lock without an owner cannot be seen. When the
+ * owner is dead, one process at a time, holding `<lock>.takeover` in the same
+ * way, removes the lock, and only if it still names that dead pid. A takeover
+ * left by a dead process is not guessed about: the wait ends, naming both files.
  */
-import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { randomBytes } from 'node:crypto';
 
 const POLL_MS = 25;
 const WAIT_MS = 10_000;
-// Time a lock may exist before its owner has written its pid.
-const GRACE_MS = 2_000;
 
 const isAlive = (pid) => {
   try {
@@ -21,58 +23,84 @@ const isAlive = (pid) => {
   }
 };
 
-const readOrNull = (read) => {
+const without = (path, ignore) => {
   try {
-    return read();
+    unlinkSync(path);
+  } catch (error) {
+    if (error.code !== ignore) throw error;
+  }
+};
+
+/** The pid in the file, or null when there is no file. */
+function ownerOf(path) {
+  try {
+    return Number.parseInt(readFileSync(path, 'utf8'), 10);
   } catch (error) {
     if (error.code === 'ENOENT') return null;
     throw error;
   }
-};
-
-/** A dead owner, or no owner for longer than the grace. A live one is waited for. */
-function isAbandoned(path, graceMs) {
-  const pid = Number.parseInt(readOrNull(() => readFileSync(`${path}/pid`, 'utf8')), 10);
-  if (Number.isInteger(pid)) return !isAlive(pid);
-  const stat = readOrNull(() => statSync(path));
-  return stat === null || Date.now() - stat.mtimeMs > graceMs;
 }
 
-// shortcut: two waiters that see the same dead owner can, in one rename's time, take away a lock that a third just took; upgrade to a lock library if it ever shows.
-function takeOver(path) {
-  const moved = `${path}.abandoned.${process.pid}`;
+/** Creates `path` already holding our pid, or says (false) that it exists. */
+function create(path) {
+  const partial = `${path}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+  writeFileSync(partial, String(process.pid));
   try {
-    renameSync(path, moved);
+    linkSync(partial, path);
+    return true;
   } catch (error) {
-    if (error.code === 'ENOENT') return;
+    if (error.code === 'EEXIST') return false;
     throw error;
+  } finally {
+    unlinkSync(partial);
   }
-  rmSync(moved, { recursive: true, force: true });
 }
 
-async function acquire(path, { waitMs, graceMs }) {
+/** Gives the file back, if it is still ours. */
+function release(path) {
+  if (ownerOf(path) === process.pid) without(path, 'ENOENT');
+}
+
+/** True when it held the takeover, so that whatever it found is settled and the lock is worth another try. */
+function takeOver(path, deadPid) {
+  const guard = `${path}.takeover`;
+  if (!create(guard)) return false;
+  try {
+    // Read again, now that nobody else can be removing it: it may be another owner's by now.
+    if (ownerOf(path) === deadPid) without(path, 'ENOENT');
+    return true;
+  } finally {
+    release(guard);
+  }
+}
+
+function gaveUp(path, waitMs) {
+  const guardOwner = ownerOf(`${path}.takeover`);
+  if (guardOwner !== null) {
+    const state = Number.isInteger(guardOwner) && isAlive(guardOwner) ? 'is held by a process that is still running' : 'was left by a process that is gone';
+    return new Error(`could not take the lock ${path} in ${waitMs} ms: ${path}.takeover ${state} (pid ${guardOwner}). If it is gone, remove both files by hand.`);
+  }
+  return new Error(`could not take the lock ${path} in ${waitMs} ms: pid ${ownerOf(path)} holds it`);
+}
+
+async function acquire(path, waitMs) {
   mkdirSync(dirname(path), { recursive: true });
   const deadline = Date.now() + waitMs;
   for (;;) {
-    try {
-      mkdirSync(path);
-      writeFileSync(`${path}/pid`, String(process.pid));
-      return;
-    } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-    }
-    if (isAbandoned(path, graceMs)) takeOver(path);
-    else if (Date.now() > deadline) throw new Error(`could not take the lock ${path} in ${waitMs} ms: another process holds it`);
-    else await sleep(POLL_MS);
+    if (create(path)) return;
+    const pid = ownerOf(path);
+    if (Number.isInteger(pid) && !isAlive(pid) && takeOver(path, pid)) continue;
+    if (Date.now() > deadline) throw gaveUp(path, waitMs);
+    await sleep(POLL_MS);
   }
 }
 
 /** Runs `fn` with the lock at `path` held, and lets go when it ends, however it ends. */
-export async function withLock(path, fn, { waitMs = WAIT_MS, graceMs = GRACE_MS } = {}) {
-  await acquire(path, { waitMs, graceMs });
+export async function withLock(path, fn, { waitMs = WAIT_MS } = {}) {
+  await acquire(path, waitMs);
   try {
     return await fn();
   } finally {
-    rmSync(path, { recursive: true, force: true });
+    release(path);
   }
 }

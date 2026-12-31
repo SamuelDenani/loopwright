@@ -65,3 +65,12 @@ describe('a map that is wrong, read by the commands that print it', () => {
     expect(result.out).toContain('map.yml');
   });
 });
+
+describe('ownerOf, when areas overlap in a map that was edited by hand', () => {
+  it('gives the nearest path, as the survey does, whatever the order', () => {
+    const map = { areas: [{ id: 'wide', paths: ['src/**'] }, { id: 'narrow', paths: ['src/checkout/**'] }, { id: 'one', paths: ['src/checkout/place.ts'] }] };
+    expect(ownerOf(map, 'src/checkout/a.ts')).toBe('narrow');
+    expect(ownerOf(map, 'src/checkout/place.ts')).toBe('one');
+    expect(ownerOf(map, 'src/other.ts')).toBe('wide');
+  });
+});

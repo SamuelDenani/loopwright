@@ -1,13 +1,12 @@
-/** The one way onboarding writes: the map from the answers and the reports, then the state, with its phases brought up to date. */
-import { buildMap, writeMap } from './map-file.mjs';
+/** The one way onboarding writes: the map document, then the state, with its phases brought up to date. */
+import { writeMap } from './map-doc.mjs';
 import { describeNext, nextStep, progressOf, syncPhases, today, writeState } from './onboarding.mjs';
 
-/** Returns the line that says what comes next. `reports` are by area id, `shared` the files that almost every task touches. */
-export function save(root, { state, answers, reports, shared, gate, now }) {
-  const map = buildMap(answers, reports, { shared, gate });
-  writeMap(root, map);
+/** Returns the line that says what comes next. */
+export function save(root, { state, answers, doc, gate, now }) {
+  writeMap(root, doc);
   const next = { ...state, answers, phases: { ...state.phases } };
-  const progress = progressOf(next, map, gate);
+  const progress = progressOf(next, doc.toJS(), gate);
   syncPhases(next, progress, today(now));
   writeState(root, next);
   return { progress, line: describeNext(nextStep(next, progress, gate)) };

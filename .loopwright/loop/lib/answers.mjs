@@ -6,7 +6,6 @@
 import { SHORTCUTS } from '../../scripts/lib/shortcuts.mjs';
 import { confirmAreas } from './confirm-areas.mjs';
 import { normalise } from './globs.mjs';
-import { areaList } from './map.mjs';
 import { isObject, isSentence, unknownFields } from './shape.mjs';
 
 const ok = (value) => ({ problems: [], value });
@@ -73,8 +72,7 @@ function nameErrors(input, known) {
 }
 
 /** Blanks are allowed here: filling them, and keeping every name different, is the personas' step. */
-function names(input, { answers }) {
-  const known = areaList(answers.areas).map(({ id }) => id);
+function names(input, { areaIds: known }) {
   if (known.length === 0) return refuse('names', 'answer the areas first: the names are for the people of each area');
   if (!isObject(input)) return refuse('names', 'names must be { "coordinator", "areas": { "<id>": { "builder", "reviewer" } } }');
   const errors = nameErrors(input, known);

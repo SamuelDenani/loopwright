@@ -1,33 +1,23 @@
-/** `loop onboard answer <key> --input <file|->`: one answer of the interview, checked, and kept. */
+/** `loop onboard answer <key> --input <file|->`: one answer of the interview, checked, and kept in its own part of the map. */
 import { QUESTIONS } from '../answers.mjs';
 import { gateIsPresent, readConfig } from '../gate.mjs';
-import { keepReports } from '../map-file.mjs';
-import { areaList, readMap } from '../map.mjs';
+import { openMap, setAnswer } from '../map-doc.mjs';
 import { lockPath, readState } from '../onboarding.mjs';
 import { save } from '../onboard-save.mjs';
 import { parseJson, readInput, splitInput, usage } from '../onboard-io.mjs';
 import { refused } from '../refusal.mjs';
-import { survey } from '../survey.mjs';
+import { sourceView } from '../survey.mjs';
 import { withLock } from '../lock.mjs';
 
 export const summary = 'Record one answer of the interview, from JSON. Refused with every problem at once.';
 
 const KEYS = QUESTIONS.map(({ key }) => key);
 
-/** A new `areas` answer: the names of areas that are gone go, and so do the reports that no longer hold. Says what it dropped. */
-function followAreas(answers, previous) {
-  const ids = areaList(answers.areas).map(({ id }) => id);
-  const notes = [];
-  let kept = answers;
-  const gone = Object.keys(answers.names?.areas ?? {}).filter((id) => !ids.includes(id));
-  if (gone.length > 0) {
-    const areas = Object.fromEntries(Object.entries(answers.names.areas).filter(([id]) => ids.includes(id)));
-    kept = { ...answers, names: { ...answers.names, areas } };
-    notes.push(`Dropped the names of ${gone.join(', ')}: the area is gone.`);
-  }
-  const { kept: reports, dropped } = keepReports(previous, areaList(answers.areas));
-  notes.push(...dropped.map(({ id, why }) => `Dropped the report of ${id}: ${why}. It has to be mapped again.`));
-  return { answers: kept, reports, notes };
+/** The record keeps the names of the areas that the map still has. */
+function pruneNames(answers, ids) {
+  if (!answers.names) return answers;
+  const areas = Object.fromEntries(Object.entries(answers.names.areas).filter(([id]) => ids.includes(id)));
+  return { ...answers, names: { ...answers.names, areas } };
 }
 
 function apply(ctx, key, value) {
@@ -38,13 +28,16 @@ function apply(ctx, key, value) {
   const gate = gateIsPresent(config);
   const question = QUESTIONS.find((one) => one.key === key);
   if (question.applies && !question.applies(gate)) return refused([{ rule: key, what: question.reason }]);
-  const checked = question.check(value, { root, config, gate, answers: state.answers });
+  const doc = openMap(root);
+  const view = key === 'areas' ? sourceView(root) : null;
+  const areaIds = (doc.toJS().areas ?? []).map(({ id }) => id);
+  const checked = question.check(value, { root, view, areaIds });
   if (checked.problems.length > 0) return refused(checked.problems);
-  const previous = readMap(root);
-  const next = { ...state.answers, [key]: checked.value };
-  const followed = key === 'areas' ? followAreas(next, previous) : { answers: next, reports: keepReports(previous, areaList(next.areas)).kept, notes: [] };
-  const { line } = save(root, { state, answers: followed.answers, reports: followed.reports, shared: survey(root).shared, gate, now });
-  return { code: 0, out: [`Saved the answer for ${key}.`, ...followed.notes, line].join('\n') };
+  const notes = setAnswer(doc, key, checked.value, { shared: view?.shared });
+  const recorded = { ...state.answers, [key]: checked.value };
+  const answers = key === 'areas' ? pruneNames(recorded, (doc.toJS().areas ?? []).map(({ id }) => id)) : recorded;
+  const { line } = save(root, { state, answers, doc, gate, now });
+  return { code: 0, out: [`Saved the answer for ${key}.`, ...notes, line].join('\n') };
 }
 
 export async function run(argv, ctx) {

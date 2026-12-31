@@ -69,8 +69,12 @@ function describeArea({ id, paths, origin }, own) {
   return { id, paths, stack: countLanguages(own).map(({ name }) => name), origin, sourceFiles: own.length };
 }
 
-/** `{ gate, commands, languages, areas, unplaced, unplacedTests, shared, claudeMd, agents, notes }` for the repo at `root`. */
-export function survey(root) {
+/**
+ * What is worth reading in a repo: `tracked`, then `files` that the rules keep, in them the
+ * `code`, the `everySource` that is not a test, the `sources` that the gate counts, and the
+ * `shared` lockfiles.
+ */
+export function sourceView(root) {
   const tracked = trackedFiles(root);
   const config = readConfig(root);
   const gate = gateIsPresent(config);
@@ -80,20 +84,35 @@ export function survey(root) {
   const everySource = code.filter((file) => !isTest(file));
   // Source that the roots do not name still shows, as unplaced, when no area covers it.
   const sources = rules.configured ? everySource.filter(rules.configured) : everySource;
+  const shared = files.filter((file) => LOCKFILES.includes(posix.basename(file))).sort();
+  return { tracked, config, gate, rules, files, code, everySource, sources, shared };
+}
+
+/** `{ unplaced, unplacedTests }`: the source files and the test files that no area covers. `ownerOf` says who owns a file, or nobody. */
+export function uncovered({ everySource, code }, ownerOf) {
+  const placed = (file) => ownerOf(file) !== undefined;
+  return {
+    unplaced: everySource.filter((file) => !placed(file)).sort(),
+    unplacedTests: code.filter((file) => isTest(file) && !placed(file)).sort(),
+  };
+}
+
+/** `{ gate, commands, languages, areas, unplaced, unplacedTests, shared, claudeMd, agents, notes }` for the repo at `root`. */
+export function survey(root) {
+  const view = sourceView(root);
+  const { tracked, config, gate, rules, files, code, sources } = view;
   const { areas, notes } = proposeAreas(root, { files, sources, roots: rules.roots });
   const ownerOf = ownerIndex(areas.map(({ id, paths }) => [id, paths]));
   const own = new Map(areas.map(({ id }) => [id, []]));
   for (const file of sources) own.get(ownerOf(file))?.push(file);
-  const placed = (file) => ownerOf(file) !== undefined;
   const commands = gate ? Object.fromEntries(configuredCollectors(config).map(([name, entry]) => [name, resolveCollector(name, entry, root).command])) : null;
   return {
     gate: { present: gate },
     commands,
     languages: languagesOf(config, gate, code),
     areas: areas.map((area) => describeArea(area, own.get(area.id))).sort((a, b) => (a.id < b.id ? -1 : 1)),
-    unplaced: everySource.filter((file) => !placed(file)).sort(),
-    unplacedTests: code.filter((file) => isTest(file) && !placed(file)).sort(),
-    shared: files.filter((file) => LOCKFILES.includes(posix.basename(file))).sort(),
+    ...uncovered(view, ownerOf),
+    shared: view.shared,
     claudeMd: files.filter((file) => posix.basename(file) === 'CLAUDE.md').sort(),
     agents: tracked.filter((file) => AGENT.test(file) && !isVendored(file)).sort(),
     notes: gate ? notes : [NO_GATE, ...notes],

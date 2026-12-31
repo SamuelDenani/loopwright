@@ -10,8 +10,11 @@ export function splitInput(argv) {
   return { rest: [...argv.slice(0, at), ...argv.slice(at + 2)], input: argv[at + 1] };
 }
 
-/** The text of a file, or all of stdin for `-`. A file that cannot be read throws, with its path. */
-export const readInput = (input, ctx) => (input === '-' ? ctx.stdin() : readFileSync(input, 'utf8'));
+/** The text of a file, or all of stdin for `-`, without the byte order mark that some editors put first. A file that cannot be read throws, with its path. */
+export function readInput(input, ctx) {
+  const text = input === '-' ? ctx.stdin() : readFileSync(input, 'utf8');
+  return text.replace(/^\uFEFF/, '');
+}
 
 /** The JSON in `text`, or `{ error }`. */
 export function parseJson(text) {

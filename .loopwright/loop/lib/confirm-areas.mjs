@@ -1,8 +1,6 @@
-/** The check of the `areas` answer: every area valid, none overlapping, and no source file left without a place. */
-import { languageOf } from './languages.mjs';
-import { matcher, normalise, overlaps } from './globs.mjs';
-import { sourceRules } from './sources.mjs';
-import { trackedFiles } from './tracked.mjs';
+/** The check of the `areas` answer: every area valid, none overlapping, and no source or test file left without a place. `view` is the survey's `sourceView`. */
+import { matcher, normalise, overlaps, ownerIndex } from './globs.mjs';
+import { uncovered } from './survey.mjs';
 import { REST } from './map.mjs';
 import { isObject, unknownFields as unknown } from './shape.mjs';
 
@@ -45,22 +43,15 @@ function overlapsOf(areas) {
     .map((other) => `${one.id} (${one.path}) and ${other.id} (${other.path}) overlap: a file belongs to one area`));
 }
 
-/** Source and test files, as the survey counts them, that no area covers. */
-function uncovered(root, config, gate, tracked, areas) {
-  const rules = sourceRules(config, gate);
-  const covers = matcher(areas.flatMap(({ paths }) => paths));
-  return tracked.filter((file) => rules.kept(file) && languageOf(file) && !covers(file)).sort();
-}
-
-function leftOut(files) {
-  const shown = files.slice(0, SHOWN).map((file) => `  ${file}`);
-  const more = files.length > SHOWN ? [`  and ${files.length - SHOWN} more`] : [];
-  return [`${files.length} source files are covered by no area. If they belong to rest, answer with "rest": true. Else cover them:`, ...shown, ...more].join('\n');
+function leftOut({ unplaced, unplacedTests }) {
+  const list = (title, files) => (files.length === 0 ? [] : [title, ...files.slice(0, SHOWN).map((file) => `  ${file}`), ...(files.length > SHOWN ? [`  and ${files.length - SHOWN} more`] : [])]);
+  const counts = `${unplaced.length} source file${unplaced.length === 1 ? '' : 's'} and ${unplacedTests.length} test file${unplacedTests.length === 1 ? '' : 's'}`;
+  return [`${counts} are covered by no area. If they belong to rest, answer with "rest": true. Else cover them:`, ...list('source files:', unplaced), ...list('test files:', unplacedTests)].join('\n');
 }
 
 /** `{ errors, areas }`: the problems of the shape, else the overlaps, else the files left without an area. */
-function errorsOf(input, { root, config, gate }) {
-  const tracked = trackedFiles(root);
+function errorsOf(input, { view }) {
+  const { tracked } = view;
   const taken = new Set();
   const checked = input.areas.map((area, index) => checkArea(area, index, taken, tracked));
   const areas = checked.map((one) => one.area);
@@ -69,8 +60,8 @@ function errorsOf(input, { root, config, gate }) {
   if (errors.length > 0) return { errors, areas };
   const clashes = overlapsOf(areas);
   if (clashes.length > 0 || input.rest === true) return { errors: clashes, areas };
-  const left = uncovered(root, config, gate, tracked, areas);
-  return { errors: left.length > 0 ? [leftOut(left)] : [], areas };
+  const left = uncovered(view, ownerIndex(areas.map(({ id, paths }) => [id, paths])));
+  return { errors: left.unplaced.length + left.unplacedTests.length > 0 ? [leftOut(left)] : [], areas };
 }
 
 export function confirmAreas(input, ctx) {
