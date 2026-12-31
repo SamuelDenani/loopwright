@@ -51,7 +51,7 @@ describe('an answer that is not an object where one is needed', () => {
 
   it.each(LINES.flatMap(([route, line]) => [[route, 'empty', EMPTY, line], [route, 'null', ok(null), line], [route, 'a list', ok([]), line], [route, 'a string', ok('x'), line]]))(
     '%s answered with %s is exit 3, not a crash', async (route, _kind, answer, line) => {
-      const { ctx } = ghCtx({ [route]: answer });
+      const { ctx } = ghCtx({ [route]: answer, 'GET issues/comments/5': ok({ issue_url: 'https://api.github.com/repos/o/r/issues/7' }) });
       const out = await main(line.map((part) => (part === 'FILE' ? bodyFile(ctx, 'text') : part)), ctx);
       expect(out.code).toBe(3);
       expect(out.out).toMatch(/GitHub answered/);

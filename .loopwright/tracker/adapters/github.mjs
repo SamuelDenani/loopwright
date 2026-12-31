@@ -50,9 +50,23 @@ async function finish(gh, ctx, ref, { pr }) {
   return `closed #${issue.number}: ${done}`;
 }
 
+// A comment id belongs to some issue, not necessarily this one: refuse before overwriting somebody else's text.
+async function ownComment(gh, id, ref) {
+  const found = await gh.get(`issues/comments/${id}`);
+  const owner = need(/\/issues\/(\d+)$/.exec(need(found.issue_url, 'the issue of the comment'))?.[1], 'the issue of the comment');
+  if (owner !== ref) throw new TrackerError(`Comment ${id} belongs to issue #${owner}, not to #${ref}, so it was not edited. Check the id: it is the first line printed when the comment was posted.`, 1);
+}
+
 // Line one is the comment's id, to hand back as --replace; line two its address.
 async function comment(gh, ref, { body, replace }) {
-  const sent = replace ? await gh.send('PATCH', `issues/comments/${number(replace)}`, { body }) : await gh.send('POST', `issues/${ref}/comments`, { body });
+  let sent;
+  if (replace) {
+    const id = number(replace);
+    await ownComment(gh, id, ref);
+    sent = await gh.send('PATCH', `issues/comments/${id}`, { body });
+  } else {
+    sent = await gh.send('POST', `issues/${ref}/comments`, { body });
+  }
   return `${need(sent.id, 'the id of the comment')}\n${sent.html_url}`;
 }
 
