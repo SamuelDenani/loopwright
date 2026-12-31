@@ -368,10 +368,13 @@ such as `value as any`, which silences the type checker as much, and the gate
 does not look for `it.skipIf(...)` or `.catch(() => {})` either. Those are
 just as forbidden, and review is what stops them.
 `node .loopwright/loop/cli.mjs shortcuts` prints the spellings that the gate
-measures, then, apart, the ones it does not. The pre-commit hook, which
-installs with the gate, refuses `as any` on the added lines of staged `.ts`,
-`.tsx`, `.js`, `.jsx` and `.mjs` files, apart from fixtures and `.loopwright/`.
-It is not a verdict: `--no-verify`, or any other kind of file, goes past it.
+measures, then, apart, the ones it does not: these three are in that list. The
+pre-commit hook, which installs with the gate, refuses `as any` on the added
+lines of staged `.ts`, `.tsx`, `.js`, `.jsx` and `.mjs` files, apart from
+fixtures and `.loopwright/`, though the gate does not measure it. It matches
+`.skip(` and `.only(` as any call of that name, where the gate counts only a
+test's. It is not a verdict: `--no-verify`, or any other kind of file, goes past
+it.
 
 None of these show up as a failure in any conventional tool, which is exactly
 why they need their own gate. All of them ratchet against the baseline, so

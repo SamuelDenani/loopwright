@@ -111,7 +111,8 @@ Words that the commands use:
   their paths do not meet those of a task that is running. `loop next` lists it.
 - The **worktree of a task** is a git worktree on the branch `task/<N>-<slug>`,
   where its lead works. The commit of that folder is the `head` that the ledger
-  records.
+  records. The folder has to be one that the session may use (`/add-dir` when it
+  is outside), or the coders come back `blocked`.
 
 ### `loop survey`
 
@@ -207,8 +208,8 @@ Exit code: 0, always.
 Builds the prompt of a dispatch from a brief, which is JSON: the persona of the
 area, then the repo's commands and spellings, then the brief. It refuses a brief
 with a gap, a field that does not exist, a path that is off limits (a reviewer's
-brief may name one, because a reviewer only reads), or a repo that is not
-onboarded.
+brief may name one, because a reviewer only reads), a finding or the `what` of a
+cause with no letter or digit in it, or a repo that is not onboarded.
 Flags: `--input <file|->`, and `--out <file>` to write the prompt to a file that
 is not there yet, outside `.loopwright/`.
 Exit codes: 0, 1 refused (also for an `--out` file that exists or is under
@@ -245,7 +246,9 @@ nowhere, a circle of blockers, a task that is done being changed).
 
 Takes a brief and prints the id, the prompt file, the model and a label for the
 agent. Flags: `--reason <why>` to dispatch work that is open or done, and `--json`.
-It refuses a second fix of one finding that names no new cause.
+It refuses a second fix of one finding that names no new cause. The prompt of a
+branch review ends with what the coders and the step reviews of the task did not
+check: the reviewer checks each one, or repeats it in its own `notChecked`.
 Exit codes: 0, 1 for a task that is not registered or has ended, a dispatch that
 twins one that has not come back, or work that is open or done with no
 `--reason`. 2 for `--reason` or `--json` on another event.
@@ -283,8 +286,8 @@ Exit codes: 0, 1 for a task that is not registered or has ended already.
 
 ### `loop status`
 
-Who is on what in each task of an RFC, what is blocked, what waits on the person,
-and the rulings. With no `--rfc`, one line for each ledger of the repo.
+Who is on what in each task of an RFC, how many dispatches and fix rounds it has
+had, what is blocked, what waits on the person, and the rulings. With no `--rfc`, one line for each ledger of the repo.
 Flags: `--rfc <N>`, `--json`.
 Exit codes: 0, also when there is no ledger. 2 for a `--rfc` that is not a
 number, or an extra argument.
@@ -301,7 +304,8 @@ config. 2 with no `--rfc`, or an argument that does not exist.
 ### `loop paths`
 
 The declared paths of a task against what runs. With `--diff`, run in the worktree
-of the task, the files that its branch really changed. Flags: `--rfc <N>`,
+of the task, the files that its branch really changed, against `origin/<base>`
+when that exists and against `<base>` when it does not. It says which. Flags: `--rfc <N>`,
 `--task <id>`, `--diff`, `--json`.
 Exit codes: 0, 1 when the task collides with another, when the RFC has no
 ledger, or when the task is not registered. 2 with no `--rfc` or no `--task`, or
@@ -320,7 +324,12 @@ registered), 2 with no `--rfc` or no `--task`.
 ### `loop pr-body`
 
 The criteria with what was run and seen, the rulings and what was not checked, as
-Markdown between `<!-- loop pr-body -->` markers, for the body of a task PR.
+Markdown between `<!-- loop pr-body -->` markers, for the body of a task PR. Run
+it in the worktree of the task. Once `loop ready` would say yes, what was not
+checked is only what the branch reviews left, because they were told what the
+coders and the step reviews left. Until then it is everyone's, and so it is when
+git cannot say what the diff touches, with a note in a comment. The last line
+counts the dispatches and the fix rounds.
 Flags: `--rfc <N>`, `--task <id>`.
 Exit codes: 0, even for a task that is not registered, where it says so. 2 with
 no `--rfc` or no `--task`.
@@ -363,6 +372,8 @@ What the loop cannot know. Read this before you trust a line of the ledger.
   - For a PR merged by rebase that was recorded with no `files`, it reads one
     commit, the tip. GitHub lists at most 3000 files of a PR, so a larger one is
     recorded short.
+  - In a shallow clone, a merge commit where the clone starts cannot be read. The
+    audit says so, and `git fetch --unshallow` fixes it.
   - A persona gap ends when any persona file of the area has a later commit. The
     audit does not know whether the gap was about the builder or the reviewer, and
     a rebase that puts an old commit back gives it a new date. A shallow clone
@@ -387,7 +398,8 @@ git switch -c chore/upgrade-loopwright
 rm -r .claude/skills/grill-rfc .claude/skills/execute-issue .claude/skills/babysit-pr
 rm .claude/agents/coder.md .claude/agents/planner.md .claude/agents/reviewer.md \
   .claude/agents/set-reviewer.md .claude/agents/sub-issue-reviewer.md \
-  docs/loopwright/loop-harness.md docs/loopwright/principles.md docs/loopwright/quality-gate.md
+  docs/loopwright/loop-harness.md docs/loopwright/principles.md docs/loopwright/quality-gate.md \
+  .github/ISSUE_TEMPLATE/task.yml
 curl -fsSL https://raw.githubusercontent.com/SamuelDenani/loopwright/main/install.sh | bash
 git diff
 ```
@@ -395,7 +407,10 @@ git diff
 The installer puts the new files back, adds `onboard`, `area-mapper`,
 `persona-writer`, `investigator` and this page, syncs `.loopwright/loop/` and
 rewrites its section of `CLAUDE.md`. Your `config.json` and `baseline.json` are
-not touched.
+not touched. The task form comes back with the fields Paths and Areas, which the
+loop reads; keep your own form if you edited it, and add those two. The
+pre-commit hook is not in the list: it changed in its message and a comment, and
+refuses what it refused, so the old one stays.
 
 Whoever skips the removal keeps the old agents and skills. They have no guard:
 they run with no personas, no areas and no ledger, as before, next to the new

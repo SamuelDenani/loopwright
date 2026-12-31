@@ -82,7 +82,8 @@ Ready PR, gate green, reviews addressed → merge
   reads `loop status --rfc <N>` and dispatches nothing that is finished. Each
   dispatch prompt carries what the ledger knows of the work: the base branch,
   the findings and unmet criteria that a review asked for, the step under
-  review, the rulings. A blocker that was closed without a merge keeps what
+  review, the rulings, and, for a branch review, what the coders and the step
+  reviews did not check. A blocker that was closed without a merge keeps what
   waits for it waiting, until the person's words are recorded with
   `loop ledger force`.
 - **Closing keywords only fire on the default branch**: task PRs against a
