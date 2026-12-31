@@ -1,5 +1,20 @@
 # loopwright
 
+## 0.4.0
+
+### Minor Changes
+
+- feat: The gate measures tests and coverage on `bun test` projects.
+  pt: O gate mede testes e cobertura em projetos com `bun test`.
+
+### Patch Changes
+
+- fix: The installer finds peer TypeScript and code under `packages/`.
+  pt: O instalador acha TypeScript em peer dependencies e código em `packages/`.
+- fix: A project function such as `fit()` no longer counts as a test.
+  pt: Uma função do projeto como `fit()` não conta mais como teste.
+  breaking: Integrity counts can drop: record the baseline again to stay strict.
+
 ## 0.3.0
 
 ### Minor Changes
