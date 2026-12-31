@@ -34,7 +34,8 @@ RFC: #<parent number> · Branch: task/<N>-<slug> · Base: <main | feature branch
 What is being built and why (2–3 paragraphs max), then:
 
 ### Acceptance criteria
-- [ ] Observable, testable statements derived from the issue.
+- [ ] **A1** <action> → <effect>
+      Check: <how>
 
 ### Out of scope
 - Explicitly excluded work, so the coder does not drift.
@@ -54,6 +55,10 @@ What is being built and why (2–3 paragraphs max), then:
 
 ## Rules
 
+- The acceptance criteria are copied from the issue, with the same ids and the
+  same words, one for one. You never rewrite, merge, split, renumber or drop
+  one. A criterion that cannot be built or checked as written is reported to
+  the orchestrator, and the plan waits.
 - Every step must be TDD-shaped: it names the test before the change, and each
   step is small enough for a fresh agent to complete without reading the whole
   plan's history.

@@ -30,9 +30,14 @@ The draft is correctly sized only if all three hold:
 
 ## Also judge
 
-4. **Criteria testability** — each checkbox states an observable outcome
-   someone could verify, not an activity. "Refactor the parser" is not a
-   criterion; "the parser accepts trailing commas" is.
+4. **Criteria testability and shape** — each checkbox is written
+   `**A<n>** <action> → <effect>` with a line `Check: <how>` under it, and
+   it states an observable outcome someone could verify, not an activity.
+   "Refactor the parser" is not a criterion; "**A1** Send a file with a
+   trailing comma → the parser accepts it" is. It is a finding when the arrow
+   or the `Check:` line is missing, when the effect is something done and not
+   something seen, when the check is no more than "manual" or "review", or
+   when two criteria of the draft share an id.
 5. **Faithfulness** — the draft's goal is something the RFC actually asked
    for. Flag invented scope and goals that contradict the RFC alike.
 

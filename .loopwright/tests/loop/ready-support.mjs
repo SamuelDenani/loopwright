@@ -35,10 +35,10 @@ export async function coded(root, extra = {}) {
 }
 
 /** A branch review of `over` that answered `criteria` (or all those of its brief) and came back with `verdict`: its id. */
-export async function reviewed(root, over, { verdict = 'approved', criteria = [A1, A2], answers = criteria.map(({ id }) => MET(id)), reason, ...brief } = {}) {
+export async function reviewed(root, over, { verdict = 'approved', criteria = [A1, A2], answers = criteria.map(({ id }) => MET(id)), reason, notChecked, ...brief } = {}) {
   const id = nextId(root);
   expect((await dispatchOf(root, reviewBrief([over], { criteria, ...brief }), ...(reason === undefined ? [] : ['--reason', reason]))).code).toBe(0);
-  const done = await returns(root, id, reviewDone(verdict, { criteria: answers }));
+  const done = await returns(root, id, reviewDone(verdict, { criteria: answers, ...(notChecked === undefined ? {} : { notChecked }) }));
   expect(done.out).toBe(`recorded return of ${id}: done`);
   return id;
 }
