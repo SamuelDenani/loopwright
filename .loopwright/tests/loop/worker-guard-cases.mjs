@@ -65,7 +65,7 @@ export const REFUSED_COMMANDS = [
   ['the loop CLI: a command that does not exist', `node ${LOOP} nope`],
   ['the loop CLI: ledger', `node ${LOOP} ledger dispatch 61 d14`],
   ['the loop CLI: worker open', `node ${LOOP} worker open d14 --rfc 32`],
-  ['the loop CLI: worker close', `node ${LOOP} worker close d14`],
+  ...['ask', 'end', 'close', 'wait'].map((command) => [`the loop CLI: worker ${command}`, `node ${LOOP} worker ${command} d14 --rfc 32`]),
   ['the loop CLI, by an absolute path and an option', `node --no-warnings /w/${LOOP} ledger return d14`],
   ['the loop CLI, from its own folder', 'cd .loopwright/loop && node cli.mjs ledger x'],
   ['the loop CLI, from its own folder, with ./', 'node ./cli.mjs ledger x'],
