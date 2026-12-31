@@ -93,7 +93,7 @@ describe('/grill-rfc drafts', () => {
 
 describe('the size of the skills', () => {
   // The words each skill had before #54 moved them onto the CLI: prose that a command holds does not come back. Lines only measure the wrapping.
-  it.each([[EXECUTE, 2008], [BABYSIT, 1444], [GRILL, 2805]])('%s has fewer than %i words', (file, before) => {
+  it.each([[EXECUTE, 1993], [BABYSIT, 1440], [GRILL, 2805]])('%s has fewer than %i words', (file, before) => {
     expect(read(file).split(/\s+/).filter(Boolean).length).toBeLessThan(before);
   });
 });

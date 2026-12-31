@@ -65,11 +65,11 @@ What is merged or closed is finished and off the table. A task that `status`
 shows as anything but `waiting`, `merged` or `closed` may have merged or closed
 while nobody watched: ask, for each,
 `gh pr list --head <its branch> --state all --json number,state,mergeCommit` (`[]`
-is no PR yet) and, before `next`, record `ledger merged` (see section 2), or
-`ledger closed` (`{ "task", "why" }`) with
-`node .loopwright/loop/cli.mjs ledger closed --rfc <RFC> --input <file>`, and close its issue as `/babysit-pr` does.
+is no PR yet) and, before `next`, record `ledger merged`, or
+`node .loopwright/loop/cli.mjs ledger closed --rfc <RFC> --input <file>`
+(`{ "task", "why" }`), tell the person which tasks waited for it, and close its issue as `/babysit-pr` does.
 
-That is the whole of resuming, in a fresh session or after a compaction:
+Resuming, in a fresh session or after a compaction:
 
 - A task's worktree is the one `git worktree list` shows on its branch
   `task/<N>-...`.
@@ -221,8 +221,7 @@ For each step of the plan, in order:
 
 With a gate, run
 `node .loopwright/scripts/run-report.mjs --all && node .loopwright/scripts/quality-gate.mjs`
-and fix with a `fix` coder until it is green (`.loopwright/reports/quality-gate.json`
-lists each blocker with `file:line`). With none, `commands` says so.
+and fix with a `fix` coder until it is green. With none, `commands` says so.
 
 ```bash
 node .loopwright/loop/cli.mjs paths --rfc <RFC> --task <N> --diff
@@ -258,8 +257,7 @@ gh pr create --draft --base <base> --title "<type>: <task title> (#<N>)" --body-
 
 The body file holds what and why (from the spec), the plan, the issue link
 (`Closes #<N>` when `<base>` is the default branch, `Part of #<N>` for a feature
-branch) and the block that `pr-body` prints, markers included. The PR stays a
-draft. Nothing merges here.
+branch) and the block that `pr-body` prints, markers included. Nothing merges here.
 
 ## 10. Start babysitting
 

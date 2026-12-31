@@ -31,14 +31,18 @@ describe('/execute-issue in a session that goes on', () => {
     expect(text).toMatch(/shows as anything but `waiting`, `merged` or `closed` may have merged or closed while nobody watched/);
     expect(text).toMatch(/gh pr list --head <its branch> --state all --json number,state,mergeCommit/);
     expect(text.indexOf('ledger merged')).toBeGreaterThan(-1);
-    expect(text).toMatch(/before `next`, record `ledger merged`.*`ledger closed`.*close its issue as `\/babysit-pr` does/);
+    expect(text).toMatch(/before `next`, record `ledger merged`.*ledger closed.*close its issue as `\/babysit-pr` does/);
   });
 });
 
 describe('/execute-issue when a PR ended', () => {
   it('gives the body of ledger closed where it sends a PR that closed, and does not send to a section that has only merged', () => {
-    expect(section(1)).toMatch(/`ledger closed` \(`\{ "task", "why" \}`\)/);
+    expect(section(1)).toMatch(/ledger closed --rfc <RFC> --input <file>` \(`\{ "task", "why" \}`\)/);
     expect(section(1)).not.toMatch(/as in section 2/);
+  });
+
+  it('tells the person which tasks waited for a PR that closed', () => {
+    expect(section(1)).toMatch(/ledger closed.*tell the person which tasks waited for it/);
   });
 });
 
@@ -80,8 +84,14 @@ describe('/babysit-pr when a PR ends or has no gate', () => {
     expect(flat(BABYSIT)).toMatch(/If that RFC has no ledger, section 2 of `\/execute-issue` registers it first/);
   });
 
+  it('has a trigger that fits a PR with no gate, and the comment names the short hash of the head, so that a later tick knows it is there', () => {
+    expect(read(BABYSIT)).not.toMatch(/\*\*Gate green and PR is draft\*\*/);
+    expect(rule(4)).toMatch(/^Draft PR, with the gate green or no gate\*\*/);
+    expect(rule(4)).toMatch(/one comment that names the short hash of the head/);
+  });
+
   it('comments once per head when there is no gate, and keeps watching the PR for its merge or its close', () => {
-    expect(rule(4)).toMatch(/Say why in one comment, once per head,.*and keep watching the PR for its merge or its close/);
+    expect(rule(4)).toMatch(/Say why in one comment that names the short hash of the head.*and keep watching the PR for its merge or its close/);
     expect(rule(4)).not.toMatch(/drop the PR/);
   });
 

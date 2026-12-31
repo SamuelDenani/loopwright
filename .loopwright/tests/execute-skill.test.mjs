@@ -14,7 +14,7 @@ describe('how /execute-issue starts', () => {
     expect(used.indexOf('onboard status')).toBe(0);
     expect(used.indexOf('status --rfc')).toBe(1);
     expect(used.indexOf('status --rfc')).toBeLessThan(used.indexOf('ledger tasks'));
-    expect(text).toMatch(/That is the whole of resuming/);
+    expect(text).toMatch(/Resuming, in a fresh session or after a compaction:/);
   });
 
   it('makes a dispatch again with a reason when its session ended, and answers a question that waits', () => {

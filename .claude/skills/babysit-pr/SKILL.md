@@ -1,6 +1,6 @@
 ---
 name: babysit-pr
-description: Babysit one or more open task PRs until they are ready to merge - watch the quality gate and reviews, dispatch coder agents to fix findings, promote draft to ready when the gate is green. Designed to run under /loop (each invocation is one tick). Usage - /babysit-pr <pr-number> [<pr-number> ...].
+description: Babysit one or more open task PRs until they are ready to merge - watch the quality gate and reviews, dispatch coder agents to fix findings, promote draft to ready when the gate is green. Designed to run under /loop. Usage - /babysit-pr <pr-number> [<pr-number> ...].
 ---
 
 # Babysit PRs
@@ -22,8 +22,7 @@ gh pr view <N> --comments   # quality-gate sticky comment + Claude review, when 
 
 ### Find the verdict
 
-A verdict belongs to one commit. Read both kinds on the PR's **current head**,
-never on an older commit:
+A verdict belongs to one commit. Read both kinds on the PR's **current head**:
 
 ```bash
 SHA=$(gh pr view <N> --json headRefOid -q .headRefOid)
@@ -83,8 +82,8 @@ the top of its issue. If that RFC has no ledger, section 2 of
    the gate does not measure are as forbidden). The gate does not catch a deleted
    or edited `.loopwright/baseline.json` (it evaluates as a fresh baseline and
    passes): the pre-commit hook and review do. A PR that regenerates it must
-   justify it in the description; an unexplained change is a red flag.
-4. **Gate green and PR is draft** → promote it only with both: the gate green
+   justify it in the description.
+4. **Draft PR, with the gate green or no gate** → with a gate, promote it only with both: the gate green
    on the head, **and** `node .loopwright/loop/cli.mjs ready --rfc <RFC> --task <task>`
    at exit 0, run in the worktree of the task with the head checked out. A green
    gate with `ready` refused leaves the PR a draft, and so does a task that is
@@ -92,8 +91,8 @@ the top of its issue. If that RFC has no ledger, section 2 of
    missing is dispatched as in section 8 of `/execute-issue`, and the fix of what
    a review asked for as in rule 3. Then
    `gh pr ready <N>`.
-   With the Claude review turned on, this starts the `claude-review` check within
-   a minute and rule 2 waits for it; skipped or absent on a ready PR, it is off.
+   With the Claude review turned on, this starts the `claude-review` check
+   and rule 2 waits for it; skipped or absent on a ready PR, it is off.
    - **The body.** `node .loopwright/loop/cli.mjs pr-body --rfc <RFC> --task <task>`
      prints the criteria, the rulings and what was not checked between
      `<!-- loop pr-body -->` and `<!-- /loop pr-body -->`. Put that block in the
@@ -102,7 +101,7 @@ the top of its issue. If that RFC has no ledger, section 2 of
      that is not registered), paste nothing.
    - **No gate** (`node .loopwright/loop/cli.mjs commands` says this repo has
      none): there is no verdict, so rules 3 and 7 do not apply and the PR stays a
-     draft. Say why in one comment, once per head, keep the block above in its
+     draft. Say why in one comment that names the short hash of the head (a hash that a comment names gets no second one), keep the block above in its
      body, tell the person what to judge (the criteria, what was not checked),
      and keep watching the PR for its merge or its close.
    - A PR that is no task's has no `ready`: the gate alone promotes it.
@@ -133,7 +132,7 @@ the top of its issue. If that RFC has no ledger, section 2 of
      protection still requires the CI check, only an admin can merge it: the
      user's call.
    - **Not needed, or green** → the PR is ready: report it as mergeable, with a
-     paragraph that names the verdict it stands on (CI or local), and drop it.
+     paragraph that names the verdict it stands on (CI or local).
      **Merging is the user's decision — never merge.**
 
 ## Invariants
