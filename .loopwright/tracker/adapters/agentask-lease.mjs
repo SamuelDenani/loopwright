@@ -5,7 +5,7 @@ import { holderName } from '../lib/holder.mjs';
 import { shown } from '../lib/refusals.mjs';
 import { OPEN, locate, pieceOn } from './agentask-where.mjs';
 
-const LEASE_MS = 30 * 60 * 1000;
+export const LEASE_MS = 30 * 60 * 1000;
 
 const heldBy = (error, whose) => {
   if (!(error instanceof BoardRefusal) || !['held', 'other'].includes(error.reason)) return error;
