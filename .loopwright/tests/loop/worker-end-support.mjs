@@ -12,17 +12,17 @@ export const END = ['end', 'd1', '--rfc', String(RFC)];
 export const EXITED = { status: 'exited', activity: 'exited' };
 
 /** What a worker that died left: a commit of its own, and then a staged file, an edit, a file git does not know and a deleted one. */
-export function leaveWork(wt) {
-  writeFileSync(join(wt, 'work.txt'), 'first\n');
-  writeFileSync(join(wt, 'gone.txt'), 'bye\n');
+export function leaveWork(wt, tag = 'first') {
+  writeFileSync(join(wt, `work-${tag}.txt`), 'first\n');
+  writeFileSync(join(wt, `gone-${tag}.txt`), 'bye\n');
   git(wt, 'add', '-A');
   git(wt, 'commit', '-q', '-m', 'the worker commit');
-  writeFileSync(join(wt, 'work.txt'), 'first\nedited\n');
-  writeFileSync(join(wt, 'staged.txt'), 'staged\n');
-  git(wt, 'add', 'staged.txt');
-  mkdirSync(join(wt, 'new'));
-  writeFileSync(join(wt, 'new/untracked.txt'), 'untracked\n');
-  rmSync(join(wt, 'gone.txt'));
+  writeFileSync(join(wt, `work-${tag}.txt`), 'first\nedited\n');
+  writeFileSync(join(wt, `staged-${tag}.txt`), 'staged\n');
+  git(wt, 'add', `staged-${tag}.txt`);
+  mkdirSync(join(wt, 'new'), { recursive: true });
+  writeFileSync(join(wt, `new/untracked-${tag}.txt`), 'untracked\n');
+  rmSync(join(wt, `gone-${tag}.txt`));
 }
 
 /** The tree that `git add -A` would commit now, taken in an index of its own so that the worktree is left as it is. */
