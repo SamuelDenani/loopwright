@@ -146,7 +146,9 @@ Less than a CI one, and the two names exist so that nobody confuses them.
 `install.sh` never overwrites a workflow, a skill or a doc, and never edits
 `config.json`. Re-running it brings the engine and the hook, which stays idle
 until the config asks for it. For the rest, remove the old copies first, from a
-clean branch, and read the diff to put back what you had changed in them:
+clean branch, and read the diff to put back what you had changed in them. Coming
+from v0.4.0 or older, the steps in `docs/loopwright/onboarding.md` replace the
+agents, the skills and the docs together, and are the ones to follow.
 
 ```bash
 rm .github/workflows/quality-gate.yml .github/workflows/claude-code-review.yml \
@@ -348,9 +350,23 @@ A name the file declares or imports from something other than a test runner,
 such as a `fit()` that fits text, is not a test. It still counts when the call
 reads like one, with `.only`, `.skip`, `.todo` or a function after the title,
 because a project may wrap its runner. Global names, names taken straight from
-one (`const fit = it.only`), and names imported from a known runner always count. One case is left out on purpose: a
-`fit`, `xit` or `xdescribe` imported from the project's own helper and given no
-inline function, as in `fit('name', check)`.
+one (`const fit = it.only`), and names imported from a known runner always count.
+The known runners are `vitest`, `bun:test`, `node:test`, `mocha`, `jasmine`,
+`ava`, `test`, `@jest/globals`, `@playwright/test`, `playwright/test`,
+`@effect/vitest`, `@fast-check/vitest`, `@std/testing/bdd`,
+`jsr:@std/testing/bdd` and `vite-plus/test`. The names looked at are `it`,
+`test`, `xit`, `xtest`, `fit`, `describe`, `xdescribe`, `fdescribe` and `suite`.
+One case is left out on purpose: a `fit`, `xit` or `xdescribe` imported from the
+project's own helper and given no inline function, as in `fit('name', check)`.
+
+**Spelled out, and not measured.** `integrity.typeSuppressions` counts
+`@ts-ignore`, `@ts-expect-error` and `@ts-nocheck`. It does not count a cast
+such as `value as any`, which silences the type checker as much, and the gate
+does not look for `it.skipIf(...)` or `.catch(() => {})` either. Those are
+just as forbidden, and nothing but review stops them.
+`node .loopwright/loop/cli.mjs shortcuts` prints the spellings that the gate
+measures, then, apart, the ones it does not. A hook of this repo's own refuses
+`as any` on added lines, and the gate never sees it.
 
 None of these show up as a failure in any conventional tool, which is exactly
 why they need their own gate. All of them ratchet against the baseline, so
