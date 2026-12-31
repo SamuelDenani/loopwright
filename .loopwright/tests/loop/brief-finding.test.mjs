@@ -53,6 +53,19 @@ describe('the cause of a coder brief', () => {
   });
 });
 
+describe('a finding or a cause with no letter or digit', () => {
+  it.each(['...', ' - ', '?!'])('is refused, since it says nothing and would match every other such line: %j', (what) => {
+    const says = `has no letter or digit: it says nothing`;
+    expect(problemsOf(check(asFix({ finding: what })))).toEqual([`brief.finding ${says}`]);
+    expect(problemsOf(check(asFix({ finding: [FINDING, what] })))).toEqual([`brief.finding[1] ${says}`]);
+    expect(problemsOf(check(asFix({ finding: FINDING, cause: { at: CAUSE.at, what } })))).toEqual([`brief.cause.what ${says}`]);
+  });
+
+  it('is kept when it has a digit or a letter of any script', () => {
+    expect(check(asFix({ finding: ['404', 'falha: 総額'] }))).toMatchObject({ problems: [] });
+  });
+});
+
 describe('the prompt of a coder who has a finding', () => {
   it('names the finding and the cause that the brief gave, each on one line', () => {
     const text = promptFor('coder', { step: undefined, fix: 'Take the card off once.', finding: FINDING, cause: CAUSE });

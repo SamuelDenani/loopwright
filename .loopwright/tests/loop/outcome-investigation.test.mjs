@@ -15,6 +15,7 @@ describe('an investigation that comes back done', () => {
     ['no cause', without('cause'), 'answer.cause is missing'],
     ['no line or event', { ...FOUND, cause: { what: 'The fee is taken twice.' } }, 'answer.cause.at is missing'],
     ['no say of what is wrong', { ...FOUND, cause: { at: 'src/checkout/totals.go:41' } }, 'answer.cause.what is missing'],
+    ['a cause that says nothing', { ...FOUND, cause: { at: 'src/checkout/totals.go:41', what: '...' } }, 'answer.cause.what has no letter or digit: it says nothing'],
     ['no reproduction', without('reproduced'), 'answer.reproduced is missing'],
     ['no alternative ruled out', without('ruledOut'), 'answer.ruledOut is missing'],
     ['an empty list of alternatives', { ...FOUND, ruledOut: [] }, 'answer.ruledOut needs at least 1'],
