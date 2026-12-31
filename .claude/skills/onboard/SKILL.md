@@ -54,7 +54,9 @@ error: report it and stop. The skill does the phase that `next` names, then asks
   `CLAUDE.md` that is a link, the target), then `git commit -m "chore(onboarding): <phase>"`.
   An interruption can leave two phases in one tree: one commit, naming both.
   Before the first phase commit, a `CLAUDE.md` that the person changed is a
-  stop. Anything else changed: stop.
+  stop. The CLI writes `CLAUDE.md` only in the last phase: add it to that commit only,
+  and a change to it before that is the person's: a stop, as before the first phase commit.
+  Anything else changed: stop.
 - Exit 0 and the person asked for a refresh or an add (`/onboard refresh <area>`,
   `/onboard add <path>`): section 9, which is not a second run of this one. Else, if
   `gh pr list --head chore/onboarding --state open` finds a PR, give its link and

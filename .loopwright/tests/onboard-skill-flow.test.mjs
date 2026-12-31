@@ -99,6 +99,7 @@ describe('the branch and the PR of /onboard', () => {
     expect(text).toContain('`chore(onboarding): survey and interview`');
     expect(text).toMatch(/The check's comes when `next` becomes `personas`, and the last when `status` exits 0/);
     expect(text).toMatch(/Before the first phase commit, a `CLAUDE\.md` that the person changed is a stop/);
+    expect(text).toMatch(/The CLI writes `CLAUDE\.md` only in the last phase: add it to that commit only, and a change to it before that is the person's: a stop, as before the first phase commit/);
   });
 
   it('asks once before it commits the layer, and the installer\'s change to CLAUDE.md goes in it', () => {
