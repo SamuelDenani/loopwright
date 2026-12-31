@@ -74,10 +74,13 @@ function takeOver(path, deadPid) {
   }
 }
 
+const notOurs = (path) => new Error(`${path} is not a lock of ours: it holds no pid. Remove it by hand if nothing uses it.`);
+
 function gaveUp(path, waitMs) {
   const guardOwner = ownerOf(`${path}.takeover`);
   if (guardOwner !== null) {
-    const state = Number.isInteger(guardOwner) && isAlive(guardOwner) ? 'is held by a process that is still running' : 'was left by a process that is gone';
+    if (!Number.isInteger(guardOwner)) return notOurs(`${path}.takeover`);
+    const state = isAlive(guardOwner) ? 'is held by a process that is still running' : 'was left by a process that is gone';
     return new Error(`could not take the lock ${path} in ${waitMs} ms: ${path}.takeover ${state} (pid ${guardOwner}). If it is gone, remove both files by hand.`);
   }
   return new Error(`could not take the lock ${path} in ${waitMs} ms: pid ${ownerOf(path)} holds it`);
@@ -89,7 +92,8 @@ async function acquire(path, waitMs) {
   for (;;) {
     if (create(path)) return;
     const pid = ownerOf(path);
-    if (Number.isInteger(pid) && !isAlive(pid) && takeOver(path, pid)) continue;
+    if (pid !== null && !Number.isInteger(pid)) throw notOurs(path);
+    if (pid !== null && !isAlive(pid) && takeOver(path, pid)) continue;
     if (Date.now() > deadline) throw gaveUp(path, waitMs);
     await sleep(POLL_MS);
   }

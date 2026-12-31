@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="7" assertions="3" failures="5" skipped="0" time="0.221567">
+  <testsuite name="a.test.ts" file="a.test.ts" tests="7" assertions="3" failures="5" skipped="0" time="0.021" hostname="host">
+    <testcase name="flaky" classname="" time="0.01363" file="a.test.ts" line="3" assertions="0">
+      <failure type="AssertionError" />
+    </testcase>
+    <testcase name="flaky" classname="" time="0.00884" file="a.test.ts" line="3" assertions="1" />
+    <testcase name="always" classname="" time="0.000324" file="a.test.ts" line="4" assertions="0">
+      <failure type="AssertionError" />
+    </testcase>
+    <testcase name="always" classname="" time="0.000075" file="a.test.ts" line="4" assertions="0">
+      <failure type="AssertionError" />
+    </testcase>
+    <testcase name="always" classname="" time="0.000047" file="a.test.ts" line="4" assertions="0">
+      <failure type="AssertionError" />
+    </testcase>
+    <testcase name="same" classname="" time="0.000839" file="a.test.ts" line="5" assertions="1">
+      <failure type="AssertionError" />
+    </testcase>
+    <testcase name="same" classname="" time="0.000023" file="a.test.ts" line="5" assertions="1" />
+  </testsuite>
+</testsuites>

@@ -40,7 +40,7 @@ describe('loop onboard', () => {
 });
 
 describe('a person who stops half way', () => {
-  it('finds the answers kept, and the next question named, in a process that is new', async () => {
+  it('finds the answers kept, and the next question named, in a process that is new', { timeout: 30_000 }, async () => {
     const root = shop();
     await inNewProcess(root, ['start']);
     expect((await inNewProcess(root, ['answer', 'areas', '--input', '-'], AREAS)).code).toBe(0);

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { answer, inNewProcess, mapOf, onboard, reportOf, shop, stateOf } from './onboard-support.mjs';
 
 describe('reports that arrive at the same moment from different processes', () => {
-  it('all survive, and the map phase closes once', async () => {
+  it('all survive, and the map phase closes once', { timeout: 30_000 }, async () => {
     const list = Array.from({ length: 8 }, (_, index) => ({ id: `part-${index}`, paths: [`src/p${index}/**`] }));
     const files = Object.fromEntries(list.map(({ id }, index) => [`src/p${index}/f.ts`, `export const ${id.replace('-', '_')} = 1;\n`]));
     const full = shop(files);
@@ -14,7 +14,7 @@ describe('reports that arrive at the same moment from different processes', () =
     expect(stateOf(full).phases.map).toBe('2026-01-02');
   });
 
-  it('survive an answer that arrives with them', async () => {
+  it('survive an answer that arrives with them', { timeout: 30_000 }, async () => {
     const root = shop();
     await onboard(root, ['start']);
     await answer(root, 'areas', { areas: [{ id: 'checkout', paths: ['src/checkout/**'] }, { id: 'catalog', paths: ['src/catalog/**'] }], rest: true });

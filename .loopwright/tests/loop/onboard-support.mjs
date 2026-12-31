@@ -1,5 +1,7 @@
 /** Shared by the onboarding tests: a small shop with no gate, and calls that go through stdin the way the skill's do. */
 import { spawn } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { expect } from 'vitest';
 import { join, resolve } from 'node:path';
 import { readYaml } from '../../loop/lib/files.mjs';
 import { callLoop, makeRepo } from './support.mjs';
@@ -58,4 +60,24 @@ export function inNewProcess(root, args, input = '') {
     child.on('exit', (code) => done({ code, out: out.trimEnd() }));
     child.stdin.end(input === '' ? '' : JSON.stringify(input));
   });
+}
+
+export const MAP = (root) => join(root, '.loopwright/map.yml');
+export const edit = (root, from, to) => {
+  const text = readFileSync(MAP(root), 'utf8');
+  expect(text).toContain(from);
+  writeFileSync(MAP(root), text.replace(from, to));
+};
+
+/** A map where checkout has a report, which a person then edits by hand. */
+export async function edited() {
+  const root = shop();
+  await answerAll(root);
+  await report(root, reportOf('checkout', { rules: [{ rule: 'Money is integer cents.', evidence: 'src/checkout/place.ts:1' }] }));
+  edit(root, 'version: 1', '# kept by the team\nversion: 1');
+  edit(root, 'Money is integer cents.', 'Money is whole cents.');
+  edit(root, '- package-lock.json', '- package-lock.json\n  - hand.lock');
+  edit(root, '- tests/checkout/**', '- tests/checkout/place.test.ts');
+  writeFileSync(MAP(root), `${readFileSync(MAP(root), 'utf8')}x-team: core\n`);
+  return root;
 }

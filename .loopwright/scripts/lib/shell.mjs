@@ -45,8 +45,8 @@ function binPath(cwd) {
   return [...new Set(dirs), process.env.PATH ?? ''].join(delimiter);
 }
 
-export function runShell(command, cwd, { maxBuffer = 64 * 1024 * 1024 } = {}) {
-  const env = { ...process.env, PATH: binPath(cwd) };
+export function runShell(command, cwd, { maxBuffer = 64 * 1024 * 1024, env: extra = {} } = {}) {
+  const env = { ...process.env, ...extra, PATH: binPath(cwd) };
   const result = spawnSync(command, { shell: true, cwd, encoding: 'utf8', maxBuffer, env });
   // spawnSync reports a failure to run the command at all — the shell missing,
   // or output overflowing maxBuffer — on `error` rather than through the exit

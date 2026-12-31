@@ -2,27 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sendAll } from './personas-support.mjs';
-import { AREAS, answer, answerAll, lines, mapOf, onboard, report, reportOf, shop, stateOf, status } from './onboard-support.mjs';
-
-const MAP = (root) => join(root, '.loopwright/map.yml');
-const edit = (root, from, to) => {
-  const text = readFileSync(MAP(root), 'utf8');
-  expect(text).toContain(from);
-  writeFileSync(MAP(root), text.replace(from, to));
-};
-
-/** A map where checkout has a report, which a person then edits by hand. */
-async function edited() {
-  const root = shop();
-  await answerAll(root);
-  await report(root, reportOf('checkout', { rules: [{ rule: 'Money is integer cents.', evidence: 'src/checkout/place.ts:1' }] }));
-  edit(root, 'version: 1', '# kept by the team\nversion: 1');
-  edit(root, 'Money is integer cents.', 'Money is whole cents.');
-  edit(root, '- package-lock.json', '- package-lock.json\n  - hand.lock');
-  edit(root, '- tests/checkout/**', '- tests/checkout/place.test.ts');
-  writeFileSync(MAP(root), `${readFileSync(MAP(root), 'utf8')}x-team: core\n`);
-  return root;
-}
+import { AREAS, MAP, answer, answerAll, edit, edited, lines, mapOf, onboard, report, reportOf, shop, stateOf, status } from './onboard-support.mjs';
 
 describe('a map that was edited by hand', () => {
   it('keeps every edit when another answer is saved or another area is reported', async () => {

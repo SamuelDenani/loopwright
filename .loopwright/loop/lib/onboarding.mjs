@@ -4,6 +4,9 @@ import { askedWith } from './answers.mjs';
 import { readYaml, writeYaml } from './files.mjs';
 import { areaList, sameList } from './map.mjs';
 
+// The key of the map that holds the answer, where it is not the key of the question.
+const PART = { names: 'coordinator' };
+
 export const PHASES = ['survey', 'interview', 'map', 'personas', 'check'];
 const statePath = (root) => join(root, '.loopwright/onboarding.yml');
 // In reports/, which a repo does not commit, so that a lock left behind is never published.
@@ -29,7 +32,9 @@ export function writeState(root, state) {
 export function progressOf(state, map, gate) {
   const asked = askedWith(gate).map(({ key }) => key);
   const areas = map?.areas ?? [];
-  const given = (key) => key in (state?.answers ?? {}) && (key !== 'areas' || areas.length > 0);
+  // The map is the truth: a recorded answer whose part is gone from it is not an answer.
+  const holds = (key) => (key === 'areas' ? areas.length > 0 : map != null && Object.hasOwn(map, PART[key] ?? key));
+  const given = (key) => key in (state?.answers ?? {}) && holds(key);
   const all = areas.map(({ id }) => id);
   const mapped = areas.filter(({ does }) => does).map(({ id }) => id);
   return {
