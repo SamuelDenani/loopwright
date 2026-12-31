@@ -3,14 +3,14 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { fakeAgentop } from './fake-agentop.mjs';
+import { answer, fakeAgentop, HEALTHY, noAgentop } from '../support/fake-agentop.mjs';
 
 const HERE = realpathSync(tmpdir());
 const NAME = 'Vera · coder · #61 step 2 · d14';
 const CLAUDE = ['session', 'claude', '--bg', '--json', '--role', 'worker', '--cwd', '/w', '--name', NAME, '--model', 'opus', '-p', 'Read it.'];
 
 function machine() {
-  const fake = fakeAgentop(realpathSync(mkdtempSync(join(tmpdir(), 'lw-fake-'))), { AGENTOP_MANAGED_ID: 'lead-1' });
+  const fake = fakeAgentop({}, { AGENTOP_MANAGED_ID: 'lead-1' }, realpathSync(mkdtempSync(join(tmpdir(), 'lw-fake-'))));
   const agentop = (...args) => {
     const { status, stdout, stderr } = spawnSync('agentop', args, { env: fake.env, encoding: 'utf8', cwd: HERE });
     return { status, stdout, stderr };
@@ -45,6 +45,29 @@ describe('the fake agentop, its machine', () => {
   });
 });
 
+describe('the fake agentop, with answers that a test dictates', () => {
+  it('answers from the table first, as it said, and for the rest behaves as itself', () => {
+    const fake = fakeAgentop({ '--version': answer('agentop v2.272.0\n'), 'session list --json': answer('<html>', 1, 'boom') });
+    const run = (...args) => spawnSync('agentop', args, { env: fake.env, encoding: 'utf8' });
+    expect(run('--version')).toMatchObject({ status: 0, stdout: 'agentop v2.272.0\n' });
+    expect(run('session', 'list', '--json')).toMatchObject({ status: 1, stdout: '<html>', stderr: 'boom' });
+    expect(run('session', 'kill', 'nobody').status).toBe(1);
+  });
+
+  it('is healthy with the table of HEALTHY, and with none', () => {
+    for (const fake of [fakeAgentop(HEALTHY), fakeAgentop()]) {
+      expect(spawnSync('agentop', ['--version'], { env: fake.env, encoding: 'utf8' }).stdout).toBe('agentop v2.275.0\n');
+      expect(JSON.parse(spawnSync('agentop', ['session', 'list', '--json'], { env: fake.env, encoding: 'utf8' }).stdout)).toMatchObject({ sessions: [], unavailable: null });
+    }
+  });
+
+  it('can be a machine with no agentop at all', () => {
+    const machine = noAgentop({ AGENTOP_MANAGED_ID: 'x' });
+    expect(spawnSync('agentop', ['--version'], { env: machine.env }).error?.code).toBe('ENOENT');
+    expect(machine.calls()).toEqual([]);
+  });
+});
+
 describe('the fake agentop, session claude', () => {
   it('starts a session: pretty JSON with the id and ready, one row in the list with the cwd and the label', () => {
     const { fake, agentop } = machine();
@@ -52,7 +75,7 @@ describe('the fake agentop, session claude', () => {
     const started = JSON.parse(stdout);
     expect(status).toBe(0);
     expect(stdout).toContain('\n  "id"');
-    expect(started).toMatchObject({ id: expect.any(String), harness: 'claude', label: NAME, configuration: { ready: true } });
+    expect(started).toEqual({ id: expect.any(String), harness: 'claude', label: NAME, taskId: null, subtaskId: null, folder: null, cwd: '/w', role: 'worker', warnings: [], configuration: { ready: true } });
     expect(fake.rows()).toEqual([expect.objectContaining({ id: started.id, cwd: '/w', label: NAME, status: 'running' })]);
     const listed = JSON.parse(agentop('session', 'list', '--json').stdout);
     expect(listed).toMatchObject({ attention: null, unavailable: null, sessions: [{ id: started.id, harness: 'claude', cwd: '/w', label: NAME, status: 'running' }] });
@@ -63,6 +86,7 @@ describe('the fake agentop, session claude', () => {
     const ids = [CLAUDE, [...CLAUDE, '--task', 't-1', '--subtask', 's-2']].map((args) => JSON.parse(agentop(...args).stdout).id);
     expect(new Set(ids).size).toBe(2);
     expect(fake.rows()[1]).toMatchObject({ task: 't-1', subtask: 's-2' });
+    expect(JSON.parse(agentop(...CLAUDE, '--task', 't-1', '--subtask', 's-2').stdout)).toMatchObject({ taskId: 't-1', subtaskId: 's-2' });
   });
 
   it('says not ready with exit 1, and the session did start', () => {
@@ -76,7 +100,7 @@ describe('the fake agentop, session claude', () => {
 
   it.each([
     ['memory_budget', { code: 'memory_budget', refusal: expect.any(String), message: expect.any(String) }],
-    ['top-tier-cap', { started: false, code: 'top-tier-cap', message: expect.any(String) }],
+    ['top-tier-cap', { started: false, code: 'top-tier-cap', harness: 'claude', model: 'opus', running: 2, cap: 2, adding: 1, message: expect.any(String) }],
     ['cwd_shared_checkout', { started: false, code: 'cwd_shared_checkout', detail: expect.any(String) }],
   ])('refuses for %s before the start: exit 1, the JSON, no row', (claude, json) => {
     const { fake, agentop } = machine();

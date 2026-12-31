@@ -62,7 +62,7 @@ describe('loop worker check, when Agentistics can be used', () => {
   it('says so, with the version, asking each of its two questions once, the version offline', async () => {
     const { check, calls } = setup({ user: USER });
     expect(await check()).toEqual({ code: 0, out: 'workers: agentistics (user setting), Agentistics 2.275.0' });
-    expect(calls()).toEqual([
+    expect(calls().map(({ args, offline, managed }) => ({ args, offline, managed }))).toEqual([
       { args: ['--version'], offline: '1', managed: 'session-1' },
       { args: ['session', 'list', '--json'], managed: 'session-1' },
     ]);
