@@ -85,6 +85,14 @@ describe('the page', () => {
     expect(page).toMatch(/the mode is not announced/);
   });
 
+  it('says what the guard refuses as the code has it: `heavy` beside `run`, and the writing commands of gh', () => {
+    expect(page).toMatch(/other than `session list`, `run` and `heavy`, the writing commands of `gh issue` and `gh pr`/);
+  });
+
+  it('keeps the honouring of local settings in what only a real run settles, and says what a plain session showed', () => {
+    expect(page).toMatch(/- That a session that Agentistics opened honours the specialist in its local settings\. A plain Claude Code session did.*One that Agentistics opened was not seen/);
+  });
+
   it('says what a real session showed of the guard, as the PR of #67 states it, and no more', () => {
     expect(page).toMatch(/Of 13 calls, the 8 that it should refuse were refused.*the 5 that it should allow passed/);
     expect(page).toMatch(/With a guard that cannot start, all 13 were blocked/);
@@ -101,8 +109,13 @@ describe('where the page is linked from', () => {
     expect(upgrade).toMatch(/`tracker\.md` and `workers\.md`/);
   });
 
+  it('the `loop worker` section of onboarding.md links the page', () => {
+    const section = doc('docs/loopwright/onboarding.md').split('### `loop worker`')[1].split('\n## ')[0];
+    expect(section).toContain('[workers.md](workers.md)');
+  });
+
   it('onboarding.md says that the ledger is of an RFC, not of an issue with the design', () => {
-    expect(doc('docs/loopwright/onboarding.md')).toContain('What the loop dispatched and decided for an RFC (the RFC, split into tasks)');
+    expect(doc('docs/loopwright/onboarding.md')).toContain('What the loop dispatched and decided for an RFC |');
     expect(doc('docs/loopwright/onboarding.md')).not.toContain('the issue with the design');
   });
 

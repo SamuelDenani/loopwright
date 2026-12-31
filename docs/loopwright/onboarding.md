@@ -65,7 +65,7 @@ wherever the last run stopped, so an interrupted run costs nothing.
 | `.loopwright/onboarding.yml` | Which phase is done, your answers, and a hash of each persona as the CLI wrote it | yes |
 | `.loopwright/personas/<area>/builder.md` and `reviewer.md` | The personas | yes |
 | `CLAUDE.md`, between `<!-- loopwright:areas:start -->` and `<!-- loopwright:areas:end -->` | The list of areas, for a session that works by hand | yes |
-| `~/.loopwright/ledgers/<owner>/<repo>/rfc-<N>.jsonl` | What the loop dispatched and decided for an RFC (the RFC, split into tasks) | no, on your machine |
+| `~/.loopwright/ledgers/<owner>/<repo>/rfc-<N>.jsonl` | What the loop dispatched and decided for an RFC | no, on your machine |
 
 `map.yml` is the truth once it exists, and each command changes only its own
 part. A persona that you edited is never overwritten: the new text is written
@@ -428,6 +428,7 @@ settings file out (when it is ours and no other worker is in that worktree), ret
 the session with `agentop session retire`, and records `closed`. A session that is
 gone counts as retired. When agentop cannot be asked it exits 1, the settings file is
 gone all the same, and the same command is run again. The run folder stays.
+[workers.md](workers.md) says how to turn it on and what a person sees.
 `guard` is the hook of a worker: it reads one call of a tool as JSON on stdin and
 refuses what a worker may not do (starting agents or sessions, writing to the
 board or the ledger). Of `loop worker` it lets `return`, `status` and `check` pass;

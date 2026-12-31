@@ -19,7 +19,7 @@ Turning it on is your standing yes to open workers for tasks you approved. The l
 
 - `agentop` on the PATH, at an Agentistics version in the range the code states: from 2.273.0 up to, not including, 3.0.0.
 - A Claude Code session that Agentistics opened, so that it can file the workers under it. That session is the leader.
-- A linked worktree for each task, on the task's branch. Agentistics refuses a worker in the main checkout.
+- A linked worktree for each task, on the task's branch, with `npm ci --prefix .loopwright` done in it. Agentistics refuses a worker in the main checkout.
 - A task whose text a person approved. Both openers refuse one without it.
 
 `node .loopwright/loop/cli.mjs worker check` says which opener is set, and why, and whether this machine can use it. Chosen and not possible stops before anything opens, says which of the four reasons it is, and names `--workers subagent`. The loop never changes opener by itself.
@@ -43,7 +43,7 @@ The worker hands in its answer with `loop worker return`, which checks its shape
 
 The coordinator opens each dispatch with `loop worker open`, then looks with `loop worker wait` and `loop worker status`. For a worker that stopped it runs `loop worker ask` or `loop worker end`, and `loop worker close` once the answer is recorded. The hook of the guard is `loop worker guard`. [onboarding.md](onboarding.md) has each command.
 
-The guard refuses what would make a worker start sessions or write outside its answer: an `agentop` command other than `session list` and `run`, the writing tools of the board, a `handback` message, the `Agent` tool, and the loop and tracker commands that are the leader's. It refuses a call it cannot read. It stops drift, not intent: a command built from variables gets through.
+The guard refuses what would make a worker start sessions or write outside its answer: an `agentop` command other than `session list`, `run` and `heavy`, the writing commands of `gh issue` and `gh pr`, the writing tools of the board, a `handback` message, the `Agent` tool, and the loop and tracker commands that are the leader's. It refuses a call it cannot read. It stops drift, not intent: a command built from variables gets through.
 
 ## When a worker does not answer
 
@@ -59,7 +59,7 @@ The guard refuses what would make a worker start sessions or write outside its a
 | `lost` | Agentistics lost track of it | The same, after it confirms that the session is not running |
 | `unknown` | The list could not be read | Waits. It is never counted as dead |
 
-Two workers that end without an answer on the same step stop the task and go to you.
+A third dispatch after two that ended on the same work is refused until you rule on it.
 
 ## When Agentistics goes off
 
@@ -88,6 +88,6 @@ The guard was run in a real session of Claude Code (2.1.352, `claude -p`), with 
 
 Everything else was proven on a fake `agentop`, built from the public source of Agentistics 2.275.0. One task from plan to draft PR has not yet been run on a real machine with Agentistics, and until it is, the mode is not announced. Three things only a real run can settle:
 
-- That a session opened by `agentop` honours the specialist in its local settings. If it does not, the specialist's text goes at the top of the prompt, and the deny list alone keeps a reviewer from writing.
+- That a session that Agentistics opened honours the specialist in its local settings. A plain Claude Code session did: it ran as the coder, and the `Agent` tool was not offered. One that Agentistics opened was not seen. If it does not, the specialist's text goes at the top of the prompt, and the deny list alone keeps a reviewer from writing.
 - That the deny list and the guard hold when the leader runs with no permission prompts.
 - What each session costs in tokens before its first useful step. A task of three steps opens about eight.

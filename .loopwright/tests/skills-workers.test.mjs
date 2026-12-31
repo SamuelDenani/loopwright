@@ -60,7 +60,7 @@ describe('the openers of section 4', () => {
 
   it('say what the worker does: the coordinator leads, no room waits, a person is never answered for, and a ruling is told', () => {
     expect(part).toMatch(/the coordinator plays every lead/);
-    expect(part).toMatch(/Exit 1 for no room: the dispatch waits; go on with what runs, and open it again after the next answer/);
+    expect(part).toMatch(/Exit 1: its `REFUSED` line says why; for no room the dispatch waits: go on with what runs, and open it again after the next answer/);
     expect(part).toMatch(/`needs-person`: tell the person which window; never answer for them/);
     expect(part).toMatch(/`toldByPerson` in an answer is a ruling; a changed criterion is a changed text, approved again/);
   });

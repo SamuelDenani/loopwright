@@ -209,13 +209,13 @@ of `worker check` says: `workers: subagent`, or the other.
   it: never paste the text. When it ends, put its last message, whole, in a file
   and record it, below.
 - **Worker**: the coordinator plays every lead. In the task's worktree, `node .loopwright/loop/cli.mjs worker open <id> --rfc <RFC>`
-  (`--workers <value>` too, when the person gave one). Exit 1 for no room: the dispatch
-  waits; go on with what runs, and open it again after the next answer. Then, in any
-  worktree, `node .loopwright/loop/cli.mjs worker wait --rfc <RFC>` until it names one,
-  and do what its line says. `answered`: record it, with `--input` the file it
+  (`--workers <value>` too, when the person gave one). Exit 1: its `REFUSED` line says why;
+  for no room the dispatch waits: go on with what runs, and open it again after the next
+  answer. Then, in any worktree, `node .loopwright/loop/cli.mjs worker wait --rfc <RFC>`,
+  again at its timeout, until a line is more than `working`, and do what that line says. `answered`: record it, with `--input` the file it
   names, and `node .loopwright/loop/cli.mjs worker close <id> --rfc <RFC>`.
   `needs-person`: tell the person which window; never answer for them. `silent`:
-  `node .loopwright/loop/cli.mjs worker ask <id> --rfc <RFC>` prints the message to send.
+  `node .loopwright/loop/cli.mjs worker ask <id> --rfc <RFC>` prints the message to send to its session.
   `ended` or `lost`: `node .loopwright/loop/cli.mjs worker end <id> --rfc <RFC>`, then a new dispatch.
   `toldByPerson` in an answer is a ruling; a changed criterion is a changed text,
   approved again.
