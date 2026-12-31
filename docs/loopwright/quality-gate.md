@@ -166,6 +166,7 @@ git add .loopwright/baseline.json && git commit -m "chore: ratchet quality basel
 
 The gate refuses to write a baseline from incomplete reports, so you cannot
 accidentally record a "0 failures" state that just means the tests never ran.
+Nor does it take one from a run with failing tests.
 
 ## How a verdict is reached
 
@@ -201,7 +202,9 @@ rewrote it, it should meet the current limits.
 ## What is measured
 
 **Correctness** — failing tests, failing suites, TypeScript errors, ESLint
-errors. All `hardMax: 0`.
+errors. All `hardMax: 0`. The terminal and the PR comment name each failing
+test, and each test file that did not load. A failing test blocks even in a
+config that dropped both of its policies.
 
 **Security** — `npm audit` over the whole dependency tree, with **no
 production/dev split**: if an agent opened the PR, that PR has to be deployable,
@@ -238,7 +241,8 @@ permanent exemption that nobody revisits. Active suppressions are counted in
 rather than passing silently.
 
 **Coverage** — lines, branches, functions, statements, each with a floor and a
-ratchet.
+ratchet. Not scored while a test fails: a test that stopped early covers less
+code, and the thing to fix is the test.
 
 **Duplication** — `jscpd` percentage, floor of 5% and a 0.2pp ratchet.
 
@@ -274,7 +278,7 @@ Everything lives in `.loopwright/config.json`. Common adjustments:
 - **A metric should warn, not block** — set `onRegression: "warn"`.
 - **A limit is wrong for this codebase** — change `limits`, not the baseline.
 - **A metric does not apply** — delete its entry; the gate only scores what is
-  configured.
+  configured. Failing tests are the exception: they always block.
 - **Test files drown the shape metrics** — list them in `sources.shapeIgnore`,
   then take a new baseline and say so in the PR:
 
