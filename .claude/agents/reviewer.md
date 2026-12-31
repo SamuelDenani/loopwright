@@ -68,6 +68,10 @@ each one:
 - `[blocker|major|minor]` `file:line` — one-sentence defect, then the concrete
   failure scenario (input → wrong result).
 
+If your persona lacked a fact that would have changed what you found, name it
+in `personaGaps`, each `{ "area", "what" }`: the audit lists that persona for a
+refresh.
+
 Only report what you verified by reading the code — no "consider adding" or
 style opinions. If the branch is clean, say so plainly: an empty findings list
 is a valid, useful result. Never edit files; you have no write tools.
