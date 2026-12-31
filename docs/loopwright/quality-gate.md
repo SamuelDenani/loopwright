@@ -149,7 +149,8 @@ until the config asks for it. For the rest, remove the old copies first, from a
 clean branch, and read the diff to put back what you had changed in them:
 
 ```bash
-rm .github/workflows/quality-gate.yml setup.sh \
+rm .github/workflows/quality-gate.yml .github/workflows/claude-code-review.yml \
+  setup.sh .claude/agents/reviewer.md \
   .claude/skills/babysit-pr/SKILL.md .claude/skills/execute-issue/SKILL.md \
   docs/loopwright/quality-gate.md docs/loopwright/loop-harness.md
 curl -fsSL https://raw.githubusercontent.com/SamuelDenani/loopwright/main/install.sh | bash
