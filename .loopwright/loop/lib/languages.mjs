@@ -32,11 +32,12 @@ export const languageOf = (path) => languageOfExtension(posix.extname(path));
 
 /** Folders that hold tests, at the top of a repo, and so mirror the folders of the code they test. */
 export const TEST_DIRS = ['test', 'tests', '__tests__', 'spec', 'specs'];
+const TEST_FOLDERS = [...TEST_DIRS, 'e2e'];
 const TEST_NAME = /[._-](?:test|spec)\.\w+$|^test_|(?:Tests?|Spec)\.(?:java|kt|scala|cs|php|swift)$/;
 
 export function isTest(path) {
   const segments = path.split('/');
-  const inTestFolder = segments.slice(0, -1).some((segment) => [...TEST_DIRS, 'e2e'].includes(segment.toLowerCase()));
+  const inTestFolder = segments.slice(0, -1).some((segment) => TEST_FOLDERS.includes(segment.toLowerCase()));
   return inTestFolder || TEST_NAME.test(segments.at(-1));
 }
 
