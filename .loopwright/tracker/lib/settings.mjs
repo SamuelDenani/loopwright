@@ -62,6 +62,10 @@ function problemsOf(user, project, flag, option, words) {
   if (problems.length) throw new TrackerError(problems.join('\n'));
 }
 
+const SOURCES = { project: 'project setting', user: 'user setting', default: 'base default' };
+/** Where a setting came from, in words. `option` is the flag that would have decided it, such as "tracker". */
+export const sourceLabel = (source, option) => (source === 'flag' ? `--${option} flag` : SOURCES[source]);
+
 // Pure: the two parsed files and the --tracker flag in, the decision out. Both files are checked even when the flag decides.
 export function resolveSettings({ user, project, flag } = {}) {
   problemsOf(user, project, flag, 'tracker', PROVIDERS);

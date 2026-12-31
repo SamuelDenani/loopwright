@@ -9,10 +9,19 @@ const TRACKER = resolve(import.meta.dirname, '..', '..', 'tracker');
 const reachesTracker = (line) => /(?:^|[\s'"`/(])tracker\//.test(line) || /\bimport\b.*\btracker\b/.test(line);
 
 // A line that imports from loop/, or names a path into it.
-const reachesLoop = (line) => /(?:^|[\s'"`/(])loop\//.test(line);
+const reachesLoop = (line) => /(?:^|[\s'"`(])loop\/|\/loop(?:\/|['"`]|$)/.test(line);
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true })
   .flatMap((entry) => (entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]));
+
+// The lines of every file under `dir` that `matches`, as file:line.
+const hitsUnder = (dir, matches) => {
+  const files = walk(dir);
+  expect(files.length).toBeGreaterThan(10);
+  return files.flatMap((file) => readFileSync(file, 'utf8').split('\n')
+    .map((text, index) => ({ file, line: index + 1, text }))
+    .filter(({ text }) => matches(text)));
+};
 
 describe('the one-way dependency', () => {
   it('the detector catches imports and paths that point into tracker/', () => {
@@ -29,22 +38,12 @@ describe('the one-way dependency', () => {
   });
 
   it('nothing under .loopwright/scripts/ imports from, or names a path into, tracker/', () => {
-    const files = walk(SCRIPTS);
-    expect(files.length).toBeGreaterThan(10);
-    const hits = files.flatMap((file) => readFileSync(file, 'utf8').split('\n')
-      .map((line, index) => ({ file, line: index + 1, text: line }))
-      .filter(({ text }) => reachesTracker(text)));
-    expect(hits).toEqual([]);
+    expect(hitsUnder(SCRIPTS, reachesTracker)).toEqual([]);
   });
 
   it('nor does anything under .loopwright/tracker/ reach into loop/, which may use it but not the other way round', () => {
-    ["import { x } from '../../loop/lib/a.mjs';", "const p = '.loopwright/loop/cli.mjs';"].forEach((line) => expect(reachesLoop(line), line).toBe(true));
-    ["import { join } from 'node:path';", 'const noloop = 1;'].forEach((line) => expect(reachesLoop(line), line).toBe(false));
-    const files = walk(TRACKER);
-    expect(files.length).toBeGreaterThan(10);
-    const hits = files.flatMap((file) => readFileSync(file, 'utf8').split('\n')
-      .map((line, index) => ({ file, line: index + 1, text: line }))
-      .filter(({ text }) => reachesLoop(text)));
-    expect(hits).toEqual([]);
+    ["import { x } from '../../loop/lib/a.mjs';", "const p = '.loopwright/loop/cli.mjs';", "import { x } from '../loop';", 'const y = await import("../../loop")'].forEach((line) => expect(reachesLoop(line), line).toBe(true));
+    ["import { join } from 'node:path';", 'const noloop = 1;', "const word = 'loop';", "import { x } from './loops.mjs';"].forEach((line) => expect(reachesLoop(line), line).toBe(false));
+    expect(hitsUnder(TRACKER, reachesLoop)).toEqual([]);
   });
 });

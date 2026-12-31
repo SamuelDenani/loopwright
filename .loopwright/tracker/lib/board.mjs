@@ -1,8 +1,9 @@
 import { TrackerError } from './errors.mjs';
 import { parseRef } from './refs.mjs';
+import { safe } from './safe.mjs';
+import { versionVerdict } from './agentistics-version.mjs';
 
-const OLDEST = [2, 273, 0];
-const NEXT_MAJOR = [3, 0, 0];
+export { safe };
 
 /** The board answered and said no. It is a refusal to report, never one to force. */
 export class BoardRefusal extends TrackerError {
@@ -32,16 +33,16 @@ function refusalReason(body) {
   return named ?? (body.guard || body.ok === false ? 'refused' : null);
 }
 
-const compare = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
-export const safe = (text) => String(text).slice(0, 40).replace(/[^ -~]/g, '?');
+const WAY_OUT = {
+  unreadable: 'Check that the address is Agentistics, or use --tracker github.',
+  older: 'Update Agentistics, or use --tracker github.',
+  newer: 'Update Loopwright, or use --tracker github.',
+};
 
 /** `current` is what the board says it is, so it is shown as data and never run. */
 export function checkVersion(current) {
-  const range = `from ${OLDEST.join('.')} up to, not including, ${NEXT_MAJOR.join('.')}`;
-  const parts = /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(String(current))?.slice(1).map(Number);
-  if (!parts) throw new TrackerError(`Cannot read the Agentistics version ("${safe(current)}"). This Loopwright supports ${range}. Check that the address is Agentistics, or use --tracker github.`);
-  if (compare(parts, OLDEST) < 0) throw new TrackerError(`Agentistics ${safe(current)} is older than this Loopwright supports (${range}). Update Agentistics, or use --tracker github.`);
-  if (compare(parts, NEXT_MAJOR) >= 0) throw new TrackerError(`Agentistics ${safe(current)} is newer than this Loopwright supports (${range}). Update Loopwright, or use --tracker github.`);
+  const found = versionVerdict(current);
+  if (found) throw new TrackerError(`${found.sentence} ${WAY_OUT[found.kind]}`);
 }
 
 const enc = encodeURIComponent;

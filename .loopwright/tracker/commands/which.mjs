@@ -3,11 +3,10 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { TrackerError } from '../lib/errors.mjs';
 import { findAgentistics } from '../lib/agentistics.mjs';
-import { readSettings, resolveSettings } from '../lib/settings.mjs';
+import { readSettings, resolveSettings, sourceLabel } from '../lib/settings.mjs';
 
 export const summary = 'Say which tracker is in use, and which setting decided';
 
-const WHY = { flag: '--tracker flag', project: 'project setting', user: 'user setting', default: 'base default' };
 const HINT = `The Agentistics board is available on this machine. To track RFCs there, put this in ~/.loopwright/config.yml:
 
 tracker:
@@ -41,7 +40,7 @@ function remember(path, now) {
 
 export function run(argv, ctx) {
   const { provider, source } = resolveSettings({ ...readSettings(ctx), flag: parseFlag(argv) });
-  const line = `tracker: ${provider} (${WHY[source]})`;
+  const line = `tracker: ${provider} (${sourceLabel(source, 'tracker')})`;
   const mark = join(ctx.home, '.loopwright', 'tracker', 'hint-shown');
   if (source !== 'default' || existsSync(mark) || !findAgentistics(ctx)) return { code: 0, out: line };
   return { code: 0, out: `${line}\n\n${HINT}${remember(mark, ctx.now())}` };

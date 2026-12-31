@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveSettings, resolveWorkers } from '../../tracker/lib/settings.mjs';
+import { resolveSettings, resolveWorkers, sourceLabel } from '../../tracker/lib/settings.mjs';
 import { TrackerError } from '../../tracker/lib/errors.mjs';
 
 const workers = (provider) => ({ workers: { provider } });
@@ -51,5 +51,13 @@ describe('resolveWorkers validation', () => {
     const error = failure(() => resolveSettings({ project: workers('agentistics') }));
     expect(error.message).toContain('cloned repo');
     expect(failure(() => resolveSettings({ user: workers('docker') })).message).toContain('docker');
+  });
+});
+
+describe('sourceLabel', () => {
+  it('is one map for where a setting came from, with the name of the flag that decided', () => {
+    expect(sourceLabel('flag', 'workers')).toBe('--workers flag');
+    expect(sourceLabel('flag', 'tracker')).toBe('--tracker flag');
+    expect(['project', 'user', 'default'].map((source) => sourceLabel(source, 'tracker'))).toEqual(['project setting', 'user setting', 'base default']);
   });
 });

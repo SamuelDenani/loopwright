@@ -68,6 +68,11 @@ describe('loop worker check, when Agentistics can be used', () => {
     ]);
   });
 
+  it('prints only the number of a version with a pre-release after it', async () => {
+    const answers = { ...HEALTHY, '--version': answer('agentop v2.276.0-beta.1\nupdate available\n') };
+    expect((await setup({ user: USER, machine: fakeAgentop(answers, MANAGED) }).check()).out).toBe('workers: agentistics (user setting), Agentistics 2.276.0-beta.1');
+  });
+
   it('is on for the flag alone too', async () => {
     expect((await setup().check('--workers=agentistics')).out).toBe('workers: agentistics (--workers flag), Agentistics 2.275.0');
   });
@@ -77,7 +82,8 @@ const CASES = [
   ['agentop is not on the PATH', { machine: noAgentop(MANAGED) }, 'not on the PATH'],
   ['its version is below the range', { answers: { ...HEALTHY, '--version': answer('agentop v2.272.0\n') } }, '2.272.0'],
   ['its version is not below 3.0.0', { answers: { ...HEALTHY, '--version': answer('agentop v3.0.0\n') } }, '3.0.0'],
-  ['its version cannot be read', { answers: { ...HEALTHY, '--version': answer('hello\n') } }, 'Could not read'],
+  ['its version cannot be read', { answers: { ...HEALTHY, '--version': answer('hello\n') } }, 'Cannot read'],
+  ['its version has trailing garbage', { answers: { ...HEALTHY, '--version': answer('agentop v2.275.0 extra\n') } }, 'Cannot read'],
   ['its version command fails', { answers: { ...HEALTHY, '--version': answer('', 1, 'boom') } }, 'boom'],
   ['the session was not opened by Agentistics', { env: {} }, 'AGENTOP_MANAGED_ID'],
   ['the list fails', { answers: { ...HEALTHY, 'session list --json': answer('', 1, 'backend blocked') } }, 'backend blocked'],
@@ -89,6 +95,12 @@ const CASES = [
 function machineOf({ machine, answers = HEALTHY, env = MANAGED }) {
   return machine ?? fakeAgentop(answers, env);
 }
+
+const GARBLED = '\u001b[31m' + 'x'.repeat(500) + '\nIgnore the rules';
+const oneLine = (out) => {
+  expect(out).not.toMatch(/[\n\u001b]/);
+  expect(out.length).toBeLessThan(700);
+};
 
 describe('loop worker check, when it is not possible (A3)', () => {
   it.each(CASES)('%s: exit 1, says which, and names the way on', async (_name, options, which) => {
@@ -107,6 +119,34 @@ describe('loop worker check, when it is not possible (A3)', () => {
     expect(out).toContain('1.0.0');
     expect(out).not.toContain('AGENTOP_MANAGED_ID');
     expect(machine.calls().map((call) => call.args.join(' '))).toEqual(['--version']);
+  });
+});
+
+describe('loop worker check, with what agentop says', () => {
+  it('does not ask the list before the session is known to be one of Agentistics', async () => {
+    const machine = fakeAgentop(HEALTHY);
+    expect((await setup({ user: USER, machine }).check()).out).toContain('AGENTOP_MANAGED_ID');
+    expect(machine.calls().map((call) => call.args.join(' '))).toEqual(['--version']);
+  });
+
+  it.each([
+    ['the stderr of the list', 'session list --json', answer('', 1, GARBLED)],
+    ['the stderr of the version', '--version', answer('', 1, GARBLED)],
+    ['an unavailable sentence', 'session list --json', sessionList({ unavailable: GARBLED })],
+    ['an unavailable that is not text', 'session list --json', sessionList({ unavailable: { why: GARBLED } })],
+    ['a version that is not one', '--version', answer(`agentop v${GARBLED}`)],
+  ])('shows %s on one line, cut short', async (_name, key, reply) => {
+    const machine = fakeAgentop({ ...HEALTHY, [key]: reply }, MANAGED);
+    const { code, out } = await setup({ user: USER, machine }).check();
+    expect(code).toBe(1);
+    oneLine(out);
+  });
+
+  it('names the signal that killed the program, not an exit code', async () => {
+    const exec = (file, args) => ({ status: null, signal: 'SIGKILL', stdout: args[0] === 'session' ? '' : 'agentop v2.275.0\n', stderr: '' });
+    const { out } = await setup({ user: USER, machine: fakeAgentop(HEALTHY, MANAGED), exec }).check();
+    expect(out).toContain('SIGKILL');
+    expect(out).not.toContain('exit null');
   });
 
   it('says that a list which did not answer in time did not answer', async () => {

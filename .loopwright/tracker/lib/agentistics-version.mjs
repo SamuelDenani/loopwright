@@ -1,19 +1,21 @@
-// The Agentistics versions this layer is written against: from 2.273.0, up to but not including 3.0.0.
-const FROM = [2, 273, 0];
-const BELOW = [3, 0, 0];
-const RANGE = `${FROM.join('.')} up to, but not including, ${BELOW.join('.')}`;
+import { safe } from './safe.mjs';
 
-const compare = (a, b) => {
-  const at = a.findIndex((part, index) => part !== b[index]);
-  return at < 0 ? 0 : a[at] - b[at];
-};
+// The Agentistics versions this layer is written against.
+const OLDEST = [2, 273, 0];
+const NEXT_MAJOR = [3, 0, 0];
+export const RANGE = `from ${OLDEST.join('.')} up to, not including, ${NEXT_MAJOR.join('.')}`;
 
-// `agentop --version` prints `agentop v<x.y.z>` first. Returns undefined when it is in range, else one sentence with no way out in it.
-export function versionProblem(text) {
-  const first = String(text ?? '').trim().split('\n')[0];
-  const match = /^agentop v(\d+)\.(\d+)\.(\d+)/.exec(first);
-  if (!match) return `Could not read the Agentistics version from the output of \`agentop --version\` (${JSON.stringify(first)}); this needs Agentistics ${RANGE}.`;
-  const version = match.slice(1).map(Number);
-  if (compare(version, FROM) >= 0 && compare(version, BELOW) < 0) return undefined;
-  return `Agentistics ${version.join('.')} is outside the range this needs (${RANGE}).`;
+const compare = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+
+/** `version` is a bare number such as "2.275.0", with a pre-release or build after - or + allowed. It is data from outside, so it is never run. */
+export function versionVerdict(version) {
+  const parts = /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(String(version))?.slice(1).map(Number);
+  const shown = safe(version);
+  if (!parts) return { kind: 'unreadable', sentence: `Cannot read the Agentistics version ("${shown}"). This Loopwright supports ${RANGE}.` };
+  if (compare(parts, OLDEST) < 0) return { kind: 'older', sentence: `Agentistics ${shown} is older than this Loopwright supports (${RANGE}).` };
+  if (compare(parts, NEXT_MAJOR) >= 0) return { kind: 'newer', sentence: `Agentistics ${shown} is newer than this Loopwright supports (${RANGE}).` };
+  return undefined;
 }
+
+/** Undefined when it is in range, else one sentence that says what is wrong and the range, with no way out in it. */
+export const versionProblem = (version) => versionVerdict(version)?.sentence;
