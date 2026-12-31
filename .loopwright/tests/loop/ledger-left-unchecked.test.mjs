@@ -45,7 +45,7 @@ describe('the Not checked of the PR body (A4)', () => {
     expect(half).toContain('- The fee rounding. (Otto, reviewer, d2)');
     await reviewed(root, coder, { ...CATALOG, criteria: [A2], notChecked: 'The price cache.' });
     const whole = (await prBody(root)).out;
-    expect(whole).toContain('## Not checked\n\n- The fee rounding. (Otto, reviewer, d2)\n- The price cache. (Otto, reviewer, d3)\n\nDispatches');
+    expect(whole).toContain('## Not checked\n\n- The fee rounding. (Otto, reviewer, d2)\n- The price cache. (Inês, reviewer, d3)\n\nDispatches');
     expect(whole).not.toContain('The browser.');
   });
 
