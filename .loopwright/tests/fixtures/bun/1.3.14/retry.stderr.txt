@@ -1,0 +1,50 @@
+
+a.test.ts:
+1 | import { test, expect, describe } from 'bun:test';
+2 | let n = 0;
+3 | test('flaky', () => { if (n++ < 1) throw new Error('once'); expect(1).toBe(1); }, { retry: 2 });
+                                                             ^
+error: once
+      at <anonymous> (/repo/a.test.ts:3:58)
+(pass) flaky (attempt 2) [8.84ms]
+1 | import { test, expect, describe } from 'bun:test';
+2 | let n = 0;
+3 | test('flaky', () => { if (n++ < 1) throw new Error('once'); expect(1).toBe(1); }, { retry: 2 });
+4 | test('always', () => { throw new Error('always'); }, { retry: 2 });
+                                                   ^
+error: always
+      at <anonymous> (/repo/a.test.ts:4:48)
+1 | import { test, expect, describe } from 'bun:test';
+2 | let n = 0;
+3 | test('flaky', () => { if (n++ < 1) throw new Error('once'); expect(1).toBe(1); }, { retry: 2 });
+4 | test('always', () => { throw new Error('always'); }, { retry: 2 });
+                                                   ^
+error: always
+      at <anonymous> (/repo/a.test.ts:4:48)
+1 | import { test, expect, describe } from 'bun:test';
+2 | let n = 0;
+3 | test('flaky', () => { if (n++ < 1) throw new Error('once'); expect(1).toBe(1); }, { retry: 2 });
+4 | test('always', () => { throw new Error('always'); }, { retry: 2 });
+                                                   ^
+error: always
+      at <anonymous> (/repo/a.test.ts:4:48)
+(fail) always (attempt 3) [0.05ms]
+1 | import { test, expect, describe } from 'bun:test';
+2 | let n = 0;
+3 | test('flaky', () => { if (n++ < 1) throw new Error('once'); expect(1).toBe(1); }, { retry: 2 });
+4 | test('always', () => { throw new Error('always'); }, { retry: 2 });
+5 | test.each([1, 2])('same', (v) => { expect(v).toBe(2); });
+                                                 ^
+error: expect(received).toBe(expected)
+
+Expected: 2
+Received: 1
+
+      at <anonymous> (/repo/a.test.ts:5:46)
+(fail) same [0.84ms]
+(pass) same [0.02ms]
+
+ 2 pass
+ 2 fail
+ 3 expect() calls
+Ran 4 tests across 1 file. [221.00ms]
