@@ -1,4 +1,5 @@
 /** The text of a dispatch: the persona, then what is true beyond its area, then the brief and the shape to answer in. */
+import { BREAKS, oneLine } from './fields.mjs';
 import { answerShape } from './outcome.mjs';
 
 // What a role is, and what its paths are for. Only a coder writes.
@@ -18,12 +19,12 @@ const SCOPE = { step: 'Scope: step, the work named above and nothing else.', bra
 
 const list = (items) => items.map((item) => `- ${item}`);
 // A fact of the map is one line here, whatever it holds, so that it cannot start a part of the prompt.
-const flat = (text) => String(text).replace(/\s*[\r\n]+\s*/g, ' ').trim();
+const flat = oneLine;
 const seen = ({ evidence }) => (evidence ? ` (${flat(evidence)})` : '');
 const section = (title, lines) => (lines.length > 0 ? [`## ${title}`, '', ...lines, ''] : []);
 export const blocks = (...parts) => parts.filter((part) => part.length > 0).flatMap((part) => [...part, '']).slice(0, -1);
 /** Text that may have lines: each one is quoted, so that no heading or fence in it is a part of the prompt. Every kind of line break is one first, since a renderer takes any of them for one. */
-export const quote = (label, text) => [label, ...text.replace(/\r\n|[\r\u2028\u2029]/g, '\n').split('\n').map((one) => (one === '' ? '>' : `> ${one}`))];
+export const quote = (label, text) => [label, ...text.replace(BREAKS, '\n').split('\n').map((one) => (one === '' ? '>' : `> ${one}`))];
 
 /** What an area says of itself and of how it relates to the others, and what the lead area says about it. */
 function otherArea(id, { map, area }) {

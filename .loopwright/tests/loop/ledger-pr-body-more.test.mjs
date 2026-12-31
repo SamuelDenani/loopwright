@@ -33,10 +33,10 @@ describe('a cell of the table', () => {
   });
 
   it('has a lone carriage return, a line separator and a paragraph separator turned into spaces, as a line break is', async () => {
-    const root = await withReview([MET('A1', { ran: 'a\rb\u2028c\u2029d' }), MET('A2')]);
+    const root = await withReview([MET('A1', { ran: 'a\rb\u2028c\u2029d\ve\ff\u0085g' }), MET('A2')]);
     const { out } = await prBody(root);
-    expect(rows(out)[0]).toContain('| a b c d |');
-    expect(out).not.toMatch(/[\r\u2028\u2029]/);
+    expect(rows(out)[0]).toContain('| a b c d e f g |');
+    expect(out).not.toMatch(/[\r\v\f\u0085\u2028\u2029]/);
   });
 });
 

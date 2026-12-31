@@ -65,6 +65,13 @@ describe('answer names, what it refuses', () => {
     expect(result.out).toMatch(/names\.areas\.checkout\.reviewer.*markup/);
   });
 
+  it('refuses a name with a line or paragraph separator, as with a new line', async () => {
+    const { result } = await named({ coordinator: 'No\u2028ra', areas: { checkout: { builder: 'Ve\u2029ra' } } });
+    expect(result.code).toBe(1);
+    expect(result.out).toMatch(/names\.coordinator.*one line/);
+    expect(result.out).toMatch(/names\.areas\.checkout\.builder.*one line/);
+  });
+
   it('never renames anybody: a blank keeps the name', async () => {
     const { root } = await named({ coordinator: 'Nora', areas: { checkout: { builder: 'Vera', reviewer: 'Otto' } } });
     const before = everyName(mapOf(root));

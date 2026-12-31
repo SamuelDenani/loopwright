@@ -6,11 +6,11 @@ import { dispatchOf, keyOf, outcomeOf } from './keys.mjs';
 /** The reviews of the task that came back done, in order: only the last one of a piece of work counts, whatever coders came after it. */
 const reviewsOf = (state, task) => task.dispatches.map((id) => state.dispatches[id]).filter((one) => one.role === 'reviewer' && outcomeOf(one) === 'done');
 
-/** The last review of each piece of work that asked for changes: `pick(review)` names the piece, and an approved review ends it. */
-function lastChanges(state, task, pick) {
-  const last = new Map(reviewsOf(state, task).map((one) => [pick(one), one]));
-  return [...last.values()].filter((one) => one.returned.answer.verdict === 'changes');
-}
+/** The steps that a review names: `step:1+2` is a review of steps 1 and 2. */
+const stepsOf = (review, byId) => keyOf(review, byId).split(':')[1]?.split('+').map(Number) ?? [];
+
+/** The last review that names the step, or the last branch review of the area; one that asked for changes is shown, and an approved one ends it. */
+const lastChange = (reviews, named) => [reviews.filter(named).at(-1)].filter((one) => one?.returned.answer.verdict === 'changes');
 
 /** The findings of a review that asked for changes, and the criteria it did not find met, as that review gave them. */
 function changesOf(review, label) {
@@ -38,9 +38,12 @@ const rulingsOf = (state, task) => state.rulings.filter((one) => one.task === ta
 export function factsOf(state, event) {
   const task = state.tasks[event.task];
   const byRole = {
-    coder: () => (event.step
-      ? lastChanges(state, task, (one) => keyOf(one, state.dispatches)).filter((one) => keyOf(one, state.dispatches) === `step:${event.step.n}`).map((one) => changesOf(one, `The last review of step ${event.step.n}`))
-      : lastChanges(state, task, (one) => (one.scope === 'branch' ? one.area : keyOf(one, state.dispatches))).filter((one) => one.scope === 'branch').map((one) => changesOf(one, `The last branch review of ${one.area}`))),
+    coder: () => {
+      const reviews = reviewsOf(state, task);
+      if (event.step) return lastChange(reviews, (one) => stepsOf(one, state.dispatches).includes(event.step.n)).map((one) => changesOf(one, `The last review of step ${event.step.n}`));
+      const areas = [...new Set(reviews.filter((one) => one.scope === 'branch').map((one) => one.area))];
+      return areas.flatMap((area) => lastChange(reviews, (one) => one.scope === 'branch' && one.area === area)).map((one) => changesOf(one, `The last branch review of ${one.area}`));
+    },
     reviewer: () => {
       if (event.scope === 'step') return doneBy(state, event.reviews ?? []);
       const rulings = rulingsOf(state, task);
