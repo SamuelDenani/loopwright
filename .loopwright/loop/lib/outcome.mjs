@@ -4,29 +4,25 @@
  * else gets the same verdict. A problem is `{ rule, what }`, the way a refusal prints it.
  */
 import { objectOf, oneOf, text } from './fields.mjs';
+import { scanFences, unclosedMessage } from './fences.mjs';
 import { DONE, checkDone } from './outcome-done.mjs';
-import { isObject } from './shape.mjs';
 
 export const OUTCOMES = ['done', 'needs-clarification', 'outside-scope', 'blocked'];
 
-// Each outcome but `done` is what an agent says when it cannot finish: `[its fields, the optional ones, how it is shown]`.
+// Each outcome but `done` is what an agent says when it cannot finish: `[its fields, the optional ones, an example]`.
 const OTHERS = {
-  'needs-clarification': [{ question: text }, [], '"question": "<what you need to know, and why you cannot go on without it>"'],
-  'outside-scope': [{ what: text, belongsTo: text }, ['belongsTo'], '"what": "<the work that is not yours>", "belongsTo": "<the area that owns it, when one does>"'],
-  blocked: [{ waitsFor: text }, [], '"waitsFor": "<what has to happen first>"'],
+  'needs-clarification': [{ question: text }, [], { question: '<what you need to know, and why you cannot go on without it>' }],
+  'outside-scope': [{ what: text, belongsTo: text }, ['belongsTo'], { what: '<the work that is not yours>', belongsTo: '<the area that owns it, when one does>' }],
+  blocked: [{ waitsFor: text }, [], { waitsFor: '<what has to happen first>' }],
 };
 const rule = 'answer';
-const FENCE = /^[ \t]*```([^\n`]*)\n([\s\S]*?)^[ \t]*```[ \t]*$/gm;
 
 const problemsOf = (errors) => errors.map((what) => ({ rule, what }));
 
-/** The json blocks of a message. A block of another language is not one, and is not read. */
-const jsonBlocks = (message) => [...message.replace(/\r\n?/g, '\n').matchAll(FENCE)].filter(([, info]) => info.trim().toLowerCase() === 'json').map(([, , body]) => body);
-
 /** `{ problems, value }` of an answer that is already JSON, for `role`. */
 export function checkOutcome(answer, role) {
-  if (!(role in DONE)) return { problems: problemsOf([`role ${JSON.stringify(role)} is none of ${Object.keys(DONE).join(', ')}`]) };
-  if (!isObject(answer) || !OUTCOMES.includes(answer.outcome)) {
+  if (!Object.hasOwn(DONE, role)) return { problems: problemsOf([`role ${JSON.stringify(role)} is none of ${Object.keys(DONE).join(', ')}`]) };
+  if (!OUTCOMES.includes(answer?.outcome)) {
     return { problems: problemsOf([`outcome must be one of ${OUTCOMES.join(', ')}; the answer is one JSON object that has it`]) };
   }
   const { errors, value } = answer.outcome === 'done'
@@ -37,7 +33,9 @@ export function checkOutcome(answer, role) {
 
 /** `{ problems, value }` of a message that ends an agent's turn: prose around exactly one json block. */
 export function readAnswer(message, role) {
-  const blocks = jsonBlocks(message);
+  const { blocks: all, unclosed } = scanFences(message);
+  if (unclosed !== null) return { problems: problemsOf([unclosedMessage(unclosed)]) };
+  const blocks = all.filter(({ language }) => language === 'json').map(({ body }) => body);
   if (blocks.length !== 1) {
     const found = blocks.length === 0 ? 'none' : String(blocks.length);
     return { problems: problemsOf([`the answer holds exactly one json block, fenced as \`\`\`json, and this has ${found}`]) };
@@ -49,15 +47,16 @@ export function readAnswer(message, role) {
   }
 }
 
-/** The shape to answer in, for one role: only the fields that it has to send. */
+/** The shape to answer in, for one role: only the fields that it has to send, each example a valid answer. */
 export function answerShape(role) {
   const done = DONE[role];
-  const example = (fields) => `{"outcome": ${fields}}`;
+  const evidence = [{ command: '<what you ran>', showed: '<what it showed>' }];
+  const example = (outcome, fields) => JSON.stringify({ outcome, ...fields });
   return [
     'End with one block fenced as ```json, and no other json block. Prose before it is fine. "outcome" is one of four:',
     '',
-    `- done, when you did what the brief asks: ${example(`"done", "evidence": [{"command": "...", "showed": "..."}], "notChecked": "...", ${done.example}`)}`,
-    ...Object.entries(OTHERS).map(([name, [, , shown]]) => `- ${name}: ${example(`"${name}", ${shown}`)}`),
+    `- done, when you did what the brief asks: ${example('done', { evidence, notChecked: '<what you did not check>', ...done.example })}`,
+    ...Object.entries(OTHERS).map(([name, [, , fields]]) => `- ${name}: ${example(name, fields)}`),
     '',
     'evidence is each command you ran and what it showed, at least one. notChecked says what you did not check; if that is nothing, say how you know.',
     ...(done.rule ? [done.rule] : []),

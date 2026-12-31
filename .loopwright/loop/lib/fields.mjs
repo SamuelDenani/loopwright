@@ -8,6 +8,17 @@ const ok = (value) => ({ errors: [], value });
 const no = (message) => ({ errors: [message], value: undefined });
 
 export const text = (value, where) => (isSentence(value) ? ok(value.trim()) : no(`${where} must be text that says something`));
+const BREAK = /[\r\n\u2028\u2029]/;
+/** Text that is one line in whatever prints it: a break in it could start a part of the prompt. */
+export const line = (value, where) => {
+  if (typeof value === 'string' && BREAK.test(value)) return no(`${where} must be one line`);
+  return text(value, where);
+};
+/** Text that may have lines, with the same line ending everywhere. */
+export const lines = (value, where) => {
+  const checked = text(value, where);
+  return checked.errors.length > 0 ? checked : ok(checked.value.replace(/\r\n?/g, '\n'));
+};
 export const count = (value, where) => (Number.isInteger(value) && value > 0 ? ok(value) : no(`${where} must be a whole number above zero`));
 export const flag = (value, where) => (typeof value === 'boolean' ? ok(value) : no(`${where} must be true or false`));
 export const oneOf = (...options) => (value, where) => (options.includes(value) ? ok(value) : no(`${where} must be ${options.join(' or ')}`));

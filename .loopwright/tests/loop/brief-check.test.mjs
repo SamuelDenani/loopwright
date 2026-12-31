@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { MODELS, ROLES, checkBrief, personaRole } from '../../loop/lib/brief.mjs';
-import { MAP, TRACKED, briefOf, problemsOf } from './brief-support.mjs';
+import { MAP, TRACKED, briefOf, problemsOf, without } from './brief-support.mjs';
 
 const check = (input, tracked = TRACKED) => checkBrief(input, { map: MAP, tracked });
 const COMMON = ['role', 'task', 'title', 'paths', 'criteria', 'outside', 'done'];
-const OWN = { coder: ['step'], reviewer: ['reviews', 'diff'] };
+const OWN = { reviewer: ['reviews', 'diff', 'scope'], investigator: ['symptom'] };
 
 describe('a brief that breaks no rule', () => {
   it.each(ROLES)('is kept for a %s, with the area that leads and the model of the role', (role) => {
@@ -37,9 +37,9 @@ describe('a brief with a gap', () => {
   });
 
   it('is refused for a criterion with no check, or an empty one, naming which', () => {
-    const { check: _gone, ...without } = briefOf('coder').criteria[0];
-    expect(problemsOf(check(briefOf('coder', { criteria: [without] })))).toEqual(['brief.criteria[0].check is missing']);
-    expect(problemsOf(check(briefOf('coder', { criteria: [{ ...without, check: ' ' }] })))).toEqual([expect.stringContaining('criteria[0].check must be text')]);
+    const bare = without(briefOf('coder').criteria[0], 'check');
+    expect(problemsOf(check(briefOf('coder', { criteria: [bare] })))).toEqual(['brief.criteria[0].check is missing']);
+    expect(problemsOf(check(briefOf('coder', { criteria: [{ ...bare, check: ' ' }] })))).toEqual([expect.stringContaining('criteria[0].check must be text')]);
   });
 
   it('is refused for no criterion at all, and for one id used twice', () => {
@@ -51,6 +51,7 @@ describe('a brief with a gap', () => {
   it('is refused for a field that it does not have, naming it', () => {
     expect(problemsOf(check(briefOf('coder', { criterias: [] })))).toEqual(['brief: unknown field "criterias"']);
     expect(problemsOf(check(briefOf('planner', { step: { n: 1, of: 1, text: 'x' } })))).toEqual(['brief: unknown field "step"']);
+    expect(problemsOf(check(briefOf('reviewer', { fix: 'x' })))).toEqual(['brief: unknown field "fix"']);
   });
 
   it('is refused for a role that is none, a step that goes past its end, and a brief that is not an object', () => {

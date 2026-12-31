@@ -16,18 +16,18 @@ const RULED_OUT = objectOf({ alternative: text, check: text });
 
 const COMMON = { outcome: oneOf('done'), evidence: listOf(EVIDENCE, 1), notChecked: text };
 
-/** The part of each role: its fields, and how to write it in the shape an agent is shown. */
+/** The part of each role: its fields, and an example of it that is itself a valid answer. */
 export const DONE = {
-  planner: { shape: { spec: text, paths: listOf(path, 1) }, example: '"spec": "<where the spec is>", "paths": ["dir/**"]' },
-  coder: { shape: { commits: listOf(text, 1) }, example: '"commits": ["<hash>"]' },
+  planner: { shape: { spec: text, paths: listOf(path, 1) }, example: { spec: '<where the spec is>', paths: ['dir/**'] } },
+  coder: { shape: { commits: listOf(text, 1) }, example: { commits: ['<hash>'] } },
   reviewer: {
     shape: { verdict: oneOf('approved', 'changes'), findings: listOf(text), criteria: listOf(CRITERION, 1) },
-    example: '"verdict": "approved" or "changes", "findings": ["..."], "criteria": [{"id": "A1", "met": true, "ran": "...", "showed": "..."}]',
-    rule: 'Every criterion of the brief gets an entry. "approved" needs every one met; "changes" needs a finding or a criterion that is not met.',
+    example: { verdict: 'approved', findings: [], criteria: [{ id: 'A1', met: true, ran: '<what you ran>', showed: '<what it showed>' }] },
+    rule: 'The verdict is "approved" or "changes". Every criterion of the brief gets an entry. "approved" needs every one met; "changes" needs a finding or a criterion that is not met.',
   },
   investigator: {
     shape: { cause: objectOf({ at: text, what: text }), reproduced: flag, ruledOut: listOf(RULED_OUT, 1) },
-    example: '"cause": {"at": "<file:line>", "what": "..."}, "reproduced": true, "ruledOut": [{"alternative": "...", "check": "..."}]',
+    example: { cause: { at: '<file:line>', what: '<what is wrong there>' }, reproduced: true, ruledOut: [{ alternative: '<what else it could be>', check: '<how you ruled it out>' }] },
   },
 };
 

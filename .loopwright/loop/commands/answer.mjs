@@ -10,7 +10,6 @@ export function run(argv, ctx) {
   const { rest, input } = splitInput(argv);
   const { rest: extra, value: role } = takeFlag(rest, '--role');
   if (extra.length > 0 || role === undefined || input === undefined) return usage(`loop answer: it takes --role <${ROLES.join('|')}> and --input <file|->, the message of the agent.`);
-  if (!ROLES.includes(role)) return refused([{ rule: 'answer', what: `role "${role}" is none of ${ROLES.join(', ')}` }]);
   const { problems, value } = readAnswer(readInput(input, ctx), role);
   return problems.length > 0 ? refused(problems) : { code: 0, out: JSON.stringify(value, null, 2) };
 }

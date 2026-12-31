@@ -1,10 +1,29 @@
 /** The text of a dispatch: the persona, then what is true beyond its area, then the brief and the shape to answer in. */
 import { answerShape } from './outcome.mjs';
 
+// What a role is, and what its paths are for. Only a coder writes.
+const ROLE_LINE = {
+  coder: 'You are the coder of this task.',
+  reviewer: 'You are the reviewer of this task.',
+  planner: 'You are the planner of this task. You change no code.',
+  investigator: 'You are the investigator of this task. You change no code.',
+};
+const PATHS = {
+  coder: 'Paths: change nothing outside them.',
+  reviewer: 'Paths: what is under review.',
+  planner: 'Paths: what the plan covers.',
+  investigator: 'Paths: where to start looking.',
+};
+const SCOPE = { step: 'Scope: step, the work named above and nothing else.', branch: 'Scope: branch, the whole branch against every criterion.' };
+
 const list = (items) => items.map((item) => `- ${item}`);
-const seen = ({ evidence }) => (evidence ? ` (${evidence})` : '');
+// A fact of the map is one line here, whatever it holds, so that it cannot start a part of the prompt.
+const flat = (text) => String(text).replace(/\s*[\r\n]+\s*/g, ' ').trim();
+const seen = ({ evidence }) => (evidence ? ` (${flat(evidence)})` : '');
 const section = (title, lines) => (lines.length > 0 ? [`## ${title}`, '', ...lines, ''] : []);
 const blocks = (...parts) => parts.filter((part) => part.length > 0).flatMap((part) => [...part, '']).slice(0, -1);
+/** Text from the brief that may have lines: each one is quoted, so that no heading or fence in it is a part of the prompt. */
+const quote = (label, text) => [label, ...text.split('\n').map((one) => (one === '' ? '>' : `> ${one}`))];
 
 /** What an area says of itself and of how it relates to the others, and what the lead area says about it. */
 function otherArea(id, { map, area }) {
@@ -12,13 +31,13 @@ function otherArea(id, { map, area }) {
   const named = (map.areas.find((one) => one.id === area)?.relations ?? []).filter(({ to }) => to === id).map((relation) => ({ ...relation, from: area }));
   const relations = [...(own.relations ?? []).map((relation) => ({ ...relation, from: id })), ...named];
   return [
-    `### ${id}`,
+    `### ${flat(id)}`,
     '',
     ...blocks(
-      own.does ? [own.does] : [],
+      own.does ? [flat(own.does)] : [],
       list([
-        ...(own.rules ?? []).map((one) => `Rule: ${one.rule}${seen(one)}`),
-        ...relations.map((one) => `${one.from} ${one.type} ${one.to}: ${one.detail}${seen(one)}`),
+        ...(own.rules ?? []).map((one) => `Rule: ${flat(one.rule)}${seen(one)}`),
+        ...relations.map((one) => `${flat(one.from)} ${flat(one.type)} ${flat(one.to)}: ${flat(one.detail)}${seen(one)}`),
       ]),
     ),
     '',
@@ -26,20 +45,25 @@ function otherArea(id, { map, area }) {
 }
 
 const repoFacts = ({ never = [], offLimits = [] }) => [
-  never.length > 0 ? ['The person who owns this repo says these are never to happen:', ...list(never)] : [],
-  offLimits.length > 0 ? ['Off limits, whatever the brief says:', ...list(offLimits.map(({ path, why }) => `${path}: ${why}`))] : [],
+  never.length > 0 ? ['The person who owns this repo says these are never to happen:', ...list(never.map(flat))] : [],
+  offLimits.length > 0
+    ? ['Off limits, whatever the brief says: nothing there is written, and reading it is fine.', ...list(offLimits.map(({ path, why }) => `${flat(path)}: ${flat(why)}`))]
+    : [],
 ];
 
 function briefLines(brief, name) {
-  const { role, task, title, step, reviews, diff, paths, readFirst, criteria, outside, done } = brief;
+  const { role, task, title, step, fix, reviews, diff, scope, symptom, paths, readFirst, criteria, outside, done } = brief;
   return blocks(
-    [
-      `Task #${task}: ${title}`,
-      ...(step ? [`Step ${step.n} of ${step.of}: ${step.text}`] : []),
-      ...(reviews ? [`You review: ${reviews.join('; ')}`, `The diff: ${diff}`] : []),
-      ...(role === 'coder' ? [`Commit as ${name}: git -c author.name="loopwright/${name}" commit. The e-mail stays the person's own.`] : []),
-    ],
-    ['Paths:', ...list(paths)],
+    [ROLE_LINE[role]],
+    [`Task #${task}: ${title}`],
+    step ? quote(`Step ${step.n} of ${step.of}:`, step.text) : [],
+    fix ? quote('Fix:', fix) : [],
+    symptom ? quote('Symptom:', symptom) : [],
+    reviews ? ['Reviews:', ...list(reviews)] : [],
+    scope ? [SCOPE[scope]] : [],
+    diff ? quote('The diff:', diff) : [],
+    role === 'coder' ? [`Commit as ${name}: git -c author.name="loopwright/${name}" commit. The e-mail stays the person's own.`] : [],
+    [PATHS[role], ...list(paths)],
     readFirst.length > 0 ? ['Read first:', ...list(readFirst)] : [],
     ['Criteria:', ...criteria.flatMap((one) => [`- ${one.id}`, `  Action: ${one.action}`, `  Effect: ${one.effect}`, `  Check: ${one.check}`])],
     ['Outside your scope:', ...(outside.length > 0 ? list(outside) : ['- Nothing is named. Anything the paths do not cover is not yours.'])],
@@ -60,5 +84,5 @@ export function promptOf({ brief, area, others, map, persona, name, commands, sh
     ...section('This repo', blocks(...repoFacts(map), ['### Commands', '', commands.trimEnd()], ['### Shortcuts', '', shortcuts.trimEnd()])),
     ...section('Your brief', briefLines(brief, name)),
     ...section('How to answer', [answerShape(brief.role)]),
-  ].join('\n').trimEnd().concat('\n');
+  ].join('\n').replace(/\r\n?/g, '\n').trimEnd().concat('\n');
 }

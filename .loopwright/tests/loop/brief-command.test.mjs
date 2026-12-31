@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { callLoop } from './support.mjs';
 import { answerWith, briefOf, dispatch, onboarded } from './brief-support.mjs';
@@ -24,7 +23,7 @@ describe('loop brief, for a coder in one area', () => {
 
   it('holds the persona, the facts of the repo, the brief and the shape to answer in, in that order', async () => {
     const { out } = await dispatch(await onboarded(), briefOf('coder'));
-    const parts = ['You are Vera', 'A paid order is never charged twice.', 'src/generated/**: generated from the schema', 'go test ./...', '`t.Skip(`', 'Task #61: Accept a gift card', 'Done when: A1 proven', '"outcome": "done"'];
+    const parts = ['You are Vera', 'A paid order is never charged twice.', 'src/generated/**: generated from the schema', 'go test ./...', '`t.Skip(`', 'Task #61: Accept a gift card', 'Done when: A1 proven', '{"outcome":"done"'];
     const places = parts.map((part) => at(out, part));
     expect(places).toEqual([...places].sort((a, b) => a - b));
   });
@@ -97,35 +96,11 @@ describe('loop brief, when it cannot build the prompt', () => {
     const root = await onboarded();
     expect((await callLoop(['brief', '--input', '-'], { root, stdin: '{' })).out).toMatch(/^REFUSED brief: the brief is not JSON/);
     expect((await callLoop(['brief', '--input', join(root, 'none.json')], { root })).code).toBe(2);
-    expect((await callLoop(['brief'], { root })).code).toBe(2);
-  });
-});
-
-describe('loop brief --out', () => {
-  const out = (root, path, input = briefOf('coder')) => dispatch(root, input, '--out', path);
-
-  it('writes the prompt to the file and prints where it is, not the prompt', async () => {
-    const root = await onboarded();
-    const { code, out: printed } = await out(root, 'prompts/61.md');
-    expect(code).toBe(0);
-    expect(readFileSync(join(root, 'prompts/61.md'), 'utf8')).toBe((await dispatch(root, briefOf('coder'))).out);
-    expect(printed).toMatch(/prompts\/61\.md$/);
-    expect(printed).not.toContain('You are');
-  });
-
-  it.each([['inside .loopwright/', '.loopwright/prompt.md', /inside \.loopwright/], ['a tracked file', 'README.md', /tracked file/], ['a path that reaches back into it', 'docs/../.loopwright/x.md', /inside \.loopwright/]])('refuses to write %s', async (_, path, why) => {
-    const root = await onboarded();
-    const result = await out(root, path);
-    expect(result.code).toBe(1);
-    expect(result.out).toMatch(why);
-    expect(existsSync(join(root, path))).toBe(path === 'README.md');
-    expect(readFileSync(join(root, 'README.md'), 'utf8')).toBe('# shop\n');
-  });
-
-  it('writes nothing when the brief is refused', async () => {
-    const root = await onboarded();
-    expect((await out(root, 'p.md', briefOf('coder', { title: '' }))).code).toBe(1);
-    expect(existsSync(join(root, 'p.md'))).toBe(false);
+    const bare = await callLoop(['brief'], { root });
+    expect(bare).toMatchObject({ code: 2 });
+    expect(bare.out).toMatch(/^loop brief: it takes --input/);
+    expect((await dispatch(root, briefOf('coder'), 'extra')).code).toBe(2);
+    expect((await dispatch(root, briefOf('coder'), '--role', 'coder')).code).toBe(2);
   });
 });
 
@@ -141,6 +116,11 @@ describe('loop answer', () => {
     const result = await answerWith('/nonexistent', 'done!', '--role', 'coder');
     expect(result.code).toBe(1);
     expect(result.out).toMatch(/^REFUSED answer: .*has none/);
+  });
+
+  it('takes no argument but --role and --input, and exits 2 for any other', async () => {
+    expect((await answerWith('/nonexistent', body, '--role', 'coder', 'extra')).code).toBe(2);
+    expect((await answerWith('/nonexistent', body, '--role', 'coder', '--out', 'x.md')).code).toBe(2);
   });
 
   it('wants a role that exists, and both arguments', async () => {
