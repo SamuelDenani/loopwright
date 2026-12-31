@@ -88,7 +88,7 @@ describe('the branch and the PR of /onboard', () => {
     const text = section(2);
     expect(text).toMatch(/only the files of the list above that `git status --porcelain` shows changed/);
     expect(text).toMatch(/that is a link, the target/);
-    expect(text).toMatch(/Exit 0\: if `gh pr list --head chore\/onboarding --state open` finds a PR, give its link and stop/);
+    expect(text).toMatch(/Else, if `gh pr list --head chore\/onboarding --state open` finds a PR, give its link and stop/);
     expect(text).toMatch(/Never a second PR/);
   });
 

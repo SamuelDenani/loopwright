@@ -16,7 +16,7 @@ describe('accepting reports', () => {
     const root = await ready();
     await report(root, reportOf('checkout'));
     await report(root, reportOf('catalog'));
-    expect((await status(root)).areas).toEqual({ all: ['checkout', 'catalog', 'rest'], mapped: ['checkout', 'catalog'], missing: ['rest'] });
+    expect((await status(root)).areas).toEqual({ all: ['checkout', 'catalog', 'rest'], mapped: ['checkout', 'catalog'], missing: ['rest'], scans: [] });
     expect((await onboard(root, ['status'])).out).toMatch(/^map .*2 of 3 areas mapped \(missing: rest\)/m);
     expect(stateOf(root).phases.map).toBeUndefined();
     await report(root, reportOf('rest'));

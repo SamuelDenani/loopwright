@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 const DIR = join(import.meta.dirname, '../lib/onboard');
 const EXTENSION = '.mjs';
 
-export const summary = 'Onboarding of this repo: status, start, answer <key>, map, personas, check. Run it with no argument to list them.';
+export const summary = 'Onboarding of this repo: status, start, answer <key>, map, personas, check, refresh <area>, add <path>. Run it with no argument to list them.';
 
 const load = (name) => import(pathToFileURL(join(DIR, `${name}${EXTENSION}`)).href);
 

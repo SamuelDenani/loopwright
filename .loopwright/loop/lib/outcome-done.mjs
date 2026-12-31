@@ -12,6 +12,7 @@ const path = (value, where) => {
 
 const EVIDENCE = objectOf({ command: text, showed: text });
 const CRITERION = objectOf({ id: text, met: flag, ran: text, showed: text });
+const GAP = objectOf({ area: text, what: text });
 const RULED_OUT = objectOf({ alternative: text, check: text });
 
 const COMMON = { outcome: oneOf('done'), evidence: listOf(EVIDENCE, 1), notChecked: text };
@@ -21,9 +22,10 @@ export const DONE = {
   planner: { shape: { spec: text, paths: listOf(path, 1) }, example: { spec: '<where the spec is>', paths: ['dir/**'] } },
   coder: { shape: { commits: listOf(text, 1) }, example: { commits: ['<hash>'] } },
   reviewer: {
-    shape: { verdict: oneOf('approved', 'changes'), findings: listOf(text), criteria: listOf(CRITERION, 1) },
+    shape: { verdict: oneOf('approved', 'changes'), findings: listOf(text), criteria: listOf(CRITERION, 1), personaGaps: listOf(GAP) },
+    optional: ['personaGaps'],
     example: { verdict: 'approved', findings: [], criteria: [{ id: 'A1', met: true, ran: '<what you ran>', showed: '<what it showed>' }] },
-    rule: 'The verdict is "approved" or "changes". Every criterion of the brief gets an entry, once each, and none that is not in the brief. "approved" needs every one met; "changes" needs a finding or a criterion that is not met.',
+    rule: 'The verdict is "approved" or "changes". Every criterion of the brief gets an entry, once each, and none that is not in the brief. "approved" needs every one met; "changes" needs a finding or a criterion that is not met. personaGaps is optional: each { "area", "what" } names a persona and what it does not say that would have changed what you found.',
   },
   investigator: {
     shape: { cause: objectOf({ at: text, what: text }), reproduced: flag, ruledOut: listOf(RULED_OUT, 1) },
@@ -45,7 +47,7 @@ function verdictProblems({ verdict, findings = [], criteria = [] }) {
 
 /** `{ errors, value }` of a `done` answer for `role`, which has to be a key of `DONE`. */
 export function checkDone(input, role) {
-  const result = objectOf({ ...COMMON, ...DONE[role].shape })(input, 'answer');
+  const result = objectOf({ ...COMMON, ...DONE[role].shape }, DONE[role].optional)(input, 'answer');
   const verdict = role === 'reviewer' && !result.bad.some((field) => ['verdict', 'findings', 'criteria'].includes(field)) ? verdictProblems(result.value) : [];
   const unseen = role === 'investigator' && result.value.reproduced === false ? [NOT_SEEN] : [];
   return { errors: [...result.errors, ...verdict, ...unseen], value: result.value };

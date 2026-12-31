@@ -57,8 +57,10 @@ the top of its issue. If that RFC has no ledger, section 2 of
 1. **PR merged or closed** → report the outcome and drop the PR from the list.
    For a task's PR, first:
    - **Merged**: `node .loopwright/loop/cli.mjs ledger merged --rfc <RFC> --input <file>`
-     with `{ "task", "pr", "commit" }` (the commit is in
-     `gh pr view <pr> --json mergeCommit`). Into a feature branch, close the task
+     with `{ "task", "pr", "commit", "files" }`: the commit is in
+     `gh pr view <pr> --json mergeCommit`, and `files` are the names of the PR, from
+     `gh api repos/{owner}/{repo}/pulls/<pr>/files --paginate --jq '.[] | .filename, (.previous_filename // empty)'`
+     (`gh pr view --json files` stops at 100 files and has no old name of a rename). Into a feature branch, close the task
      issue too, since closing keywords only fire on the default branch:
      `gh issue close <task> -c "done in #<pr>, merged into <feature-branch>"`.
      The coordinator session then runs `/execute-issue <RFC>` for the next wave:
@@ -68,6 +70,10 @@ the top of its issue. If that RFC has no ledger, section 2 of
      then `node .loopwright/loop/cli.mjs ledger closed --rfc <RFC> --input <file>`
      with `{ "task", "why" }`. Tell the person which tasks waited. They do not
      start until the person answers, with words that `ledger force` records.
+   - **The last task of its RFC** (`status --rfc <RFC> --json` shows every task
+     merged or closed): run `node .loopwright/loop/cli.mjs audit --rfc <RFC>` once
+     and put its lines in the report to the person. It never blocks, and nothing in
+     it is fixed here.
 2. **Checks still running** → no action; wait about one CI duration.
 3. **Quality gate red** → every blocker is listed with `file:line` in the sticky
    PR comment and the `quality-reports-*` artifact (CI verdict), or in

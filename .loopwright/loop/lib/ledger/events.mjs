@@ -9,11 +9,19 @@ const TASK = objectOf(
   ['blockedBy', 'labels'],
 );
 
+/** A file of the PR as `gh` names it: from the root of the repo, whole, and written as it is. */
+function repoFile(value, where) {
+  const checked = pathOf(value, where);
+  if (checked.errors.length > 0) return checked;
+  if (value.split('/').includes('..')) return { errors: [`${where}: ${value}: write the path without ..`] };
+  return checked.value.endsWith('**') ? { errors: [`${where}: ${value}: a file, not a folder or a pattern`] } : checked;
+}
+
 export const BODIES = {
   tasks: objectOf({ base: line, tasks: listOf(TASK, 1) }, ['base']),
-  ruling: objectOf({ task: count, dispatch: line, question: lines, decision: lines, by: oneOf('author', 'coordinator'), costIfWrong: lines }, ['task', 'dispatch']),
+  ruling: objectOf({ task: count, dispatch: line, question: lines, decision: lines, by: oneOf('author', 'coordinator'), costIfWrong: lines, settles: listOf(line) }, ['task', 'dispatch', 'settles']),
   force: objectOf({ task: count, over: count, said: lines }),
-  merged: objectOf({ task: count, pr: count, commit }),
+  merged: objectOf({ task: count, pr: count, commit, files: listOf(repoFile) }, ['files']),
   closed: objectOf({ task: count, why: lines }),
 };
 

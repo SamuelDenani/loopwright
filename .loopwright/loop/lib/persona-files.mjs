@@ -27,11 +27,12 @@ export function withoutDirect(text) {
   return at === -1 ? text : `${lines.slice(0, at).join('\n').trimEnd()}\n`;
 }
 
-/** `{ missing, proposals }`: the personas that are not on disk, and the proposals that wait for a person to take them or not. */
-export function personaStatus(root, ids) {
+/** `{ missing, proposals }`: the personas that are not on disk or that a refresh asks for again, and the proposals that wait for a person to take them or not. */
+export function personaStatus(root, ids, refresh = {}) {
   const slots = ids.flatMap((area) => ROLES.map((role) => ({ area, role })));
   const present = (text) => text !== null && text.trim() !== '';
-  const missing = slots.filter(({ area, role }) => !present(readText(root, personaFile(area, role))));
+  // A persona that a refresh asks for again is still to write, whatever is on disk.
+  const missing = slots.filter(({ area, role }) => !present(readText(root, personaFile(area, role))) || (refresh[area] ?? []).includes(role));
   const proposals = slots
     .map((slot) => ({ ...slot, file: proposalFile(slot.area, slot.role) }))
     .filter(({ area, role, file }) => {

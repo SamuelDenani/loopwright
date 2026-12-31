@@ -8,6 +8,7 @@ import { parseJson, readInput, splitInput, usage } from '../onboard-io.mjs';
 import { checkPersona } from '../persona-check.mjs';
 import { personaFile, personaStatus, placePersona, proposalFile } from '../persona-files.mjs';
 import { refused } from '../refusal.mjs';
+import { settled } from '../refresh.mjs';
 import { knownFiles } from '../tracked.mjs';
 import { withLock } from '../lock.mjs';
 
@@ -37,8 +38,8 @@ function apply({ root, now }, value) {
   const placed = placePersona(root, state.written, checked);
   if (placed.refusal) return problem(placed.refusal);
   const { written, kept, note } = placed;
-  const { missing } = personaStatus(root, map.areas.map(({ id }) => id));
-  const next = { ...state, written, phases: { ...state.phases } };
+  const next = settled({ ...state, written, phases: { ...state.phases } }, checked.area, checked.role);
+  const { missing } = personaStatus(root, map.areas.map(({ id }) => id), next.refresh);
   if (missing.length === 0) next.phases.personas ??= today(now);
   else delete next.phases.personas;
   writeState(root, next);

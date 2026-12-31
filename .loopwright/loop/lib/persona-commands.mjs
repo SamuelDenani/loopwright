@@ -3,12 +3,14 @@ import { personaFile, readText } from './persona-files.mjs';
 
 const folded = (text) => text.replace(/\s+/g, ' ').trim();
 
-/** One note for each area whose builder does not hold, as it is written, the `run` of the map. */
-export function staleCommands(root, map) {
+/** The areas whose builder does not hold, as it is written, the `run` of the map. */
+export function staleAreas(root, map) {
   return (map?.areas ?? []).flatMap(({ id, test }) => {
     if (!test?.run) return [];
     const text = readText(root, personaFile(id, 'builder'));
-    if (typeof text !== 'string' || folded(text).includes(folded(test.run))) return [];
-    return [`The builder of ${id} does not hold the test command of the map (${test.run}). Check its persona.`];
+    return typeof text !== 'string' || folded(text).includes(folded(test.run)) ? [] : [{ id, run: test.run }];
   });
 }
+
+/** One note for each of them. */
+export const staleCommands = (root, map) => staleAreas(root, map).map(({ id, run }) => `The builder of ${id} does not hold the test command of the map (${run}). Check its persona.`);

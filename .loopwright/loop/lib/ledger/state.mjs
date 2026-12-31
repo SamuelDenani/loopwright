@@ -50,8 +50,8 @@ const APPLY = {
     state.forces.push(event);
     state.forceAt.push(at);
   },
-  merged(state, { task, pr, commit, at }) {
-    taskOf(state, task).merged = { pr, commit, at };
+  merged(state, { task, pr, commit, files, at }) {
+    taskOf(state, task).merged = { pr, commit, ...(files ? { files } : {}), at };
     state.started = true;
   },
   closed(state, { task, why, at }, line) {

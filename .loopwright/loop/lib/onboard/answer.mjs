@@ -5,9 +5,10 @@ import { openMap, setAnswer } from '../map-doc.mjs';
 import { lockPath, readState } from '../onboarding.mjs';
 import { save } from '../onboard-save.mjs';
 import { parseJson, readInput, splitInput, usage } from '../onboard-io.mjs';
+import { forget } from '../refresh.mjs';
 import { refused } from '../refusal.mjs';
 import { sourceView } from '../survey.mjs';
-import { resolveNames } from '../names.mjs';
+import { nameNewAreas } from '../name-new-areas.mjs';
 import { withLock } from '../lock.mjs';
 
 export const summary = 'Record one answer of the interview, from JSON. Refused with every problem at once.';
@@ -25,14 +26,8 @@ function keptNames(key, value, map) {
 
 const whoLine = (key, { names }) => (names && (key === 'names' || key === 'areas') ? [`Names: ${sentenceOf(names)}.`] : []);
 
-/** Once the names were answered, an area that came later is named too, and nobody else is touched. */
-function nameNewAreas(doc, state, answers) {
-  if (!state.answers.names) return { answers };
-  const resolved = resolveNames(doc.toJS(), {});
-  if (resolved.problems.length > 0) return { problems: resolved.problems };
-  setAnswer(doc, 'names', resolved.value);
-  return { answers: { ...answers, names: resolved.value } };
-}
+/** An area that the answer took out, or renamed, is not asked for any more, and nobody is asked to scan for it. */
+const afterAnswer = (key, state, doc) => (key === 'areas' ? forget(state, (doc.toJS().areas ?? []).map(({ id }) => id)) : state);
 
 function apply(ctx, key, value) {
   const { root, now } = ctx;
@@ -51,7 +46,7 @@ function apply(ctx, key, value) {
   const recorded = { ...state.answers, [key]: checked.value };
   const named = key === 'areas' ? nameNewAreas(doc, state, recorded) : { answers: recorded };
   if (named.problems) return refused(named.problems);
-  const { line } = save(root, { state, answers: named.answers, doc, gate, now });
+  const { line } = save(root, { state: afterAnswer(key, state, doc), answers: named.answers, doc, gate, now });
   return { code: 0, out: [`Saved the answer for ${key}.`, ...notes, ...keptNames(key, value, map), ...whoLine(key, named.answers), line].join('\n') };
 }
 
