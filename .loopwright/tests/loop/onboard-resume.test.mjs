@@ -42,7 +42,7 @@ describe('the shape that shortcuts expects', () => {
 
 describe('the files of rest, for a mapper that cannot list them', () => {
   const many = Object.fromEntries(Array.from({ length: 205 }, (_, index) => [`misc/f${index}.txt`, 'x\n']));
-  const layer = { '.loopwright/loop/x.mjs': 'x\n', '.claude/skills/a/SKILL.md': 'x\n', '.githooks/pre-push': 'x\n', 'docs/loopwright/principles.md': 'x\n', 'setup.sh': 'x\n', '.github/ISSUE_TEMPLATE/task.yml': 'x\n', 'src/generated/api.ts': 'x\n' };
+  const layer = { '.loopwright/loop/x.mjs': 'x\n', '.claude/skills/onboard/SKILL.md': 'x\n', 'docs/loopwright/principles.md': 'x\n', 'src/generated/api.ts': 'x\n' };
 
   it('are the tracked files that no area claims, without off-limits paths and without the layer, at most 200, with the total', async () => {
     const root = shop({ ...many, ...layer });

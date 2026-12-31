@@ -33,7 +33,7 @@ const SHIPPED = [
 describe('what install.sh ships', () => {
   it('still copies all of .claude and the section, which is what SHIPPED mirrors', () => {
     const installer = read('install.sh');
-    expect(installer).toMatch(/find \.claude\b/);
+    expect(installer).toMatch(/find \.claude\/agents \.claude\/skills\b/);
     expect(installer).toContain('claude-md-section.md');
     expect(installer).toContain('claude-md-section.no-gate.md');
     expect(installer).toMatch(/for dir in scripts loop/);

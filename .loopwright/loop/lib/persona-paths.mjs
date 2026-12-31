@@ -10,7 +10,8 @@
  * - Absolute, from home, or climbing out with `..`: refused, to be written from the root of the repo.
  * shortcut: a command in a block of code, or in backticks with spaces, is not read; read it when a persona is found to hide a lie there.
  */
-import { checkEvidence } from './evidence.mjs';
+import { posix } from 'node:path';
+import { checkEvidence, ignoredByGit } from './evidence.mjs';
 
 const EXTENSIONS = new Set(`ts tsx js jsx mjs cjs json yml yaml md go py rs java kt rb php cs c h cpp hpp swift sql sh toml lock
   mod sum xml html css scss gradle proto graphql txt cfg ini env tf vue svelte dart ex exs erl scala lua zig`.split(/\s+/));
@@ -63,13 +64,25 @@ function existsIn(path, files) {
   return files.has(path) || [...files].some((file) => file.startsWith(`${path}/`));
 }
 
-/** The error of one candidate, or a falsy value. */
-function errorOf({ path, number, ticked }, { root, files, folders }) {
-  if (outsideKind(path, number)) return `"${path}" ${OUTSIDE}`;
-  if (number) return checkEvidence(root, files, `${path}:${number}`).error;
-  if (existsIn(path, files) || !path.includes('/')) return null;
+/** A path with `..` that never leaves the repo is fine to say another way, and the way is named. */
+function insideWithDots(path) {
+  const clean = posix.normalize(path);
+  return path.split('/').includes('..') && !path.startsWith('~/') && !path.startsWith('/') && !clean.startsWith('..') ? `"${path}" has ..: write it without .., as "${clean}"` : null;
+}
+
+/** A path that is not there and that the text names as one: refused, and told why. */
+function missingError({ path, ticked }, { root, folders }) {
   const sure = hasExtension(path) || (ticked && folders.has(path.split('/')[0]));
-  return sure ? `"${path}" does not exist in this repo` : null;
+  if (!sure) return null;
+  return ignoredByGit(root, path) ? `"${path}" is ignored by git, so it cannot be cited` : `"${path}" does not exist in this repo`;
+}
+
+/** The error of one candidate, or a falsy value. */
+function errorOf(candidate, ctx) {
+  const { path, number } = candidate;
+  if (outsideKind(path, number)) return insideWithDots(path) ?? `"${path}" ${OUTSIDE}`;
+  if (number) return checkEvidence(ctx.root, ctx.files, `${path}:${number}`).error;
+  return existsIn(path, ctx.files) || !path.includes('/') ? null : missingError(candidate, ctx);
 }
 
 function lineProblems(line, number, ctx) {

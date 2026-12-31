@@ -1,6 +1,12 @@
 /** Evidence is `path:line`: a tracked file, and a line of it that exists and has something on it. */
+import { spawnSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+/** Whether git ignores `path`, which is why it is neither tracked nor something a person could add. */
+export const ignoredByGit = (root, path) => spawnSync('git', ['check-ignore', '-q', '--', path], { cwd: root }).status === 0;
+
+const whyNotKnown = (root, path) => (ignoredByGit(root, path) ? 'ignored by git, so it cannot be cited' : 'not tracked');
 
 const SHAPE = /^(.+):(\d+)$/;
 
@@ -31,7 +37,7 @@ export function checkEvidence(root, tracked, evidence) {
   if (found === null) return { error: `evidence ${JSON.stringify(evidence)} must be path:line, from the root of the repo` };
   const [, path, number] = found;
   const line = Number(number);
-  if (!tracked.has(path)) return { error: `evidence "${evidence}": ${path} is not tracked` };
+  if (!tracked.has(path)) return { error: `evidence "${evidence}": ${path} is ${whyNotKnown(root, path)}` };
   const link = symlinkIn(root, path);
   if (link) return { error: `evidence "${evidence}": ${link} is a symlink, and what it shows may not be in the repo` };
   let lines;

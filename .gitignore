@@ -9,3 +9,4 @@ dist/
 .claude/worktrees/
 .claude/settings.local.json
 .claude/*.local.json
+.loopwright/loop/reports/

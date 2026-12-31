@@ -20,7 +20,8 @@ const tailOf = (text) => text.split('\n').filter((line, at, all) => line !== '' 
 
 /** Kills everything in the group that a command started, if anything is left. */
 export function killGroup(pid) {
-  groups.delete(pid);
+  // A group that was never there (the spawn failed) or is already gone is left alone: its number may be another process's by now.
+  if (!groups.delete(pid)) return;
   try {
     process.kill(-pid, 'SIGKILL');
   } catch (error) {
@@ -34,7 +35,7 @@ const killAll = () => [...groups].forEach(killGroup);
 export function runShell(command, { cwd, timeoutMs }) {
   return new Promise((done) => {
     const child = spawn('/bin/sh', ['-c', command], { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
-    groups.add(child.pid);
+    if (child.pid !== undefined) groups.add(child.pid);
     let output = '';
     let timedOut = false;
     const keep = (chunk) => { output = (output + chunk).slice(-KEEP_BYTES); };
