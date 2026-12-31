@@ -23,7 +23,9 @@ were opened.
 3. Write the minimal implementation that makes it pass. Run it. Confirm green.
 4. Refactor if the code demands it, keeping tests green.
 5. Run the step's verification command, then every check that
-   `node .loopwright/loop/cli.mjs commands` prints for this repo.
+   `node .loopwright/loop/cli.mjs commands` prints for this repo. If it says
+   that no command is known, run the one that the step, the brief or the
+   persona names, never one from habit, and report what you could not run.
 6. Commit the step: conventional message, e.g. `feat: <step goal> (#<N>)`.
 
 For fix requests (gate blockers, review findings): reproduce the problem
@@ -37,7 +39,7 @@ out:
 
 - skipping a test
 - focusing a test, so that the others do not run
-- writing a test with no assertion
+- writing a test with no assertion, or with one that cannot fail
 - hiding code from the coverage
 - silencing the type checker
 - silencing the linter inline

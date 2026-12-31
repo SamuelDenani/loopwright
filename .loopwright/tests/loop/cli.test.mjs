@@ -49,6 +49,21 @@ describe('a command file', () => {
     expect(await runLoop(['broken'], {}, dir)).toEqual({ code: 2, out: 'loop broken could not run: no such file' });
   });
 
+  it('that needs a package nobody installed says how to install it', async () => {
+    const dir = folderWith('needs', 'import "lw-no-such-package";\nexport const summary = "Needs one.";\nexport const run = () => ({ code: 0, out: "" });\n');
+    const { code, out } = await runLoop(['needs'], {}, dir);
+    expect(code).toBe(2);
+    expect(out).toMatch(/^loop needs could not run: .*lw-no-such-package/);
+    expect(out).toContain('npm ci --prefix .loopwright');
+  });
+
+  it('that needs a file of ours which is gone does not blame the install', async () => {
+    const dir = folderWith('lost', 'import "./gone.mjs";\nexport const summary = "Lost.";\nexport const run = () => ({ code: 0, out: "" });\n');
+    const { code, out } = await runLoop(['lost'], {}, dir);
+    expect(code).toBe(2);
+    expect(out).not.toContain('npm ci');
+  });
+
   it('that does not load is named in the list, which is still printed', async () => {
     const dir = folderWith('greet', 'export const summary = "Say hello.";\nexport const run = () => ({ code: 0, out: "" });\n');
     writeFileSync(join(dir, 'broken.mjs'), 'export const summary = ;\n');

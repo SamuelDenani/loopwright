@@ -37,17 +37,21 @@ were opened.
 
    - skipping a test
    - focusing a test, so that the others do not run
-   - writing a test with no assertion
+   - writing a test with no assertion, or with one that cannot fail
    - hiding code from the coverage
    - silencing the type checker
    - silencing the linter inline
    - swallowing an error
 
    `node .loopwright/loop/cli.mjs shortcuts` prints how this repo spells them.
-   The gate measures most, not all, of those spellings: one it does not measure
-   is a finding all the same.
+   A spelling that the gate does not measure is just as forbidden, and is a
+   finding all the same.
 6. **Conventions**: what `CLAUDE.md` and your persona say about this area, and
    comment density matching the surrounding code.
+
+To run a check, use what `node .loopwright/loop/cli.mjs commands` prints. If it
+says that no command is known, run the one that the spec, the brief or the
+persona names, never one from habit, and report what you could not run.
 
 ## Output
 

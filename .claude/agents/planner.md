@@ -46,7 +46,8 @@ What is being built and why (2–3 paragraphs max), then:
 - **Then**: the minimal change that makes it pass.
 - **Files**: `<path of the code>`, `<path of its test>`
 - **Verify**: the exact command, from `node .loopwright/loop/cli.mjs commands`
-  or the persona.
+  or the persona. If `commands` says that no command is known and nothing else
+  names one, stop and ask for it: never write a guess here.
 
 ### Step 2: ...
 ```

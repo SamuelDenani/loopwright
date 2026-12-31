@@ -9,6 +9,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { SHORTCUTS } from '../scripts/lib/shortcuts.mjs';
 import { KINDS, hostFacts } from './host-facts.mjs';
+import { SAMPLES } from './host-samples.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const SECTION = '.loopwright/claude-md-section.md';
@@ -37,9 +38,25 @@ describe('a shipped agent or skill', () => {
   it.each(SHIPPED)('%s states no fact about a host or a language', (path) => {
     expect(hostFacts(path, read(path))).toEqual([]);
   });
+});
 
-  it.each(KINDS.map(({ kind, sample }) => [kind, sample]))('is caught when it holds %s, as in "%s"', (kind, sample) => {
+describe('the detector of host facts', () => {
+  it('has a sample for every kind, and no sample for a kind that is gone', () => {
+    expect(Object.keys(SAMPLES).sort()).toEqual(KINDS.map(({ kind }) => kind).sort());
+  });
+
+  it.each(Object.entries(SAMPLES).flatMap(([kind, samples]) => samples.map((sample) => [kind, sample])))('is caught as %s: %s', (kind, sample) => {
     expect(hostFacts('a.md', `fine\n${sample}`).filter((found) => found.endsWith(`(${kind})`))).not.toEqual([]);
+  });
+
+  it.each([
+    'It is a good fit for this area, and the fitting is done.',
+    'Cargo is what a ship carries; yarn is thread; a bun is bread.',
+    'Make sure it is a plan: make the change, then go on.',
+    'A test that cannot fail is not an assertion. Skip nothing; only then is it done.',
+    'Go through the step, then run the checks.',
+  ])('is not caught for plain English: %s', (line) => {
+    expect(hostFacts('a.md', line)).toEqual([]);
   });
 
   it('is caught with the file, the line and the word', () => {
@@ -67,8 +84,10 @@ describe('a shipped agent or skill', () => {
   ])('may use what the engine itself needs: %s', (line) => {
     expect(hostFacts('a.md', line)).toEqual([]);
   });
+});
 
-  it('points only at docs that exist', () => {
+describe('the docs that a shipped file points at', () => {
+  it('all exist', () => {
     const docs = SHIPPED.flatMap((path) => read(path).match(/\bdocs\/[\w/-]+\.md/g) ?? []);
     expect(docs).toContain('docs/loopwright/quality-gate.md');
     expect(docs.filter((doc) => !existsSync(join(ROOT, doc)))).toEqual([]);
@@ -99,6 +118,10 @@ describe('the method that every shipped agent holds', () => {
     const text = read(`.claude/agents/${name}.md`).replace(/\s+/g, ' ');
     expect(text).toMatch(/method wins/);
     expect(text).toMatch(/never opens? or ends? another agent/i);
+  });
+
+  it.each(['coder', 'planner', 'reviewer'])('%s says what to do when loop commands knows no command', (name) => {
+    expect(read(`.claude/agents/${name}.md`).replace(/\s+/g, ' ')).toMatch(/no command is known.*(?:never one from habit|never write a guess)/);
   });
 });
 

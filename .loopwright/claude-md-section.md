@@ -52,7 +52,7 @@ way out:
 
 - skipping a test
 - focusing a test, so that the others do not run
-- writing a test with no assertion
+- writing a test with no assertion, or with one that cannot fail
 - hiding code from the coverage
 - silencing the type checker
 - silencing the linter inline
