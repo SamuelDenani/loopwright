@@ -1,9 +1,10 @@
 /** The task form: what /execute-issue reads from an issue that it made. */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { parse } from 'yaml';
 
-const fields = Object.fromEntries(parse(readFileSync('.github/ISSUE_TEMPLATE/task.yml', 'utf8')).body.map((one) => [one.id, one.attributes]));
+const fields = Object.fromEntries(parse(readFileSync(resolve(import.meta.dirname, '../../.github/ISSUE_TEMPLATE/task.yml'), 'utf8')).body.map((one) => [one.id, one.attributes]));
 
 describe('the task issue form', () => {
   it('has the Paths and the Areas that the loop reads, and Steps for what used to be Path', () => {

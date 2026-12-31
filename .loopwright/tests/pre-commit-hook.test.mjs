@@ -9,6 +9,7 @@ const HOOK = resolve(import.meta.dirname, '../../.githooks/pre-commit');
 
 // Bait, assembled from parts: written out whole it would trip the scanner of this very repo.
 const cast = ['value', 'as', 'any'].join(' ');
+const ignore = ['@ts', 'ignore'].join('-');
 const focus = `it${'.only'}('x', () => {});`;
 
 function refused(line) {
@@ -34,8 +35,8 @@ describe('the pre-commit hook, for a shortcut that it refuses', () => {
   });
 
   it('still says that the gate blocks a ts-ignore, which it measures wherever it is written', () => {
-    const { stderr } = refused(`// ${'@ts-ignore'}`);
-    expect(stderr).toContain('@ts-ignore — the quality gate blocks this in CI.');
+    const { stderr } = refused(`// ${ignore}`);
+    expect(stderr).toContain(`${ignore} — the quality gate blocks this in CI.`);
   });
 
   it('refuses a cast to any too, and does not say that the gate blocks it: the gate does not measure it', () => {
