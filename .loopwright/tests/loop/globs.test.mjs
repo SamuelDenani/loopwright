@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { matches, normalise, overlaps, ownerIndex, spells } from '../../loop/lib/globs.mjs';
+import { contains, covers, matches, normalise, overlaps, ownerIndex, spells } from '../../loop/lib/globs.mjs';
 
 describe('normalise', () => {
   it.each([
@@ -62,7 +62,12 @@ describe('overlaps', () => {
     ['**', '**', true],
     ['src/a.ts', 'src/a.ts', true],
     ['src/a.ts', 'src/b.ts', false],
-    ['src/a/**', 'src/a', false],
+    // A path without `/**` may name a folder, so it meets what is inside it, whatever the form of the other.
+    ['src/a/**', 'src/a', true],
+    ['src/a', 'src/a/x.ts', true],
+    ['src/a', 'src/a/b', true],
+    ['src/a', 'src/ab', false],
+    ['src/Catalog', 'src/catalog/**', true],
     ['src/a/**', 'tests/a/**', false],
     // Judged as one folder, because a case-insensitive disk would make it one.
     ['src/Auth/**', 'src/auth/x.ts', true],
@@ -128,5 +133,35 @@ describe('ownerIndex', () => {
   it('finds a file in a folder named with an accent whatever its Unicode form', () => {
     const owners = ownerIndex([['cafe', ['src/caf\u00e9/**']]]);
     expect(owners('src/cafe\u0301/a.ts')).toBe('cafe');
+  });
+});
+
+describe('covers: a path and a file name that may hold characters a path cannot', () => {
+  it.each([
+    ['src/a/**', 'src/a/x.ts', true],
+    ['src/a', 'src/a/x.ts', true],
+    ['src/a/x.ts', 'src/a/x.ts', true],
+    ['src/a/x.ts', 'src/a/x.tsx', false],
+    ['src/a/**', 'src/ab/x.ts', false],
+    ['**', 'anything/at/all.ts', true],
+    ['src/Catalog/**', 'src/catalog/[id]/*.ts', true],
+    ['src/a/**', 'src/a/{x}.ts', true],
+    ['src/caf\u00e9/**', 'src/cafe\u0301/x.ts', true],
+  ])('%s covers %s: %s', (path, file, expected) => {
+    expect(covers(path, file)).toBe(expected);
+  });
+});
+
+describe('contains: a path inside another', () => {
+  it.each([
+    ['src/a/**', 'src/a/b/**', true],
+    ['src/a/**', 'src/a/**', true],
+    ['src/a/b/**', 'src/a/**', false],
+    ['src/a', 'src/a/x.ts', true],
+    ['src/a/**', 'src/ab/**', false],
+    ['**', 'src/a.ts', true],
+    ['src/A/**', 'src/a/b.ts', true],
+  ])('%s contains %s: %s', (outer, inner, expected) => {
+    expect(contains(outer, inner)).toBe(expected);
   });
 });

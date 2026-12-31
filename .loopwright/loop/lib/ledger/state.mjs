@@ -26,7 +26,10 @@ function judge(task, dispatch, answer, byId) {
 const APPLY = {
   tasks(state, { base, tasks }) {
     state.base = base;
-    for (const task of tasks) Object.assign(taskOf(state, task.id), task, { registered: true });
+    for (const task of tasks) {
+      Object.assign(taskOf(state, task.id), task, { registered: true });
+      if (!state.taskOrder.includes(task.id)) state.taskOrder.push(task.id);
+    }
   },
   dispatch(state, event) {
     const twin = dispatchOf(state, event.replaces);
@@ -54,9 +57,9 @@ const APPLY = {
   },
 };
 
-/** The state: `{ base, started, tasks, dispatches, order, next, rulings, forces }`; each task has its `status`, `open`, `asks`, `waitsOn`, `rounds` and `review` worked out. */
+/** The state: `{ base, started, tasks, taskOrder, dispatches, order, next, rulings, forces }`, `taskOrder` being the ids in the order they were registered; each task has its `status`, `open`, `asks`, `waitsOn`, `rounds` and `review` worked out. */
 export function stateOf(events) {
-  const state = { base: null, started: false, tasks: {}, dispatches: {}, order: [], rulings: [], forces: [] };
+  const state = { base: null, started: false, tasks: {}, taskOrder: [], dispatches: {}, order: [], rulings: [], forces: [] };
   for (const event of events) APPLY[event.type](state, event);
   return settle(state);
 }
