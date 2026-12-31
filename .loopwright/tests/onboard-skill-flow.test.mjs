@@ -34,16 +34,17 @@ describe('the mappers that /onboard dispatches', () => {
 });
 
 describe('the writers that /onboard dispatches', () => {
-  const text = section(6);
+  const text = section(7);
 
   it('go back as the mappers do, twice at most, then the persona is reported as not written', () => {
     expect(text).toMatch(/as in section 5, at most twice/);
     expect(text).toMatch(/not written/);
   });
 
-  it('keep the builder persona from the writer of the reviewer, and give it the history of the fixes', () => {
-    expect(text).toMatch(/not to open the builder persona/);
-    expect(text).toContain('git log --oneline -20 -i --grep=fix -- <the area\'s paths>');
+  it('give the writer of a reviewer the whole history of the area, to pick the fixes from', () => {
+    expect(text).toContain('git log --oneline -30 -- <the area\'s paths>');
+    expect(text).not.toContain('--grep');
+    expect(text).toMatch(/writer picks the fixes/);
   });
 
   it('get the JSON passed on as it is', () => {
@@ -68,8 +69,9 @@ describe('the branch and the PR of /onboard', () => {
     const text = section(1);
     expect(text).toContain('git symbolic-ref --short refs/remotes/origin/HEAD');
     expect(text).toContain('git fetch origin chore/onboarding');
-    expect(text).toMatch(/then ask the person/);
-    expect(text).toMatch(/nowhere to be pushed/);
+    expect(text).toMatch(/else ask the person/);
+    expect(text).toMatch(/one local branch/);
+    expect(text).toMatch(/nowhere to go/);
   });
 
   it('commits the layer of a repo that has just been installed, and goes on past what an interrupted phase left', () => {
@@ -78,15 +80,60 @@ describe('the branch and the PR of /onboard', () => {
     expect(text).toMatch(/every dirty file is one that onboarding writes/);
   });
 
-  it('adds only the files that changed, and never a second PR', () => {
+  it('adds only the files that changed, takes the target of a link, and never a second PR', () => {
     const text = section(2);
     expect(text).toMatch(/only the files of the list above that `git status --porcelain` shows changed/);
+    expect(text).toMatch(/that is a link, the target/);
+    expect(text).toMatch(/Exit 0\: if `gh pr list --head chore\/onboarding --state open` finds a PR, give its link and stop/);
     expect(text).toMatch(/Never a second PR/);
   });
 
-  it('opens the PR as a draft, and settles a proposal before it', () => {
+  it('makes the survey and the interview one commit, names two phases left in one tree, and stops at a CLAUDE.md that was already changed', () => {
+    const text = section(2);
+    expect(text).toMatch(/the survey and the interview are one commit/);
+    expect(text).toMatch(/one commit, naming both/);
+    expect(text).toMatch(/Before the first commit, a `CLAUDE\.md` that was already changed is the person's: stop/);
+  });
+
+  it('asks once before it commits the layer', () => {
+    expect(section(1)).toMatch(/show the `git status --short` list, ask once/);
+  });
+
+});
+
+describe('the PR of /onboard', () => {
+  it('opens the PR as a draft, and settles a proposal before it, by the choice of the person only', () => {
     const text = section(8);
     expect(text).toMatch(/gh pr create --draft /);
     expect(text).toMatch(/settle `personas\.proposals`/);
+    expect(text).toMatch(/Only their choice does either/);
+  });
+
+  it('lists the files of rest past the 200 given as not checked', () => {
+    expect(section(8)).toMatch(/files of `rest` past the 200 given/);
+  });
+});
+
+describe('the phases of /onboard', () => {
+  it('check before the personas, as the CLI does', () => {
+    expect(section(6)).toMatch(/^6\. Check \(`next\.action` is `check`\)/);
+    expect(section(7)).toMatch(/^7\. Personas/);
+  });
+
+  it('send a command that cannot run back to the mapper, and take only a test that runs and fails to the person', () => {
+    const text = section(6);
+    expect(text).toMatch(/not a red test: the REFUSED lines go back to that area's mapper/);
+    expect(text).toMatch(/126 or 127/);
+    expect(text).toMatch(/A test that runs and fails goes to the person/);
+    expect(text).toMatch(/never edits a report itself/);
+  });
+
+  it('say that every area has two names, rest included', () => {
+    expect(raw(4)).toMatch(/Every area has two, `rest` included/);
+  });
+
+  it('send no mapper for a rest with nothing left, and write the call of commands whole', () => {
+    expect(section(5)).toMatch(/With a total of 0 there is nothing to map: send no mapper/);
+    expect(read().match(/`loop commands`/g)).toBeNull();
   });
 });

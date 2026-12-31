@@ -5,16 +5,16 @@ description: Onboard this repo once so that the loop's agents know where they ar
 
 # Onboard this repo
 
-You are the coordinator. The CLI writes every file; agents and the person only
-give it JSON. The skill never edits `map.yml`, `onboarding.yml` or a persona by
+You are the coordinator. The CLI writes every file; agents and the person give
+it JSON. The skill never edits `map.yml`, `onboarding.yml` or a persona by
 hand, and it never writes to `.loopwright/config.json`, the baseline, a
 threshold or the verdict. If the repo contradicts the config, tell the person
-and change nothing. Exit codes of the CLI: 0 fine, 1 refused (for `status`: not
-complete), 2 could not run. A refusal prints one `REFUSED` line per problem.
+and change nothing. Exit codes: 0 fine, 1 refused (`status`: not complete), 2
+could not run.
 
 ## 1. Branch
 
-The state lives on `chore/onboarding`, so be on it before you read the state.
+The state lives on `chore/onboarding`: be on it before you read the state.
 
 ```bash
 gh repo view --json defaultBranchRef --jq .defaultBranchRef.name
@@ -24,7 +24,8 @@ git fetch origin chore/onboarding
 ```
 
 - **Default branch:** the first command, then the second (without `origin/`),
-  then ask the person. Never assume `main`.
+  then, with no remote, the one local branch if there is only one; else ask the
+  person. Never assume `main`. With no remote, skip the fetch.
 - **The branch:** here, `git switch chore/onboarding`. Only on `origin`,
   `git switch --track -c chore/onboarding origin/chore/onboarding`. Nowhere,
   `git switch -c chore/onboarding <default branch>`.
@@ -35,36 +36,32 @@ git fetch origin chore/onboarding
   and every dirty file is one that onboarding writes (`.loopwright/onboarding.yml`,
   `.loopwright/map.yml`, `.loopwright/personas/`, `CLAUDE.md` or the file it links
   to): an interrupted phase left them, and its commit takes them.
-- **No remote:** do every phase, then say that the branch is ready and has
-  nowhere to be pushed.
+- **No remote:** do every phase, then say that the branch has nowhere to go.
 
 ## 2. Status, and the phase it names
 
-The first thing you ask the CLI is where onboarding stands:
-
-```bash
-node .loopwright/loop/cli.mjs onboard status --json
-```
-
+First ask where onboarding stands: `node .loopwright/loop/cli.mjs onboard status --json`.
 Exit 0 is complete, 1 is not complete (the JSON is still printed), 2 is an
-error: report it and stop (a new clone needs `npm ci --prefix .loopwright` first). The skill does the phase that `next` names, and asks
+error: report it and stop. The skill does the phase that `next` names, and asks
 `status --json` again when it is done. That is the whole of resuming.
 
-- Every phase from the interview on needs `survey --json` and `commands`, which
-  write nothing. A session that enters there runs them first, once.
-- One commit per phase, when `next.phase` moves on: `git add` only the files of
-  the list above that `git status --porcelain` shows changed (for a `CLAUDE.md`
-  that is a link, the target), then `git commit -m "chore(onboarding): <phase> phase"`.
+- Every phase from the interview on needs `survey --json` and
+  `node .loopwright/loop/cli.mjs commands`, which write nothing. A session that
+  enters there runs them first, once.
+- One commit per phase, when `next.phase` moves on, except that the survey and
+  the interview are one commit. `git add` only the files of the list above that
+  `git status --porcelain` shows changed (for a `CLAUDE.md` that is a link, the
+  target), then `git commit -m "chore(onboarding): <phase> phase"`. An
+  interruption can leave two phases in one tree: one commit, naming both. Before
+  the first commit, a `CLAUDE.md` that was already changed is the person's: stop.
   Anything else changed: stop.
 - Exit 0: if `gh pr list --head chore/onboarding --state open` finds a PR, give
   its link and stop. Else section 8. Never a second PR.
 
 ## 3. Survey (`next.action` is `start`)
-
 ```bash
 node .loopwright/loop/cli.mjs onboard start
 node .loopwright/loop/cli.mjs survey --json
-node .loopwright/loop/cli.mjs commands
 ```
 
 ## 4. Interview (`next.action` is `answer`)
@@ -82,7 +79,7 @@ be read; accepting is one word.
 | `replacing` | Paths marked as legacy or deprecated. Empty is fine. |
 | `commands` | With no gate: from the build files, CI workflows and README. Name them. |
 | `shortcuts` | With no gate: the seven acts in this language; `next.expects` has the keys. |
-| `names` | Blank for everyone: the CLI fills each blank. The person may name anyone. |
+| `names` | Blank for everyone: the CLI fills each blank. Every area has two, `rest` included. |
 
 The skill saves each answer before it asks the next, as the JSON that
 `next.expects` describes:
@@ -102,8 +99,12 @@ list it under "Nobody checked" in the PR.
 
 Dispatch one `area-mapper` (sonnet, read-only) per area in `next.areas`, in one
 message. Give each its id and paths from `map.yml`, the ids and paths of the
-other areas, the product sentence, `never`, `offLimits`, and `loop commands`.
-`rest` has no paths: give it `next.rest` (at most 200 files, and the total).
+other areas, the product sentence, `never`, `offLimits`, and the output of
+`node .loopwright/loop/cli.mjs commands`. `rest` has no paths: give it
+`next.rest` (at most 200 files, and the total). With a total of 0 there is
+nothing to map: send no mapper, and send the report
+`{ "area": "rest", "does": "No tracked file is left that no area covers." }`
+yourself.
 
 Each mapper answers with one JSON object. The coordinator passes the JSON on as
 it is. A reply inside a code fence is taken out of the fence; nothing inside is
@@ -115,21 +116,39 @@ cat <<'JSON' | node .loopwright/loop/cli.mjs onboard map --input -
 JSON
 ```
 
-- A report is saved at once, so a failed mapper costs one area.
 - **Refused:** the REFUSED lines go back to the same area's mapper: continue that
   agent when the host can, otherwise dispatch a new one with the area, its
-  report and the lines. At most twice. Then the area is reported as not mapped,
-  and the others go on.
+  report and the lines. At most twice. Then the area is reported as not mapped.
 - The coordinator never dispatches an area that `status` does not list as
   missing. If one is not mapped, commit what was saved, say which, and stop.
 
-## 6. Personas (`next.action` is `personas`)
+## 6. Check (`next.action` is `check`)
+
+Run `node .loopwright/loop/cli.mjs onboard check`; it may take minutes. A command that cannot run (exit code 126 or 127, or
+output that says not found or no such file, or a folder that is not there) is
+not a red test: the REFUSED lines go back to that area's mapper as in section 5,
+at most twice, and its new report replaces the test. Then `check` again. The
+skill never edits a report itself.
+
+A test that runs and fails goes to the person: the area, the command and the
+last lines of the output. Only the person says why it is red today; the skill
+never invents a reason. Record it in their own words ("I don't know" included):
+
+```bash
+cat <<'JSON' | node .loopwright/loop/cli.mjs onboard check --input -
+{ "red": { "<area>": "<the reason, as the person said it>" } }
+JSON
+```
+
+If they would rather fix the cause first, stop.
+
+## 7. Personas (`next.action` is `personas`)
 
 Dispatch one `persona-writer` (opus, read-only) per entry of `personas.missing`,
 in one message: the area, the role, the name that `map.yml` gives it, and the
-answers of the interview. The writer of a reviewer is told not to open the
-builder persona, and gets the history it cannot read: the lines of
-`git log --oneline -20 -i --grep=fix -- <the area's paths>` (none for `rest`).
+answers of the interview. The writer of a reviewer also gets the history it
+cannot read: the lines of `git log --oneline -30 -- <the area's paths>`, whole
+(none for `rest`). The writer picks the fixes.
 
 Each writer answers with one JSON object, passed on as it is:
 
@@ -142,24 +161,6 @@ JSON
 A refusal goes back as in section 5, at most twice. Then that persona is
 reported as not written and the rest go on.
 
-## 7. Check (`next.action` is `check`)
-
-```bash
-node .loopwright/loop/cli.mjs onboard check
-```
-
-It may take minutes. On exit 1, show the person the area, the command and the
-last lines of the output. Only the person says why it is red today; the skill
-never invents a reason. Record it in their own words ("I don't know" included):
-
-```bash
-cat <<'JSON' | node .loopwright/loop/cli.mjs onboard check --input -
-{ "red": { "<area>": "<the reason, as the person said it>" } }
-JSON
-```
-
-If they would rather fix the cause first, stop: fixing code is not onboarding.
-
 ## 8. The PR
 
 First settle `personas.proposals`: show the person each persona and its
@@ -171,18 +172,16 @@ git push -u origin chore/onboarding
 gh pr create --draft --base <default branch> --head chore/onboarding --title "chore: onboard this repo" --body-file <file outside the repo>
 ```
 
-Leave `--draft` out only when `loop commands` lists a gate. The person merges;
-you never do. With no remote, skip the push and say so. The body, from `map.yml`
-and `contradicts` in `status --json`:
+Leave `--draft` out only when `node .loopwright/loop/cli.mjs commands` lists a
+gate. The person merges; you never do. With no remote, skip the push and say so.
+The body, from `map.yml` and `contradicts` in `status --json`:
 
 - **Areas**: each with its paths and what it does.
-- **Who is who**: the coordinator, and each area's builder and reviewer.
+- **Who is who**: the coordinator, and each area's two names.
 - **Rules and their evidence**: every rule with its `path:line`, then `never` and
   `offLimits` marked as said by the person.
 - **Red today**: each red area with the reason given, or "nothing".
 - **Nobody checked**: areas not mapped, every `contradicts` line, relations read
-  and not run, files that went to `rest`, and answers of "I don't know".
+  and not run, files of `rest` past the 200 given, and answers of "I don't know".
 - **Read the personas.** From here on they direct the agents: ask the person to
   read each file in `.loopwright/personas/` before merging.
-
-End by giving the person the PR link.

@@ -79,9 +79,9 @@ while IFS= read -r rel; do
     copied=$((copied+1))
   fi
 done < <(cd "$src" && if [ "$gate" = yes ]; then
-  find .claude .github .githooks docs/loopwright setup.sh -type f ! -path .github/workflows/release.yml
+  find .claude/agents .claude/skills .github .githooks docs/loopwright setup.sh -type f ! -path .github/workflows/release.yml
 else
-  find .claude .github docs/loopwright setup.sh -type f ! -path '.github/workflows/*'
+  find .claude/agents .claude/skills .github docs/loopwright setup.sh -type f ! -path '.github/workflows/*'
 fi)
 echo "integration: $copied file(s) copied, $skipped left untouched"
 

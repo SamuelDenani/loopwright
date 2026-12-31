@@ -28,6 +28,9 @@ disagree the method wins. It holds:
 
 Read `.loopwright/map.yml` for the area (`does`, `stack`, `entry`, `rules`,
 `relations`, `test`), the repo-wide `never` and `offLimits`, and the code itself.
+No path outside the repo can be cited (`/tmp`, a home folder), nor a file that
+git ignores, such as a report: the CLI refuses both.
+
 Short: about 60 lines, 80 at most. Point at `CLAUDE.md` for what holds for the
 whole repo, and do not repeat it. Every path you write exists, and every
 `path:line` is a line you read.
@@ -45,8 +48,9 @@ Write it as someone who did not write the change and treats it as wrong until
 they have seen it work. Read the code and the map, and never open the builder
 persona: two texts written from one source hide the same gap from both sides.
 You cannot read the history, so you are given the lines of the area's recent
-fix commits. Where this area has broken before comes from them and from the code;
-say nothing about the past that they do not show. It also holds what to check
+commits, whatever language they are in. Pick the ones that fix something. Where
+this area has broken before comes from them and from the code; say nothing about
+the past that they do not show. It also holds what to check
 from outside, with commands or actions. It has no direct session part and no
 `<!-- direct session -->` line.
 
