@@ -76,7 +76,6 @@ Into a repo you already have (or one `create-next-app` just made):
 ```bash
 curl -fsSL https://raw.githubusercontent.com/SamuelDenani/loopwright/main/install.sh | bash
 ./setup.sh        # gh auth required: labels, branch protection, initial baseline
-gh secret set CLAUDE_CODE_OAUTH_TOKEN   # if setup reported it missing
 ```
 
 `install.sh` is idempotent. It syncs the engine under `.loopwright/scripts/`,
@@ -146,6 +145,19 @@ branch. On a public repo, where minutes are free, CI keeps scoring every push.
 What a local verdict is worth, and how to change the split, is in
 `docs/loopwright/quality-gate.md`.
 
+### Claude review in CI
+
+Off by default, because every review spends Actions minutes. To have Claude
+review each push to a PR that is not a draft:
+
+```bash
+gh variable set CLAUDE_REVIEW --body on
+gh secret set CLAUDE_CODE_OAUTH_TOKEN
+```
+
+While it is off, the loop's own `reviewer` agent, on your machine, is the only
+automatic review. A PR opened outside the loop gets none.
+
 ## The loop
 
 The gate is the enforcement half. The other half is how work reaches it:
@@ -202,9 +214,10 @@ authoritative verdict.
   today's adapters measure a JS/TS repo
 - npm, pnpm or yarn — the engine and its CI workflow detect which from your lockfile
 - [`gh`](https://cli.github.com), authenticated
-- [Claude Code](https://claude.com/claude-code) locally, and the
-  [Claude GitHub App](https://github.com/apps/claude) on the repo for the
-  review workflow
+- [Claude Code](https://claude.com/claude-code) locally. The
+  [Claude GitHub App](https://github.com/apps/claude) and the
+  `CLAUDE_CODE_OAUTH_TOKEN` secret only if you turn the review on, or mention
+  `@claude` on GitHub
 
 ## This repo runs on itself
 

@@ -25,11 +25,15 @@ ensure_label rfc  0e8a16 "RFC: top-level design and intent"
 ensure_label task 1d76db "Task: implementable unit linked to an RFC"
 ensure_label run-gate fbca04 "Ask CI for a Quality gate verdict on this PR"
 
-# --- secret ------------------------------------------------------------------
-if gh secret list --json name -q '.[].name' | grep -qx CLAUDE_CODE_OAUTH_TOKEN; then
-  echo "secret ok:      CLAUDE_CODE_OAUTH_TOKEN"
+# --- Claude review in CI -----------------------------------------------------
+if [ "$(gh variable list --json name,value -q '.[] | select(.name == "CLAUDE_REVIEW") | .value' || true)" != on ]; then
+  echo "review off:     Claude does not review PRs in CI. To turn it on:"
+  echo "                gh variable set CLAUDE_REVIEW --body on"
+  echo "                gh secret set CLAUDE_CODE_OAUTH_TOKEN"
+elif gh secret list --json name -q '.[].name' | grep -qx CLAUDE_CODE_OAUTH_TOKEN; then
+  echo "review on:      Claude reviews every push to a PR that is not a draft"
 else
-  echo "secret MISSING: CLAUDE_CODE_OAUTH_TOKEN — the review workflows need it."
+  echo "secret MISSING: CLAUDE_CODE_OAUTH_TOKEN — the Claude review is on and needs it."
   echo "                Set it with: gh secret set CLAUDE_CODE_OAUTH_TOKEN"
 fi
 

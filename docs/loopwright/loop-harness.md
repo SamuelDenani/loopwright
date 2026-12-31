@@ -37,8 +37,9 @@ Draft PR
   │  /loop /babysit-pr <PR> — orchestrator ticks:
   │    every push        → verdict on the pushed commit: local, CI or both
   │    quality gate red  → dispatch coder fixes, push
-  │    gate green, draft → promote to ready (triggers Claude review)
+  │    gate green, draft → promote to ready (starts the Claude review, if on)
   │    review findings   → fix or reply with reasons, never ignore
+  │    review off        → reviewer agent reads what the fixes added
   │    all settled       → CI verdict on the head, if verdict.ci asks for one
   ▼
 Ready PR, gate green, reviews addressed → merge
@@ -57,7 +58,24 @@ Ready PR, gate green, reviews addressed → merge
   feature→main PR carries `Closes #<RFC>`.
 - **Draft until ready**: PRs open as drafts. The quality gate runs on drafts
   (cheap, mechanical signal for the babysitting loop); the Claude review
-  workflow skips drafts and runs on `ready_for_review`.
+  workflow skips drafts, and only runs in a repo that turned it on.
+- **The Claude review in CI is off by default**, because every review spends
+  Actions minutes. To turn it on, for each push to a PR that is not a draft:
+
+  ```bash
+  gh variable set CLAUDE_REVIEW --body on
+  gh secret set CLAUDE_CODE_OAUTH_TOKEN
+  ```
+
+  While it is off, the `reviewer` agent is the only automatic review. It reads
+  each step and the whole branch in `/execute-issue`, and the fixes pushed later
+  in `/babysit-pr`. A PR opened outside the loop gets no automatic review. The
+  `claude-review` check shows up as skipped, which GitHub counts as passing, so
+  do not require it in branch protection.
+
+  `install.sh` does not overwrite a workflow. An install from before this keeps
+  reviewing every push until you delete
+  `.github/workflows/claude-code-review.yml` and run `install.sh` again.
 - **Where the gate runs.** Every push gets a verdict. With `verdict.local` on,
   the pre-push hook computes it on the machine that pushes, once
   `npm ci --prefix .loopwright` has run in that clone; CI computes it on

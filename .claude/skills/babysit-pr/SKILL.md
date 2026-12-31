@@ -10,7 +10,7 @@ several sibling task PRs from the same RFC. Each invocation is one tick of
 the loop: for **each listed PR**, read its current state and apply the rule
 table below once, then report and (if running under `/loop`) schedule the
 next tick to match the soonest thing you are waiting for — CI runs take
-minutes, so do not poll every 60s. A PR that reaches a terminal rule (1 or 6)
+minutes, so do not poll every 60s. A PR that reaches a terminal rule (1 or 7)
 leaves the list; the loop stops when the list is empty.
 
 ## Read the state
@@ -18,7 +18,7 @@ leaves the list; the loop stops when the list is empty.
 ```bash
 gh pr view <N> --json state,isDraft,headRefName,baseRefName,mergeable,statusCheckRollup,reviewDecision,url
 gh pr checks <N>
-gh pr view <N> --comments   # quality-gate sticky comment + Claude review
+gh pr view <N> --comments   # quality-gate sticky comment + Claude review, when it is on
 ```
 
 ### Find the verdict
@@ -38,7 +38,7 @@ node -p "JSON.parse(fs.readFileSync('.loopwright/config.json')).verdict?.ci ?? '
 - **CI verdict**: the `Quality gate` check, with conclusion `success` or
   `failure`. Where both kinds exist, this one decides.
 - **Local verdict**: the `Quality gate (local)` status that the pre-push hook
-  publishes. It counts as the gate in every rule below except rule 6, which
+  publishes. It counts as the gate in every rule below except rule 7, which
   says when CI is needed too.
 - **Neither** → the PR has no verdict, and no verdict is not a green one. A
   skipped check whose name starts with `'Gate not requested` is not a verdict
@@ -72,15 +72,22 @@ verdict nobody computed is a green build that was bought.
    human review instead. The gate does record baseline provenance, but a PR
    that regenerates the baseline must justify it explicitly in the
    description; treat an unexplained baseline change as a red flag on review.
-4. **Gate green and PR is draft** → promote it: `gh pr ready <N>`. This
-   triggers the Claude review workflow. Wait for it.
+4. **Gate green and PR is draft** → promote it: `gh pr ready <N>`. In a repo
+   that turned the Claude review on, this starts the `claude-review` check, and
+   rule 2 waits for it on the next tick. When that check is skipped or absent on
+   a ready PR, the review is off: do not wait for it.
 5. **Unaddressed review findings** (Claude review or human) → triage each:
    - Real problem → dispatch a coder fix, push, reply to the comment with
      what changed.
    - Disagree → reply explaining why, with evidence. Never silently ignore a
      finding, and never change code just to appease a review you believe is
      wrong.
-6. **Gate green, not draft, reviews addressed** → first settle whether this
+6. **Claude review off, and this loop pushed fixes nobody else has read** →
+   dispatch a fresh **reviewer** agent on them (the diff of the commits pushed
+   since the PR opened, the spec path and the issue number). Post its result as
+   a PR comment that names the commit it read. Findings go through rule 5. Once
+   per head: skip this when such a comment already names it.
+7. **Gate green, not draft, reviews addressed** → first settle whether this
    PR needs a CI verdict on its head. It does when `verdict.ci` is
    `default-branch` and the PR targets the default branch, or when somebody
    asked for one with the `run-gate` label. (`every-push` means CI already ran.)

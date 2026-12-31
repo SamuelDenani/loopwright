@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Fresh-context review agent for the issue-execution loop. Reviews a diff against its spec — either one step's diff during execution or the whole branch before the PR opens. Read-only — reports findings, never fixes. Dispatched by execute-issue.
+description: Fresh-context review agent for the issue-execution loop. Reviews a diff against its spec — one step's diff during execution, the whole branch before the PR opens, or the fixes pushed after it. Read-only — reports findings, never fixes. Dispatched by execute-issue and babysit-pr.
 tools: Read, Grep, Glob, Bash
 model: opus
 ---

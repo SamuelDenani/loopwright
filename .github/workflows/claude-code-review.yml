@@ -12,9 +12,14 @@ on:
 
 jobs:
   claude-review:
+    # Off until the repo turns it on, because every review spends Actions
+    # minutes: gh variable set CLAUDE_REVIEW --body on
+    # A repository variable, because it is read before a runner starts. While it
+    # is off the job is skipped, uses no minutes and needs no secret.
+    #
     # Draft PRs are still being babysat by the orchestrator against the
     # quality gate; the (expensive) review only runs once the PR is ready.
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ vars.CLAUDE_REVIEW == 'on' && !github.event.pull_request.draft }}
 
     runs-on: ubuntu-latest
     permissions:
