@@ -7,9 +7,9 @@ const answer = { id: 555, html_url: 'https://github.com/o/r/issues/7#issuecommen
 const owned = (number) => ({ id: 555, issue_url: `https://api.github.com/repos/o/r/issues/${number}` });
 const sent = (calls) => calls.map(({ method, path, body }) => ({ method, path, body }));
 
-describe('tracker comment', () => {
-  afterEach(cleanup);
+afterEach(cleanup);
 
+describe('tracker comment', () => {
   it('posts a comment and prints its id, then its address', async () => {
     const { ctx, calls } = ghCtx({ 'POST issues/7/comments': ok(answer) });
     const out = await main(['comment', '7', '--body-file', bodyFile(ctx, 'hello')], ctx);
@@ -17,7 +17,15 @@ describe('tracker comment', () => {
     expect(sent(calls)).toEqual([{ method: 'POST', path: 'issues/7/comments', body: { body: 'hello' } }]);
   });
 
-  it('with --replace reads the comment, then edits it in place and prints the same two lines', async () => {
+  it('is exit 3 when GitHub answers without the id of the comment', async () => {
+    const { ctx } = ghCtx({ 'POST issues/7/comments': ok({ html_url: 'u' }) });
+    const out = await main(['comment', '7', '--body-file', bodyFile(ctx, 'hello')], ctx);
+    expect(out).toMatchObject({ code: 3, out: expect.stringContaining('without the id of the comment') });
+  });
+});
+
+describe('tracker comment --replace', () => {
+  it('reads the comment, then edits it in place and prints the same two lines', async () => {
     const { ctx, calls } = ghCtx({ 'GET issues/comments/555': ok(owned(7)), 'PATCH issues/comments/555': ok(answer) });
     const out = await main(['comment', '7', '--body-file', bodyFile(ctx, 'v2'), '--replace', '555'], ctx);
     expect(out).toEqual({ code: 0, out: `555\n${answer.html_url}` });
@@ -25,6 +33,12 @@ describe('tracker comment', () => {
       { method: 'GET', path: 'issues/comments/555', body: undefined },
       { method: 'PATCH', path: 'issues/comments/555', body: { body: 'v2' } },
     ]);
+  });
+
+  it('reads --replace 00555 as 555', async () => {
+    const { ctx, calls } = ghCtx({ 'GET issues/comments/555': ok(owned(7)), 'PATCH issues/comments/555': ok(answer) });
+    expect((await main(['comment', '7', '--body-file', bodyFile(ctx, 'v2'), '--replace', '00555'], ctx)).code).toBe(0);
+    expect(calls.map((call) => call.path)).toEqual(['issues/comments/555', 'issues/comments/555']);
   });
 
   it.each([['abc'], ['12x'], ['0'], ['']])('refuses --replace %j with a usage error and no call', async (id) => {
