@@ -43,15 +43,19 @@ function kill(ctx, session) {
   return result.error || result.status !== 0 ? why(result) : null;
 }
 
-async function locked(ctx, found, args) {
+/** `{ why }` for what stops it, or what it takes to end this worker: the ledger as it is, the worker, and the state that lets it be ended. */
+function readiness(ctx, found, args) {
   const seen = lookup(found.file, args.id);
-  if (seen.why) return problem(seen.why);
-  const { state, dispatch, worker } = seen;
-  const chosen = endable(state, args.id, worker, ctx, args.rfc);
-  if (chosen.why) return problem(chosen.why);
-  const where = placeProblem(dispatch, worker.cwd);
-  if (where) return problem(where);
-  const unconfirmed = KILL_FIRST.has(chosen.now) ? kill(ctx, worker.session) : null;
+  if (seen.why) return seen;
+  const chosen = endable(seen.state, args.id, seen.worker, ctx, args.rfc);
+  return chosen.why ? chosen : { ...seen, ...chosen, why: placeProblem(seen.dispatch, seen.worker.cwd) };
+}
+
+async function locked(ctx, found, args) {
+  const ready = readiness(ctx, found, args);
+  if (ready.why) return problem(ready.why);
+  const { state, worker, now } = ready;
+  const unconfirmed = KILL_FIRST.has(now) ? kill(ctx, worker.session) : null;
   if (unconfirmed) return problem(`agentop did not confirm that session ${shown(worker.session)} is gone (${unconfirmed}), so nothing was changed: stop it at its window, then run this again`);
   let left;
   try {
@@ -60,12 +64,11 @@ async function locked(ctx, found, args) {
     return problem(error.message);
   }
   if (othersIn(state, args.id, worker.cwd).length === 0) takeSettingsOut(worker.cwd);
-  const reason = chosen.now === 'silent' ? 'silent twice' : chosen.now;
-  const event = eventOf(ctx, args.id, worker, 'ended', { why: reason, head: left.head, ...(left.patch ? { patch: left.patch } : {}) });
+  const event = eventOf(ctx, args.id, worker, 'ended', { why: now === 'silent' ? 'silent twice' : now, head: left.head, ...(left.patch ? { patch: left.patch } : {}) });
   const result = await record(found.file, () => ({ event }));
   if (result.problems) return refused(result.problems);
   const kept = left.patch ? `what it had not committed is in ${left.patch}` : 'nothing was left uncommitted';
-  return { code: 0, out: `${args.id} ended: ${kept}, and the worktree is clean at ${left.head}. The next dispatch of its work is told of both, which a second ended on the same work needs a ruling by the author to follow.` };
+  return { code: 0, out: `${args.id} ended: ${kept}, and the worktree is clean at ${left.head}. The next dispatch of its work is told of both.` };
 }
 
 export async function end(argv, ctx) {

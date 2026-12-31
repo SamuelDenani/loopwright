@@ -51,7 +51,7 @@ describe('loop worker check, with a config that is wrong', () => {
     expect(out).toContain('subagent or agentistics');
   });
 
-  it.each([[[]], [['status']], [['check', 'extra']], [['check', '--nope']], [['check', '--workers']]])('%j is a usage error, exit 2', async (argv) => {
+  it.each([[[]], [['nope']], [['check', 'extra']], [['check', '--nope']], [['check', '--workers']]])('%j is a usage error, exit 2', async (argv) => {
     const { code, out } = await callLoop(['worker', ...argv], { root: makeRepo({}) });
     expect(code).toBe(2);
     expect(out).toContain('Usage: loop worker check [--workers subagent|agentistics]');

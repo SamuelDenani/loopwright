@@ -27,14 +27,20 @@ function retire(ctx, session) {
   return result.error || result.status !== 0 ? why(result) : null;
 }
 
+/** Why the dispatch cannot be closed, or null. */
+function notClosable(id, dispatch, worker) {
+  if (!dispatch) return `there is no dispatch ${id} on this ledger`;
+  if (dispatch.returned === null) return `${id} has no answer on the ledger yet (${notDone(dispatch)}): record it with loop ledger return first, and then close it`;
+  return ['opened', 'asked'].includes(worker?.state) ? null : `${id} has no session that is open: ${worker ? `it is ${worker.state}` : 'loop worker open did not open it'}`;
+}
+
 async function locked(ctx, found, args) {
   const { state } = readLedger(found.file);
   const dispatch = dispatchOf(state, args.id);
   const worker = Object.hasOwn(state.workers, args.id) ? state.workers[args.id] : undefined;
-  if (!dispatch) return problem(`there is no dispatch ${args.id} on this ledger`);
   if (worker?.state === 'closed') return { code: 0, out: `${args.id} is closed already.` };
-  if (dispatch.returned === null) return problem(`${args.id} has no answer on the ledger yet (${notDone(dispatch)}): record it with loop ledger return first, and then close it`);
-  if (!['opened', 'asked'].includes(worker?.state)) return problem(`${args.id} has no session that is open: ${worker ? `it is ${worker.state}` : 'loop worker open did not open it'}`);
+  const why = notClosable(args.id, dispatch, worker);
+  if (why) return problem(why);
   if (othersIn(state, args.id, worker.cwd).length === 0) takeSettingsOut(worker.cwd);
   const unretired = isGone(ctx, worker.session) ? null : retire(ctx, worker.session);
   if (unretired) return problem(`agentop did not retire session ${shown(worker.session)} (${unretired}). The settings file is gone all the same: run this again when agentop answers`);
