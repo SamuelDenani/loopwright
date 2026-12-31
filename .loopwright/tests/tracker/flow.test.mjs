@@ -116,7 +116,9 @@ describe('a task that the ledger must not start, and the board that stops (A5, A
     await open(s, ids, ids.a, 11);
     const { stop, goOn } = atExit3();
     await s.board.fake.stop();
-    expect([(await s.tracker('babysit', 'show', ids.rfc)).code, stop.includes('show')]).toEqual([3, true]);
+    // A tick finds the RFC of a task with the board down, so it does not stop there.
+    expect((await s.tracker('babysit', 'text', ids.a)).out).toContain(`Parent RFC: ${ids.rfc}`);
+    expect(stop).toEqual(['which', 'text']);
     for (const command of ['renew', 'release', 'reconcile']) {
       expect([command, (await s.tracker('babysit', command, ids.rfc)).code, goOn.includes(command)]).toEqual([command, 3, true]);
     }

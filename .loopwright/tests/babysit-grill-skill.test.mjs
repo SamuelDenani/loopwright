@@ -62,8 +62,8 @@ describe('/babysit-pr on the ledger', () => {
     expect(rule(3)).toMatch(/straight to a \*\*coder\*\* with a `fix`.*as in `\/execute-issue` section 4: the area of the failing file leads/);
   });
 
-  it('finds the RFC by the parent of the task, and stays a draft with no gate', () => {
-    expect(babysit).toMatch(/`kind` `task`: its RFC is the `parent`/);
+  it('finds the RFC by the line that the text of the task has, and stays a draft with no gate', () => {
+    expect(babysit).toMatch(/its RFC is the `Parent RFC:` line that\s+`node \.loopwright\/tracker\/cli\.mjs text <N>` prints/);
     expect(rule(4)).toMatch(/there is no verdict, so rules 3 and 7 do not apply.*stays a draft/);
   });
 });

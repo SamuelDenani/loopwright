@@ -11,7 +11,14 @@ apply the rule table once, then report and (under `/loop`) schedule the next tic
 for the soonest thing you wait on; CI takes minutes, so never poll every 60s. A PR
 that reaches a terminal rule (1 or 7) leaves the list; the loop stops when it is
 empty. At the start, tell the person the line that says which tracker is in use:
-`node .loopwright/tracker/cli.mjs which`. A `tracker` command exits 3 when the tracker could not be asked: `which`, `show` and `text` say what they printed and stop; `renew`, `release` and `reconcile` say it once, and the tick goes on (the audit lines still reach the person); `comment`, `block`, `pr` and `finish` say "queued" and exit 0: go on. `<N>` is a `ref` as `show` prints it; `#<N>` is `#61` for a whole number, else the `ref` as it is. With `docs/rfcs/` holding the RFC's text, this checkout is on the RFC's feature branch, up to date with origin (`text` says so at exit 1 otherwise).
+`node .loopwright/tracker/cli.mjs which`. A `tracker` command exits 3 when the
+tracker could not be asked: `which` and `text` say what they printed and stop;
+`renew`, `release` and `reconcile` say it once, and the tick goes on (the audit
+lines still reach the person); `comment`, `block`, `pr` and `finish` say "queued"
+and exit 0: go on. `<N>` is a `ref` of the tracker; `#<N>` is `#61` for a whole
+number, else the `ref` as it is. With `docs/rfcs/` holding the RFC's text, this
+checkout is on the RFC's feature branch, up to date with origin (`text` says so
+at exit 1 otherwise).
 
 ## Read the state
 
@@ -48,7 +55,14 @@ node -p "JSON.parse(fs.readFileSync('.loopwright/config.json')).verdict?.ci ?? '
 Never write either status by hand or push with `--no-verify`: a verdict nobody
 computed is a green build that was bought.
 
-A PR is a task's when its branch is `task/<N>-...` or its body has the line that `node .loopwright/tracker/cli.mjs trailer <N> --base <base>` prints for its base. `node .loopwright/tracker/cli.mjs show <N>` says which: `kind` `task`: its RFC is the `parent`, registered first by section 2 of `/execute-issue` if it has no ledger; `kind` `rfc` (branch `feat/rfc-<RFC>-...`): the RFC's own PR, no task's, and `<N>` is the `<RFC>`. Any other PR has none. On each tick, `node .loopwright/tracker/cli.mjs renew <RFC>` for the RFC of a task's PR, as in section 4 of `/execute-issue`.
+A PR is a task's when its branch is `task/<N>-...` or its body has the line that
+`node .loopwright/tracker/cli.mjs trailer <N> --base <base>` prints for its base:
+`<N>` is the task, and its RFC is the `Parent RFC:` line that
+`node .loopwright/tracker/cli.mjs text <N>` prints, registered first by section 2 of
+`/execute-issue` if it has no ledger. A PR on `feat/rfc-<RFC>-...` is the RFC's own
+PR, no task's. Any other PR has none. On each tick,
+`node .loopwright/tracker/cli.mjs renew <RFC>` for the RFC of a task's PR, as in
+section 4 of `/execute-issue`.
 
 ## Act — first matching rule wins
 

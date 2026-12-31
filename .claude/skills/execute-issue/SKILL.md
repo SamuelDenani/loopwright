@@ -52,7 +52,10 @@ node .loopwright/tracker/cli.mjs show <N>
 node .loopwright/tracker/cli.mjs text <ref>
 ```
 
-`text <ref>` prints the body of `<ref>`, `<N>` or the `ref` of an entry of `tasks`: call it for each task you need. With `docs/rfcs/` holding the RFC's text, the coordinator's checkout is on the RFC's feature branch, up to date with origin (`text` says so at exit 1 otherwise). `kind`
+`text <ref>` prints the body of `<ref>`, `<N>` or the `ref` of an entry of `tasks`:
+call it for each task you need. With `docs/rfcs/` holding the RFC's text, the
+coordinator's checkout is on the RFC's feature branch, up to date with origin
+(`text` says so at exit 1 otherwise). `kind`
 `rfc`: the RFC is `<N>`, and its `tasks` have their `state`, `labels` and `blockedBy`
 (an entry with `landing` is no task: leave it out). `kind` `task`: the RFC is its
 `parent`, and this run is that one task. Neither, or a task with no parent: stop and report.
@@ -145,7 +148,8 @@ git worktree add <folder outside the checkout> -b task/<N>-<slug> origin/<base>
 npm ci --prefix .loopwright    # in the worktree, once
 ```
 
-`start` comes first, so that a refusal leaves no worktree or branch. Exit 1: somebody else has the task, tell the person. Exit 3: the same, the task does not start.
+`start` comes first, so that a refusal leaves no worktree or branch: at exit 1
+somebody else has the task, and at 1 or 3 it does not start; tell the person.
 
 With no remote, branch from `<base>`. A lead stops and reports if `next` lists its
 task under `Waits` or, for a task that starts, its worktree is not clean. Once a

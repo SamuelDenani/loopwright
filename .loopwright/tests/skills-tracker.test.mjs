@@ -98,8 +98,8 @@ describe('what the review of #63 asked for', () => {
     expect(text).toMatch(/`docs\/rfcs\/` holding the RFC's text,? (this|the coordinator's) checkout is on the RFC's feature branch, up to date with origin/);
   });
 
-  it('/babysit-pr tells the PR of an RFC from the PR of a task, by `kind`', () => {
-    expect(babysit).toMatch(/`kind` `rfc` \(branch `feat\/rfc-<RFC>-\.\.\.`\): the RFC's own PR, no task's/);
+  it('/babysit-pr tells the PR of an RFC from the PR of a task, by its branch', () => {
+    expect(babysit).toMatch(/A PR on `feat\/rfc-<RFC>-\.\.\.` is the RFC's own\s+PR, no task's/);
   });
 
   it.each([
