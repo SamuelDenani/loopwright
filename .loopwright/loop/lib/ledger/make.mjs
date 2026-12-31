@@ -3,6 +3,8 @@
  * is no good, or `{ decide(state) }`, which gives `{ problems }` or `{ event, write? }` and is
  * run with the ledger locked. What is slow or does not depend on the ledger is done before that.
  */
+import { safe } from '../../../tracker/lib/safe.mjs';
+import { oneLine } from '../fields.mjs';
 import { parseJson, readInput } from '../onboard-io.mjs';
 import { checkEvent, problem } from './checks.mjs';
 import { hashOf } from './approval.mjs';
@@ -61,6 +63,9 @@ function tasks(args, ctx) {
   });
 }
 
+// What the worker says a person told it is data from outside: one line, cut.
+const told = (id, text) => `NOTE return: ${id} says the person told it, outside its brief: "${safe(oneLine(text), 200)}". Record it as a ruling. If it changes a criterion, the text of the task changes, and it is approved again.`;
+
 function giveBack(args, ctx) {
   const message = readInput(args.input, ctx);
   const head = headOf(ctx.root);
@@ -71,7 +76,8 @@ function giveBack(args, ctx) {
       if (dispatch === undefined) return checked(state, event);
       const read = readReturn(message, dispatch.role, dispatch.id);
       if (read.problems.length > 0) return { problems: read.problems };
-      return checked(state, { ...event, answer: read.value });
+      const made = checked(state, { ...event, answer: read.value });
+      return made.event && read.value.toldByPerson ? { ...made, notes: [told(args.dispatch, read.value.toldByPerson)] } : made;
     },
   };
 }

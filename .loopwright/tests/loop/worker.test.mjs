@@ -51,7 +51,7 @@ describe('loop worker check, with a config that is wrong', () => {
     expect(out).toContain('subagent or agentistics');
   });
 
-  it.each([[[]], [['status']], [['check', 'extra']], [['check', '--nope']], [['check', '--workers']]])('%j is a usage error, exit 2', async (argv) => {
+  it.each([[[]], [['nope']], [['check', 'extra']], [['check', '--nope']], [['check', '--workers']]])('%j is a usage error, exit 2', async (argv) => {
     const { code, out } = await callLoop(['worker', ...argv], { root: makeRepo({}) });
     expect(code).toBe(2);
     expect(out).toContain('Usage: loop worker check [--workers subagent|agentistics]');
@@ -62,7 +62,7 @@ describe('loop worker check, when Agentistics can be used', () => {
   it('says so, with the version, asking each of its two questions once, the version offline', async () => {
     const { check, calls } = setup({ user: USER });
     expect(await check()).toEqual({ code: 0, out: 'workers: agentistics (user setting), Agentistics 2.275.0' });
-    expect(calls()).toEqual([
+    expect(calls().map(({ args, offline, managed }) => ({ args, offline, managed }))).toEqual([
       { args: ['--version'], offline: '1', managed: 'session-1' },
       { args: ['session', 'list', '--json'], managed: 'session-1' },
     ]);

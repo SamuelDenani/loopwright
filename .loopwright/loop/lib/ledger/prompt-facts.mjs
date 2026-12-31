@@ -1,7 +1,7 @@
 /** What the ledger knows of a piece of work and a dispatch of it must have: the blocks of lines that `loop ledger dispatch` adds to the prompt, quoted so that none starts a part of it. */
 import { blocks, quote } from '../brief-prompt.mjs';
 import { givenBy } from './criteria.mjs';
-import { dispatchOf, keyOf, outcomeOf } from './keys.mjs';
+import { dispatchOf, endedRun, keyOf, outcomeOf } from './keys.mjs';
 import { notCheckedOf } from './not-checked.mjs';
 
 /** The reviews of the task that came back done, in order: only the last one of a piece of work counts, whatever coders came after it. */
@@ -56,6 +56,12 @@ function rulingsBlock(state, task) {
   return rulings.length === 0 ? [] : [quote('Rulings on this task, so that you can judge what was deferred:', rulings.map((one) => `${one.question} ${one.decision} Decided by the ${one.by}. If wrong: ${one.costIfWrong}`).join('\n\n'))];
 }
 
+/** Workers of this same work that ended without an answer: what they left on the branch, and what they had not committed. */
+const endedBlocks = (state, event) => endedRun(state, event).map(({ id, head, ended }) => quote(
+  `${id} ended without an answer. What it left is below: read both, and take only what holds.`,
+  [ended.head === head ? 'It made no commit.' : `Its commits ${head}..${ended.head} are on the branch.`, ended.patch ? `What it had not committed is in ${ended.patch}.` : 'Nothing was left uncommitted.'].join('\n'),
+));
+
 /**
  * The blocks for the dispatch `event`, which is about to be recorded in `state`: the base branch, always, and by role
  * what the last reviews asked for (a coder), the work under review (a step reviewer), the rulings (a branch reviewer).
@@ -77,5 +83,5 @@ export function factsOf(state, event) {
       return [...leftBlock(state, task), ...rulingsBlock(state, task)];
     },
   };
-  return [[`Base branch: ${state.base}`], ...(byRole[event.role]?.() ?? [])];
+  return [[`Base branch: ${state.base}`], ...(byRole[event.role]?.() ?? []), ...endedBlocks(state, event)];
 }

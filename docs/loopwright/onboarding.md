@@ -285,9 +285,12 @@ twins one that has not come back, or work that is open or done with no
 #### `loop ledger return`
 
 Records the last message of an agent for `--dispatch <id>`. It refuses an answer
-that is not one of the four, or that lacks what its outcome needs.
-Exit codes: 0, 1 for a dispatch that does not exist, was replaced or already came
-back, or an answer that is refused. 2 with no `--dispatch`.
+that is not one of the four, or that lacks what its outcome needs. An answer may
+carry `toldByPerson`, what a person told the worker outside its brief: the command
+prints it in a NOTE, to be recorded as a ruling. If it changes a criterion, the
+text of the task changes and is approved again.
+Exit codes: 0, 1 for a dispatch that does not exist, was replaced, ended without an
+answer or already came back, or an answer that is refused. 2 with no `--dispatch`.
 
 #### `loop ledger ruling`
 
@@ -319,7 +322,8 @@ Who is on what in each task of an RFC, how many dispatches and fix rounds it has
 had, what is blocked, what waits on the person (a task with no approval of its current text has a line of its own), and the rulings. With no `--rfc`, one line for each ledger of the repo.
 Flags: `--rfc <N>`, `--json`.
 Exit codes: 0, also when there is no ledger. 2 for a `--rfc` that is not a
-number, or an extra argument.
+number, or an extra argument. A dispatch that ended without an answer shows as
+`d14 ended without an answer`, and a worker that was asked once says so.
 
 ### `loop next`
 
@@ -378,8 +382,63 @@ Who opens the specialists: subagents, which is the default, or sessions of
 Agentistics. `check` says which one is set, and why, and whether this machine can
 do it. It opens nothing. Flag: `--workers <subagent|agentistics>`, which beats
 the setting.
-Exit codes: 0. 1 when Agentistics is chosen and cannot be used here, with the
-reason. 2 for no subcommand, a wrong flag, or a config that cannot be read.
+`open <dispatch> --rfc <N>` opens one dispatch of the ledger as one session of
+Agentistics, once. Run it in the linked worktree of the task, on its branch, with
+`npm ci --prefix .loopwright` done there. It checks the setting, the dispatch and
+the approval of its task, then writes `.loopwright/run/<dispatch>/` and
+`.claude/settings.local.json` (the agent, the denials and the guard), both kept
+out of git, and starts the session. It refuses a worktree that has a worker
+already, except for reviewers, and a settings file that git tracks or that you
+made. Asked again it says the same session, or finds the one that a killed call
+started. With no room (memory, or the cap on top models) the dispatch waits and a
+later call opens it. Flag: `--workers`.
+`return <dispatch> --input <file|->` is what a worker runs, in its worktree, to
+hand its answer in. It checks it as `ledger return` does, refuses a bad one or a
+second one, and keeps the message whole in `.loopwright/run/<dispatch>/answer.md`,
+which `loop ledger return --input` takes as it is. It reads the ledger and never
+writes to it, and it refuses a dispatch that ended without an answer, was replaced
+or came back.
+`status --rfc <N> [--json]` crosses that file with what Agentistics lists, for each
+worker that is open, and says what to do next as a command to run:
+`answered` (a valid answer, whatever the session does), `working`, `needs-person`
+(tell the person which window; never answer for them), `silent` (the turn is over
+with no answer), `ended` (exited, closed, or gone from a list that was read), `lost`
+and `unknown`. A list that cannot be read is `unknown`, and is never `ended`.
+`wait --rfc <N> [--timeout <seconds>]` looks at the answer files every 2 seconds and
+at the list every 15, and comes back as soon as one worker is anything but working
+or unknown; at the timeout (540 seconds by default) it prints the states and exits 0.
+`ask <dispatch> --rfc <N>` is for a silent worker: it records that it asked once, and
+prints the session and the one message to send it with your own message tool, since
+agentop has none. A second ask is refused: silent twice is ended.
+`end <dispatch> --rfc <N>` is for a worker that is `ended`, `lost` or silent after
+it was asked. For the last two it runs `agentop session kill` first, and changes
+nothing if agentop does not confirm. Then, in the worktree that the worker was opened
+in (so the leader may stand anywhere), it saves what was not committed as
+`.loopwright/run/<dispatch>/left.patch`, proves that the patch applies on the last
+commit, puts the worktree back on that commit, takes the settings file out when it is
+ours and no other worker is in the worktree, and records `ended`. It refuses a HEAD
+that is not on a branch of the task, a merge or rebase half done, and a patch that
+cannot be proven, and leaves everything as it was. An ended dispatch is not open: an
+answer to it is refused, the next dispatch of the same work needs no `--reason`, and
+its prompt says what the first left (its commits and its patch). A third dispatch
+after two that ended on the same work is refused until a ruling by the author names
+the last one.
+`close <dispatch> --rfc <N>` is for after `ledger return`, never before. It takes the
+settings file out (when it is ours and no other worker is in that worktree), retires
+the session with `agentop session retire`, and records `closed`. A session that is
+gone counts as retired. When agentop cannot be asked it exits 1, the settings file is
+gone all the same, and the same command is run again. The run folder stays.
+`guard` is the hook of a worker: it reads one call of a tool as JSON on stdin and
+refuses what a worker may not do (starting agents or sessions, writing to the
+board or the ledger). Of `loop worker` it lets `return`, `status` and `check` pass;
+`open`, `wait`, `ask`, `end` and `close` are the leader's. It never says `allow`, and it
+stops drift, not intent.
+Exit codes: 0, and for `guard` also a refusal, which is a JSON on stdout. 1 when
+Agentistics is chosen and cannot be used here, with the reason, or when `open`
+refuses, waits for room, or cannot tell whether the session started, or when
+`return`, `ask`, `end` or `close` refuses (a refusal changes nothing), or when
+`close` cannot ask agentop. 2 for no subcommand, a wrong flag or argument, or a
+config that cannot be read.
 
 ## Limits
 

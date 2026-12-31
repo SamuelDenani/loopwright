@@ -25,9 +25,15 @@ const SHAPES = {
     task: (value, event) => (value === undefined ? text(event.dispatch) : isTask(value) && text(event.hash) && event.dispatch === undefined),
     dispatch: maybe(text), hash: maybe(text), by: (value) => value === 'person' || value === 'agent', who: text, where: text,
   },
+  // Written by `loop worker` only. `patch` and `head` are what an `ended` worker left: what it did not commit, and where its branch was.
+  worker: {
+    dispatch: (value) => text(value) && /^d\d+$/.test(value), state: (value) => ['opening', 'opened', 'waiting', 'failed', 'asked', 'ended', 'closed'].includes(value),
+    cwd: text, session: maybe(text), why: maybe(text), patch: maybe(text), head: maybe(text),
+  },
 };
 
-export const TYPES = Object.keys(SHAPES);
+// What `loop ledger` takes: every event but the worker's, which only `loop worker` writes.
+export const TYPES = Object.keys(SHAPES).filter((type) => type !== 'worker');
 
 export const isEvent = (value) => object(value) && text(value.at) && Object.hasOwn(SHAPES, value.type)
   && Object.entries(SHAPES[value.type]).every(([field, check]) => check(value[field], value));

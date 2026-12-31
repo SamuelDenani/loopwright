@@ -2,22 +2,22 @@
 import { parseArgs } from 'node:util';
 import { RANGE, versionProblem } from '../../../tracker/lib/agentistics-version.mjs';
 import { safe } from '../../../tracker/lib/safe.mjs';
-import { WORKERS, readSettings, resolveWorkers, sourceLabel } from '../../../tracker/lib/settings.mjs';
+import { readSettings, resolveWorkers, sourceLabel } from '../../../tracker/lib/settings.mjs';
 import { refused } from '../refusal.mjs';
+import { CHECK_USAGE } from './usage.mjs';
 
-export const CHECK_USAGE = `Usage: loop worker check [--workers ${WORKERS.join('|')}]`;
 
 const WAY_ON = 'To open the specialists as subagents instead, run with `--workers subagent`.';
 const TIMEOUT_MS = 20_000;
 // The offline flag of `agentop --version`: with it the version check asks no network.
 const OFFLINE = { AGENTISTICS_NO_UPDATE_CHECK: '1' };
 
-const firstLine = (text) => (text ?? '').trim().split('\n')[0];
+export const firstLine = (text) => (text ?? '').trim().split('\n')[0];
 // What agentop printed is data from outside: one line, cut short.
-const shown = (text) => safe(text, 120);
-const why = (result) => shown(result.error?.message || firstLine(result.stderr) || (result.signal ? `killed by ${result.signal}` : `exit ${result.status}`));
-const failed = (result) => result.error || result.status !== 0;
-const parseJson = (text) => {
+export const shown = (text) => safe(text, 120);
+export const why = (result) => shown(result.error?.message || firstLine(result.stderr) || (result.signal ? `killed by ${result.signal}` : `exit ${result.status}`));
+export const failed = (result) => result.error || result.status !== 0;
+export const parseJson = (text) => {
   try {
     return JSON.parse(text);
   } catch {
