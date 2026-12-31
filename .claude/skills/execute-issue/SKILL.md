@@ -213,11 +213,13 @@ node .loopwright/loop/cli.mjs ready --rfc <RFC> --task <N>
 - `paths --diff` exit 1: the branch collides with a task. It waits, updates onto
   the merged base (`git fetch origin`, `git merge origin/<base>`), regenerates what
   the lines say to regenerate, and is reviewed again.
-- `ready` names each area that the diff touches and has no review of this commit
-  (`rest` too: the committed spec is one of its files). Dispatch one **reviewer**
-  per area, all at the same time, each with `scope: branch`, `area`, `reviews` the
-  ids of the task's coder dispatches and the paths of that area in the diff.
-  Together they answer every criterion: give each the criteria its part bears on.
+- `ready` names each area that the diff touches and has no review of this commit,
+  `rest` too. The task's own spec (`docs/specs/issue-<N>.md`) is no area's file:
+  nobody reviews it, and each reviewer reads it (`readFirst`). Dispatch one
+  **reviewer** per area, all at the same time, each with `scope: branch`, `area`,
+  `reviews` the ids of the task's coder dispatches and the paths of that area in
+  the diff. Together they answer every criterion: give each the criteria its part
+  bears on.
 - Findings: ONE coder dispatch for the whole list, the gate again, the reviews
   again. `ready` at exit 0 ends this section.
 

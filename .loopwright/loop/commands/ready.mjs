@@ -4,6 +4,7 @@ import { readMap } from '../lib/map.mjs';
 import { changedFiles } from '../lib/ledger/diff.mjs';
 import { dirtyFiles, headOf } from '../lib/ledger/git.mjs';
 import { notes } from '../lib/ledger/place.mjs';
+import { isSpecOf } from '../lib/ledger/spec.mjs';
 import { readyProblems, touchedAreas } from '../lib/ledger/ready.mjs';
 import { openTask } from '../lib/ledger/task-args.mjs';
 
@@ -18,7 +19,8 @@ export function run(argv, ctx) {
   const map = readMap(ctx.root);
   if (!task?.registered) return no(`task #${args.task} is not registered in the ledger of RFC ${args.rfc}`);
   if (map === null) return no('there is no .loopwright/map.yml: run /onboard first');
-  const areas = touchedAreas(map, changedFiles(ctx.root, state.base));
+  // The spec of the task is the loop's own file: no area is asked to review it.
+  const areas = touchedAreas(map, changedFiles(ctx.root, state.base).filter((file) => !isSpecOf(task.id, file)));
   const head = headOf(ctx.root);
   const { problems, reviews } = readyProblems({ task, dispatches: state.dispatches, areas, head, dirty: dirtyFiles(ctx.root) });
   if (problems.length > 0) return { code: 1, out: [refused(problems).out, ...notes(torn)].join('\n') };

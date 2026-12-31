@@ -91,7 +91,8 @@ describe('the task flow of /execute-issue', () => {
   });
 
   it('has one reviewer per area that the diff touches, all at once, with scope branch', () => {
-    expect(section(8)).toMatch(/one \*\*reviewer\*\* per area, all at the same time, each with `scope: branch`/);
+    expect(section(8)).toMatch(/\*\*reviewer\*\* per area, all at the same time, each with `scope: branch`/);
+    expect(section(8)).toMatch(/spec \(`docs\/specs\/issue-<N>\.md`\) is no area's file: nobody reviews it, and each reviewer reads it \(`readFirst`\)/);
     expect(section(8)).toMatch(/Together they answer every criterion/);
   });
 });
