@@ -11,8 +11,15 @@ function statusFor(state, status) {
   return status === 'in_review' ? 'in_progress' : status;
 }
 
-export async function pr({ ctx, board, url }, ref, { url: address, state }) {
-  const { card, piece } = locate(ctx, ref, { landing: true });
+// What is known without the board: where the PR of this task belongs. The landing piece is the RFC's own, so a replay needs no folder.
+const placed = (ctx, ref, args) => {
+  const { card, piece, landingRef } = locate(ctx, ref, { landing: true });
+  return { card, piece, landing: landingRef ?? null, args };
+};
+export const resolvePr = async ({ ctx }, ref, { url, state }) => placed(ctx, ref, { url, state });
+export const resolveBlock = async ({ ctx }, ref, { reason }) => placed(ctx, ref, { reason });
+
+export async function pr({ board, url }, { card, piece, args: { url: address, state } }) {
   const read = await board.card(card);
   const { status } = pieceOn(read, piece);
   // The board appends a link every time, so the address is looked for first.
@@ -23,8 +30,7 @@ export async function pr({ ctx, board, url }, ref, { url: address, state }) {
   return `${piece}: ${linked ? 'PR was linked already' : 'PR linked'}, ${shown(next)}\n${url}/tasks/${card}`;
 }
 
-export async function block({ ctx, board, url }, ref, { reason }) {
-  const { card, piece } = locate(ctx, ref, { landing: true });
+export async function block({ board, url }, { card, piece, args: { reason } }) {
   const read = await board.card(card);
   const { status } = pieceOn(read, piece);
   if (!OPEN.includes(status)) throw new TrackerError(`${piece} is ${shown(status)} on the board, so it is not blocked. Reopen it on the board first if it is not finished.`, 1);

@@ -5,3 +5,12 @@ export class TrackerError extends Error {
     this.code = code;
   }
 }
+
+// The board could not be used: nothing listened, it did not answer, or it answered what no board says. Exit 3.
+// A change may still have gone through. Decide on this class, never on the message: GitHub failing is exit 3 too, and is not this.
+export class BoardDown extends TrackerError {
+  constructor(message, { url, why }) {
+    super(message, 3);
+    Object.assign(this, { url, why });
+  }
+}

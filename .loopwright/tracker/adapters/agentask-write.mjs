@@ -77,17 +77,26 @@ async function own(board, cardRef, ref, id) {
   throw new TrackerError(`${JSON.stringify(id)} is not a comment of ${ref} on the board, so nothing was edited. Check the id: it is the first line printed when the comment was posted.`, 1);
 }
 
-// Line one is the comment's id, to hand back as --replace; line two the address of the card.
-export async function comment({ ctx, board, url }, ref, { body, replace }) {
+// What is known without the board: the card of the comment, and the piece when it is on one.
+export async function resolveComment({ ctx }, ref, { body, replace }) {
   const piece = ref.startsWith('s-');
   const hit = piece ? findByPiece(ctx.root, ref) : null;
   if (piece && !hit) throw missing(ref);
-  const cardRef = hit ? hit.index.card : ref;
+  return { card: hit ? hit.index.card : ref, piece: piece ? ref : null, landing: null, args: { body, replace } };
+}
+
+// A replay may follow a first try whose answer was lost: a comment of ours with this text, not older than the entry, is that first try.
+const posted = (read, { piece, at, args }) => read.comments.find((found) =>
+  found.author === AUTHOR && found.body?.trim() === args.body.trim() && (found.subtaskId ?? null) === piece && !(Date.parse(found.createdAt) < Date.parse(at)));
+
+// Line one is the comment's id, to hand back as --replace; line two the address of the card.
+export async function comment({ board, url }, entry, { replayed = false } = {}) {
+  const { card, piece, args: { body, replace } } = entry;
   let id = replace;
-  if (replace === undefined) id = await board.comment(cardRef, { author: AUTHOR, body, subtaskId: piece ? ref : undefined });
+  if (replace === undefined) id = (replayed && posted(await board.card(card), entry))?.id ?? (await board.comment(card, { author: AUTHOR, body, subtaskId: piece ?? undefined }));
   else {
-    await own(board, cardRef, ref, replace);
-    await board.editComment(cardRef, replace, body);
+    await own(board, card, piece ?? card, replace);
+    await board.editComment(card, replace, body);
   }
-  return `${id}\n${url}/tasks/${cardRef}`;
+  return `${id}\n${url}/tasks/${card}`;
 }

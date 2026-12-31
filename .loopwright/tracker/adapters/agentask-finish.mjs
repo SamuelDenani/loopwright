@@ -18,8 +18,7 @@ function sessionToFile(flag, env) {
 
 // A conversation is filed in one place, so this runs only for a piece with no session. None to file: the board's own refusal says so.
 // Answers where the board took the session from, when it did.
-async function fileSession({ ctx, board }, card, piece, flag) {
-  const wanted = sessionToFile(flag, ctx.env);
+async function fileSession({ board }, card, piece, wanted) {
   if (!wanted) return undefined;
   try {
     return await board.file(card, { ...wanted, subtaskId: piece });
@@ -36,19 +35,24 @@ const landingGone = (card, landing) =>
 
 const movedLine = (from) => `The session was moved here from ${shown(from.taskId)}${from.subtaskId ? ` (${shown(from.subtaskId)})` : ''}.`;
 
-export async function finish(env, ref, { pr, session }) {
-  const { ctx, board, url } = env;
+// Everything that GitHub and this checkout say, so that applying it later needs neither: the PR, its base and the session of this moment.
+export async function resolveFinish({ ctx }, ref, { pr, session }) {
   const pull = await readPull(ctx, pr);
   if (!pull.merged) throw new TrackerError(`PR #${pr} is not merged (${pull.url}). Merge it first, then run finish again. Nothing was written to the board.`, 1);
   const { card, piece, landing, landingRef } = locate(ctx, ref, { landing: true });
   const branch = landing ? await defaultBranch(ctx) : pull.base;
   if (branch !== pull.base) throw new TrackerError(`PR #${pr} was merged into ${pull.base}, but an RFC lands only when its PR reaches ${branch}. Nothing was written to the board.`, 1);
+  return { card, piece, landing: landingRef ?? null, args: { pr, base: pull.base, session: sessionToFile(session, ctx.env) } };
+}
+
+export async function finish(env, { card, piece, landing, args: { pr, base, session } }) {
+  const { board, url } = env;
   const read = await board.card(card);
-  if (!read.pieces.some((found) => found.id === landingRef)) throw landingGone(card, landingRef);
+  if (!read.pieces.some((found) => found.id === landing)) throw landingGone(card, landing);
   const { status } = pieceOn(read, piece);
   if (status === 'done') return `${piece} is already done, nothing to do`;
   if (status === 'abandoned') throw new TrackerError(`${piece} is abandoned: a person abandoned it on the board, so it is not closed from here. Reopen it there first, then run finish again. ${MERGE_STANDS}`, 1);
   const moved = read.sessions.some((filed) => filed.subtaskId === piece) ? undefined : await fileSession(env, card, piece, session);
   await board.editPiece(card, piece, { status: 'done' });
-  return [`${piece}: done, PR #${pr} merged into ${pull.base}`, `${url}/tasks/${card}`, ...(moved ? [movedLine(moved)] : [])].join('\n');
+  return [`${piece}: done, PR #${pr} merged into ${base}`, `${url}/tasks/${card}`, ...(moved ? [movedLine(moved)] : [])].join('\n');
 }
