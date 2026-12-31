@@ -1,6 +1,6 @@
 /** The state of an RFC's ledger, and what its merges did: items, in the form of lib/audit/map.mjs. */
 import { matcher } from '../globs.mjs';
-import { readMap } from '../map.mjs';
+import { gapItems } from './gaps.mjs';
 import { givenBy } from '../ledger/criteria.mjs';
 import { mergeFiles } from '../ledger/merge-files.mjs';
 import { pathsOf, sharedOf } from '../ledger/repo.mjs';
@@ -47,20 +47,6 @@ function outside(task, state, rfc, root) {
   ];
 }
 
-/** What the reviews said that a persona does not say: each area and text once, from the reviews that came back done and were not replaced. */
-function personaGaps(state, root) {
-  const known = (readMap(root)?.areas ?? []).map(({ id }) => id);
-  const seen = new Map();
-  for (const one of Object.values(state.dispatches)) {
-    const { answer } = one.returned ?? {};
-    if (one.role !== 'reviewer' || answer?.outcome !== 'done') continue;
-    for (const { area, what } of answer.personaGaps ?? []) if (!seen.has(`${area}\n${what}`)) seen.set(`${area}\n${what}`, { area, what: what.replace(/\.$/, ''), by: `${one.id} of #${one.task}` });
-  }
-  return [...seen.values()].map(({ area, what, by }) => (known.includes(area)
-    ? { kind: 'persona-gap', area, what: `the persona does not say: ${what} (found by the review ${by})`, fix: `loop onboard refresh ${area}` }
-    : { note: true, kind: 'persona-gap', area, what: `a review named a gap in the persona of an area that the map does not have (${what})` }));
-}
-
 /** `items` for the state of one RFC. */
 export function rfcItems({ state, torn }, rfc, root) {
   const tasks = Object.values(state.tasks);
@@ -71,7 +57,7 @@ export function rfcItems({ state, torn }, rfc, root) {
     ...tasks.flatMap((task) => unruled(task, rfc)),
     ...merged.flatMap((task) => unmet(task, state, rfc)),
     ...merged.flatMap((task) => outside(task, state, rfc, root)),
-    ...personaGaps(state, root),
+    ...gapItems(state, rfc, root),
     ...torn.map(({ line }) => ({ note: true, label: 'RFC', kind: 'ledger', area: 'ledger', what: `line ${line} of the ledger is torn and was skipped` })),
   ];
 }

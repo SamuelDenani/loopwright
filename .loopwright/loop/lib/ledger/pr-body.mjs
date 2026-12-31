@@ -9,11 +9,12 @@ export const END = '<!-- /loop pr-body -->';
 const CELL = 500;
 const MISSING = ['missing', 'missing', 'no branch review answers it'];
 
+/** A comment opener or closer is broken up, so that an agent cannot write one of the markers, or a comment that is not shown. */
+export const quiet = (text) => text.replaceAll('<!--', '<!\u200b--').replaceAll('-->', '--\u200b>');
+
 /** The way every text is written for a PR that may be public: on one line, and with the home folder as `~`. */
 function writer(home) {
   const own = home.length > 1 ? new RegExp(`${home.replace(/\/+$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-]|\\.\\w)`, 'g') : null;
-  // A comment opener or closer is broken up, so that an agent cannot write one of the markers, or a comment that is not shown.
-  const quiet = (text) => text.replaceAll('<!--', '<!\u200b--').replaceAll('-->', '--\u200b>');
   const flat = (text) => quiet(oneLine(own ? text.replace(own, '~') : text));
   const cut = (text) => (Array.from(text).length > CELL ? `${Array.from(text).slice(0, CELL - 1).join('')}…` : text);
   // A backslash before a pipe is doubled, or the escape of the pipe would eat it.
