@@ -33,6 +33,7 @@ grep -q 'loopwright:start' CLAUDE.md || { echo "FAIL: CLAUDE.md section missing"
 # when it lints the host.
 [ ! -d .loopwright/tests ] || { echo "FAIL: .loopwright/tests was vendored into the host"; exit 1; }
 grep -q -- "--ignore-pattern '.loopwright/\*\*'" .loopwright/scripts/adapters/eslint.mjs || { echo "FAIL: eslint adapter default command missing --ignore-pattern '.loopwright/**'"; exit 1; }
+node .loopwright/loop/cli.mjs commands | grep -q '^- lint: eslint' || { echo "FAIL: the loop CLI does not run in the host"; exit 1; }
 # The release workflow tags and publishes. A host that never opted in must not
 # receive it (P8), nor this repo's own release notes.
 [ ! -e .github/workflows/release.yml ] || { echo "FAIL: the release workflow was vendored into the host"; exit 1; }
@@ -56,8 +57,12 @@ git clone -q . clone
 [ "$(git -C clone config core.hooksPath)" = .githooks ] || { echo "FAIL: npm ci in a clone left the hooks off"; exit 1; }
 rm -rf clone
 
-# Idempotency: second run must not duplicate the CLAUDE.md section or gitignore lines
+# Idempotency: second run must not duplicate the CLAUDE.md section or gitignore
+# lines, and what a new version no longer ships must go.
+touch .loopwright/loop/commands/gone.mjs .loopwright/scripts/gone.mjs
 LOOPWRIGHT_SOURCE="$SOURCE" bash "$SOURCE/install.sh"
 [ "$(grep -c 'loopwright:start' CLAUDE.md)" = "1" ] || { echo "FAIL: CLAUDE.md section duplicated"; exit 1; }
 [ "$(grep -cx '\.loopwright/reports/' .gitignore)" = "1" ] || { echo "FAIL: gitignore duplicated"; exit 1; }
+[ -z "$(find .loopwright/loop .loopwright/scripts -name gone.mjs)" ] || { echo "FAIL: a file deleted upstream survived a reinstall"; exit 1; }
+[ -f .loopwright/loop/cli.mjs ] || { echo "FAIL: the reinstall lost the loop CLI"; exit 1; }
 echo "installer smoke test: PASS"

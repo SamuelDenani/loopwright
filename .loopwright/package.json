@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "typescript": "^5.7.2",
-    "jscpd": "^4.0.5"
+    "jscpd": "^4.0.5",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "vitest": "^4.1.10",

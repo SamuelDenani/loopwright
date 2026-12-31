@@ -173,7 +173,8 @@ Capability 2 is load-bearing for P10. A reviewer is read-only by being handed
 no write tools, not by being told to behave.
 
 The engine has zero coupling here: nothing under `.loopwright/scripts/`
-depends on Claude, agents, skills or sessions.
+depends on Claude, agents, skills or sessions. The dependency goes one way:
+`.loopwright/loop/` may import from it, and never the reverse.
 
 ## Classification rule
 
