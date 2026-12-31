@@ -1,14 +1,15 @@
 import { createServer } from 'node:http';
 import { addCard, addPieceTo, newBook, route } from './fake-board-routes.mjs';
 
-const NEVER_SENT = ['takeover', 'force', 'allowOpenSubtasks'];
+// A key that is never sent, and the route it is never sent to (any route when there is none).
+const NEVER_SENT = [['takeover'], ['force'], ['allowOpenSubtasks'], ['detach', '/sessions'], ['remove', '/links']];
 const CARD_PATH = /^\/api\/tasks(\/[^/]+)?$/;
 
 function violationsOf(method, path, body) {
   const found = [];
   if (method === 'DELETE') found.push(`DELETE ${path}`);
   if (body.remove === true) found.push(`remove: true in ${path}`);
-  for (const key of NEVER_SENT) if (key in body) found.push(`${key} in ${path}`);
+  for (const [key, tail] of NEVER_SENT) if (key in body && (!tail || path.endsWith(tail))) found.push(`${key} in ${path}`);
   if ('repo' in body && CARD_PATH.test(path)) found.push(`a write of a card's repo in ${path}`);
   return found;
 }

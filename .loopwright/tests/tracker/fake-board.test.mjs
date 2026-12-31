@@ -63,6 +63,8 @@ describe('fake board violations', () => {
     ['takeover', 'POST', '/api/tasks/t-1/claim', { by: 'x', takeover: true }, /takeover/],
     ['force', 'POST', '/api/tasks/t-1', { force: true }, /force/],
     ['allowOpenSubtasks', 'POST', '/api/tasks/t-1', { allowOpenSubtasks: true }, /allowOpenSubtasks/],
+    ['detach in the sessions route', 'POST', '/api/tasks/t-1/sessions', { detach: 's-1' }, /detach/],
+    ['remove in the links route', 'POST', '/api/tasks/t-1/links', { remove: 'l-1' }, /remove/],
     ['a write of repo', 'POST', '/api/tasks/t-1', { repo: 'a/b' }, /repo/],
   ];
 
