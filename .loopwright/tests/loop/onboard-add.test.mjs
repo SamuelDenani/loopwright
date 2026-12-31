@@ -2,8 +2,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MAP, mapOf, onboard, reportOf, shop, stateOf, status } from './onboard-support.mjs';
-import { PASSING, check, mappedShop, personaOf, send, sendAll } from './personas-support.mjs';
+import { MAP, mapOf, onboard, shop } from './onboard-support.mjs';
+import { check, mappedShop, sendAll } from './personas-support.mjs';
 import { git, writeFiles } from './support.mjs';
 
 const BILLING = { 'src/billing/invoice.ts': 'export const invoice = 1;\n', 'src/billing/tax.ts': 'export const tax = 2;\n' };

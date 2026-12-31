@@ -3,7 +3,6 @@ import { checkBrief } from '../../loop/lib/brief.mjs';
 import { MAP, TRACKED, briefOf, problemsOf, promptFor, without } from './brief-support.mjs';
 
 const check = (input) => checkBrief(input, { map: MAP, tracked: TRACKED });
-const STEP = { n: 2, of: 3, text: 'Take the card off the total.' };
 const FINDING = 'TestTotal fails with a gift card';
 const CAUSE = { at: 'src/checkout/totals.ts:12', what: 'The card is taken off twice.' };
 const asFix = (fields) => ({ ...without(briefOf('coder'), 'step'), fix: 'Take the card off once.', ...fields });

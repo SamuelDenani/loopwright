@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { appendFileSync } from 'node:fs';
 import { callLoop, makeRepo } from './support.mjs';
 import { ledgerFile } from './ledger-support.mjs';
-import { LEDGER, T, back, coder, fresh, written } from './ledger-written.mjs';
+import { LEDGER, T, fresh, written } from './ledger-written.mjs';
 
 describe('loop status after the session that wrote the ledger is gone (A6)', () => {
   it('says who is on what, in which area, since when, and how many rounds', () => {

@@ -28,14 +28,14 @@ describe('the four outcomes', () => {
   });
 
   it.each(missing)('%s from a %s without %s is refused, naming it', (outcome, role, field) => {
-    const { [field]: _gone, ...without } = complete(outcome, role);
+    const without = Object.fromEntries(Object.entries(complete(outcome, role)).filter(([key]) => key !== field));
     const what = whatOf(readAnswer(message(without), role));
     expect(what).toHaveLength(1);
     expect(what[0]).toContain(field === 'outcome' ? 'outcome must be one of' : `answer.${field}`);
   });
 
   it('may leave out where outside work belongs, when no area owns it', () => {
-    const { belongsTo: _, ...value } = OTHERS['outside-scope'];
+    const value = Object.fromEntries(Object.entries(OTHERS['outside-scope']).filter(([key]) => key !== 'belongsTo'));
     expect(readAnswer(message(value), 'coder').problems).toEqual([]);
   });
 

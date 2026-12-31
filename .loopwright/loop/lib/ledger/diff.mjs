@@ -1,4 +1,6 @@
 /** The files that a branch changed, as the real diff says it, for the commands that must not trust a brief's list of paths. */
+import { readFileSync } from 'node:fs';
+import { isAbsolute, join } from 'node:path';
 import { git } from './git.mjs';
 
 const exists = (root, name) => git(root, ['rev-parse', '--verify', '-q', `${name}^{commit}`]) !== null;
@@ -57,6 +59,18 @@ export function changedBy(root, commit) {
   const changed = git(root, ['show', '--first-parent', '-m', '--format=', '--name-status', '-M', '-z', commit]);
   if (changed === null) throw new Error(`git could not tell what ${commit} changed`);
   return [...new Set(namesIn(fields(changed)))].sort();
+}
+
+/** Whether a shallow clone starts at this commit: git shows such a commit as adding the whole tree, and the clone cannot tell what it changed. */
+export function isShallowEdge(root, commit) {
+  const full = git(root, ['rev-parse', '--verify', '-q', `${commit}^{commit}`]);
+  const file = git(root, ['rev-parse', '--git-path', 'shallow']);
+  if (full === null || file === null) return false;
+  try {
+    return readFileSync(isAbsolute(file) ? file : join(root, file), 'utf8').split('\n').includes(full);
+  } catch {
+    return false;
+  }
 }
 
 /** How many parents the commit has: a merge commit has two, a squash or a rebase tip one. */
