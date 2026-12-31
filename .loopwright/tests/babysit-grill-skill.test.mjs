@@ -91,9 +91,15 @@ describe('/grill-rfc drafts', () => {
   });
 });
 
+describe('the wave that /grill-rfc shows', () => {
+  it('says what loop.maxParallel is when the config has no such key or no file', () => {
+    expect(flat(GRILL)).toMatch(/`loop\.maxParallel` of `\.loopwright\/config\.json` start together \(3, with no such key or no file\)/);
+  });
+});
+
 describe('the size of the skills', () => {
-  // The words each skill had before #54 moved them onto the CLI, and what #55 added for the investigator, after it cut what a command holds. #56 raised babysit-pr from 1489 to 1570 (+81) and execute-issue from 2140 to 2150 (+10): the files of a merge, and the audit at the end of an RFC. No rule of #54 was cut to pay for it. Lines only measure the wrapping.
-  it.each([[EXECUTE, 2150], [BABYSIT, 1570], [GRILL, 2824]])('%s has fewer than %i words', (file, before) => {
+  // The words each skill had before #54 moved them onto the CLI, and what #55 added for the investigator, after it cut what a command holds. #56 raised babysit-pr from 1489 to 1570 (+81) and execute-issue from 2140 to 2150 (+10): the files of a merge, and the audit at the end of an RFC. No rule of #54 was cut to pay for it. #33 put back the rules of #54 that its debts had cut (the native task, the coordinator that plays every lead, what waits and for what), and added the fetch before a diff against the base and the Paths field of the form: execute-issue 2150 to 2190 (+40, it is 2183). Lines only measure the wrapping.
+  it.each([[EXECUTE, 2190], [BABYSIT, 1570], [GRILL, 2824]])('%s has fewer than %i words', (file, before) => {
     expect(read(file).split(/\s+/).filter(Boolean).length).toBeLessThan(before);
   });
 });

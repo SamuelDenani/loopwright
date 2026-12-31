@@ -64,7 +64,7 @@ describe('/execute-issue when a task does not go straight', () => {
   });
 
   it('reviews the branch against the base with the coder dispatches that came back done, and stops at five rounds with a draft', () => {
-    expect(section(8)).toMatch(/`diff` as `git diff <base>\.\.\.HEAD`, `reviews` the ids of the task's coder dispatches that came back done/);
+    expect(section(8)).toMatch(/`diff` as `git diff <ref>\.\.\.HEAD`, `<ref>` being the one that `paths --diff` says it changed against, `reviews` the ids of the task's coder dispatches that came back done/);
     expect(section(8)).toMatch(/Five rounds at most, as in section 7: at the cap the PR stays a draft and the person gets the open findings/);
   });
 
@@ -116,6 +116,10 @@ describe('/grill-rfc drafts and look-ups', () => {
 describe('the agents, with what the prompt now carries', () => {
   it('has the reviewer know the step text, the rulings and the base branch that its prompt ends with', () => {
     expect(flat('.claude/agents/reviewer.md')).toMatch(/for a step review, the text of the step that each reviewed dispatch did; for a branch review, the rulings on the task/);
+  });
+
+  it('has the reviewer of a branch check each thing that the coders and the step reviews did not check, or repeat it in its own `notChecked`', () => {
+    expect(flat('.claude/agents/reviewer.md')).toMatch(/and what the coders and the step reviews did not check: check each one, or repeat it in your own `notChecked`/);
   });
 
   it('has the coder ask for one json block, and name where the ledger records come: after the brief, before how to answer', () => {

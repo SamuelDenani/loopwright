@@ -61,7 +61,7 @@ describe('a brief with a gap', () => {
   });
 
   it('is refused for a file to read first that is not there, and for a path that is not a file or a folder', () => {
-    expect(problemsOf(check(briefOf('coder', { readFirst: ['docs/none.md'] })))).toEqual(['brief.readFirst[0]: docs/none.md does not exist']);
+    expect(problemsOf(check(briefOf('coder', { readFirst: ['docs/none.md'] })))).toEqual(['brief.readFirst[0]: docs/none.md does not exist in this folder: a brief is made in the worktree of its task']);
     expect(problemsOf(check(briefOf('coder', { paths: ['src/*.ts'] })))[0]).toMatch(/^brief\.paths\[0\]: src\/\*\.ts/);
   });
 });

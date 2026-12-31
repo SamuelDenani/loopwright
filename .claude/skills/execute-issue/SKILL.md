@@ -85,7 +85,7 @@ Resuming, in a fresh session or after a compaction:
 ## 2. Register the tasks
 
 Skip when `status` lists every open sub-issue. Otherwise record the approved set
-that `/grill-rfc` wrote: `paths` from the `Paths:` line (each path
+that `/grill-rfc` wrote: `paths` from the `Paths:` line or the Paths field of the form (each path
 in backticks, which come off), `criteria` from the `**A<n>**` lines, `blockedBy`
 from the native edges.
 
@@ -111,7 +111,7 @@ A sub-issue that is already closed (a blocker too) is registered, then recorded
 with `node .loopwright/loop/cli.mjs ledger merged --rfc <RFC> --input <file>`
 (`{ "task", "pr", "commit", "files" }`, found with
 `gh pr list --state merged --search "#<N>" --json number,mergeCommit`; `commit` is
-`mergeCommit.oid`, `files` as /babysit-pr rule 1), so that what it blocks is free. `/execute-issue <task>` with no
+`mergeCommit.oid`, `files` as /babysit-pr rule 1), to free what it blocks. `/execute-issue <task>` with no
 ledger registers that task alone, under its RFC; if a blocker of it is open,
 stop and report; never leave an edge out to get past a refusal.
 
@@ -126,9 +126,10 @@ for what. A task that waits starts only with the person's own words, recorded
 with `node .loopwright/loop/cli.mjs ledger force --rfc <RFC> --input <file>`
 (`{ "task", "over", "said" }`); never write them for them.
 
-For each task that starts, make its worktree and start its lead with the task,
-RFC and base. Keep a native task (TaskCreate) per task and step for the
-person's view; `status` is the record.
+For each task that starts, make its worktree, in a folder that this session may
+use (`/add-dir` when it is outside, or the coders come back `blocked`), and start its
+lead with the task, RFC and base. Keep a native task (TaskCreate) per task and step
+for the person's view; `status` is the record.
 
 ```bash
 git fetch origin
@@ -159,8 +160,8 @@ node .loopwright/loop/cli.mjs ledger dispatch --rfc <RFC> --input <brief file>
 ```
 
 - Exit 0: it prints `id`, `prompt`, `model` and `label`. Open the generic agent of
-  the role (`planner`, `coder`, `investigator` or `reviewer`) with the text of the prompt file,
-  whole, as its prompt, that `model`, and that `label` as its description.
+  the role (`planner`, `coder`, `investigator` or `reviewer`) with that `model` and `label`,
+  and tell it to read the prompt file and follow it: never paste the text.
 - A coder's cause goes in `investigation`, the id of an investigation of this task
   that came back `done` (the prompt carries what it found), or, when plain, in
   `cause`, never both. `finding` is defined in section 7 step 4.
@@ -187,8 +188,8 @@ stops and the person is told which dispatch and lines.
 - `outside-scope`: the work goes to the task that owns it, never into this one in
   silence. Record a ruling on this task that says where, and comment on the
   issue of the owner (`gh issue comment`); with no owner, tell the person.
-- `blocked`: what it waits for is on the ledger, and the task stops there until
-  that is there and a ruling says so.
+- `blocked`: the task stops until what it waits for is on the ledger and a ruling
+  says so.
 
 ## 6. Plan
 
@@ -235,18 +236,19 @@ With a gate, run
 and fix with a `fix` coder as in section 7 until it is green. With none, `commands` says so.
 
 ```bash
+git fetch origin
 node .loopwright/loop/cli.mjs paths --rfc <RFC> --task <N> --diff
 node .loopwright/loop/cli.mjs ready --rfc <RFC> --task <N>
 ```
 
 - `paths --diff` exit 1: the branch collides with a task. It waits, updates onto
-  the merged base (`git fetch origin`, `git merge origin/<base>`), regenerates what
+  the merged base (`git fetch origin`, then `git merge origin/<base>`), regenerates what
   the lines say to regenerate, and is reviewed again.
 - `ready` names each area that the diff touches and has no review of this commit,
   `rest` too. The task's own spec (`docs/specs/issue-<N>.md`) is no area's file:
   nobody reviews it, and each reviewer reads it (`readFirst`). Dispatch one
   **reviewer** per area at once, each with `scope: branch`, `area`,
-  `diff` as `git diff <base>...HEAD`, `reviews` the ids of the task's coder
+  `diff` as `git diff <ref>...HEAD`, `<ref>` being the one that `paths --diff` says it changed against, `reviews` the ids of the task's coder
   dispatches that came back done, and the paths of that area in the diff.
   Together they answer every criterion: give each its part.
 - Findings: ONE coder dispatch for the whole list, a `finding` for each as in
@@ -274,4 +276,4 @@ branch) and the block that `pr-body` prints, markers included. Nothing merges he
 ## 10. Start babysitting
 
 Invoke the `loop` skill with `/babysit-pr <pr-number>`, with no interval, and
-report the PR, the base, the gate, and what waits and for what.
+report the PR, the base, the gate and what waits and for what.

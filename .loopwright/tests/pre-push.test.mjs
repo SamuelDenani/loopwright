@@ -103,7 +103,8 @@ describe('pre-push hook', { timeout: 30_000 }, () => {
 
   it('does nothing in a repo whose config has no verdict section', () => {
     const path = join(host, '.loopwright/config.json');
-    const { verdict: _verdict, ...older } = JSON.parse(readFileSync(path, 'utf8'));
+    const older = JSON.parse(readFileSync(path, 'utf8'));
+    delete older.verdict;
     writeFileSync(path, JSON.stringify(older, null, 2));
     const sha = commit('src/a.mjs', 'export const a = 1;\n');
     expect(git('push', '-q', 'origin', 'task').status).toBe(0);

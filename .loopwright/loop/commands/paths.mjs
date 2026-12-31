@@ -1,7 +1,7 @@
 /** `loop paths --rfc <N> --task <id> [--diff] [--json]`: the paths of a task set against what runs, and in its worktree against the real diff. */
 import { takeFlag, usage } from '../lib/onboard-io.mjs';
 import { refused } from '../lib/refusal.mjs';
-import { changedFiles, changedOnBase } from '../lib/ledger/diff.mjs';
+import { changedFiles, changedOnBase, refOf } from '../lib/ledger/diff.mjs';
 import { judgeDiff } from '../lib/ledger/diff-judge.mjs';
 import { checkPlan } from '../lib/ledger/paths-check.mjs';
 import { pendingOf } from '../lib/ledger/pending.mjs';
@@ -28,7 +28,7 @@ function diffOf(ctx, { own, found, running, ledgers, shared, forces }) {
   const merged = mergedOf(ledgers).filter(({ id }) => id !== found.task);
   const others = [...running.map((one) => ({ ...one, status: 'running', sharedChanged: [] })), ...pendingOf(ctx.root, merged, shared)];
   const judged = judgeDiff({ id: found.task, changed, paths: found.paths, shared, others, forces, baseChanged: changedOnBase(ctx.root, own.state.base), order: found.order });
-  return { judged, base: own.state.base, changed };
+  return { judged, base: own.state.base, ref: refOf(ctx.root, own.state.base), changed };
 }
 
 /** The ledgers, the ledger of the RFC and the task, or `{ problems }`. */
@@ -48,7 +48,7 @@ function check(args, ctx, { ledgers, own, task }) {
   const running = runningOf(ledgers).filter(({ id }) => id !== task.id);
   const found = checkPlan({ rfc: args.rfc, task, state: own.state, running, shared, forces });
   const real = args.diff ? diffOf(ctx, { own, found, running, ledgers, shared, forces }) : null;
-  const more = real && diffLines(real.judged, { base: real.base, files: real.changed.length, own: args.rfc, id: found.task });
+  const more = real && diffLines(real.judged, { base: real.ref, files: real.changed.length, own: args.rfc, id: found.task });
   const problems = [...clashProblems(found, args.rfc), ...(more?.problems ?? [])];
   const goes = [...goesLines(found, args.rfc), ...(more?.goes ?? [])];
   const lines = [...planLines(found), ...(more?.lines ?? []), ...goes, ...(problems.length === 0 ? [`Nothing ${goes.length > 0 ? 'else ' : ''}collides with what runs.`] : [])];
@@ -62,6 +62,6 @@ export function run(argv, ctx) {
   if (facts.problems) return refused(facts.problems);
   const { found, lines, problems, real } = check(args, ctx, facts);
   const code = problems.length === 0 ? 0 : 1;
-  if (args.json) return { code, out: JSON.stringify({ ...found, ok: code === 0, ...(real ? { diff: { base: real.base, changed: real.changed, ...real.judged } } : {}) }) };
+  if (args.json) return { code, out: JSON.stringify({ ...found, ok: code === 0, ...(real ? { diff: { base: real.base, ref: real.ref, changed: real.changed, ...real.judged } } : {}) }) };
   return { code, out: [...lines, ...problems.map(({ rule, what }) => `REFUSED ${rule}: ${what}`), ...tornNotes(facts.ledgers)].join('\n') };
 }

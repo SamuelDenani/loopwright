@@ -28,7 +28,9 @@ function writeHost(host) {
   mkdirSync(join(host, 'src'), { recursive: true });
   cpSync(join(REPO, '.githooks'), join(host, '.githooks'), { recursive: true });
   cpSync(join(ENGINE, 'scripts'), join(host, '.loopwright/scripts'), { recursive: true });
-  const { dependencies: _d, devDependencies: _v, ...engine } = JSON.parse(readFileSync(join(ENGINE, 'package.json'), 'utf8'));
+  const engine = JSON.parse(readFileSync(join(ENGINE, 'package.json'), 'utf8'));
+  delete engine.dependencies;
+  delete engine.devDependencies;
   const config = JSON.parse(readFileSync(join(ENGINE, 'config.default.json'), 'utf8'));
   for (const name of ['typecheck', 'lint', 'tests', 'audit', 'duplication']) config.collectors[name] = { adapter: 'unconfigured' };
   const files = {

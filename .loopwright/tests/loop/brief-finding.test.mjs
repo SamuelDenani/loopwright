@@ -3,7 +3,6 @@ import { checkBrief } from '../../loop/lib/brief.mjs';
 import { MAP, TRACKED, briefOf, problemsOf, promptFor, without } from './brief-support.mjs';
 
 const check = (input) => checkBrief(input, { map: MAP, tracked: TRACKED });
-const STEP = { n: 2, of: 3, text: 'Take the card off the total.' };
 const FINDING = 'TestTotal fails with a gift card';
 const CAUSE = { at: 'src/checkout/totals.ts:12', what: 'The card is taken off twice.' };
 const asFix = (fields) => ({ ...without(briefOf('coder'), 'step'), fix: 'Take the card off once.', ...fields });
@@ -50,6 +49,19 @@ describe('the cause of a coder brief', () => {
 
   it('is no field of another role', () => {
     expect(problemsOf(check(briefOf('investigator', { finding: FINDING, cause: CAUSE })))).toEqual(['brief: unknown field "finding"', 'brief: unknown field "cause"']);
+  });
+});
+
+describe('a finding or a cause with no letter or digit', () => {
+  it.each(['...', ' - ', '?!'])('is refused, since it says nothing and would match every other such line: %j', (what) => {
+    const says = `has no letter or digit: it says nothing`;
+    expect(problemsOf(check(asFix({ finding: what })))).toEqual([`brief.finding ${says}`]);
+    expect(problemsOf(check(asFix({ finding: [FINDING, what] })))).toEqual([`brief.finding[1] ${says}`]);
+    expect(problemsOf(check(asFix({ finding: FINDING, cause: { at: CAUSE.at, what } })))).toEqual([`brief.cause.what ${says}`]);
+  });
+
+  it('is kept when it has a digit or a letter of any script', () => {
+    expect(check(asFix({ finding: ['404', 'falha: 総額'] }))).toMatchObject({ problems: [] });
   });
 });
 

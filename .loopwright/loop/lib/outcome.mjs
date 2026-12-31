@@ -38,7 +38,9 @@ export function readAnswer(message, role) {
   const blocks = all.filter(({ language }) => language === 'json').map(({ body }) => body);
   if (blocks.length !== 1) {
     const found = blocks.length === 0 ? 'none' : String(blocks.length);
-    return { problems: problemsOf([`the answer holds exactly one json block, fenced as \`\`\`json, and this has ${found}`]) };
+    // A fence of four spaces of indent or more, as in a nested list, is code to Markdown: say so when that is what hides it.
+    const indented = blocks.length === 0 && /^(?: {4,}| {0,3}\t[ \t]*)(?:`{3,}|~{3,})[ \t]*json\b/im.test(message) ? '. A fence indented by 4 spaces or more, or by a tab, is code: put it at the start of the line' : '';
+    return { problems: problemsOf([`the answer holds exactly one json block, fenced as \`\`\`json, and this has ${found}${indented}`]) };
   }
   try {
     return checkOutcome(JSON.parse(blocks[0]), role);

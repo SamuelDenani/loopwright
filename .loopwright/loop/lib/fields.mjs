@@ -17,12 +17,21 @@ export const BREAKS = new RegExp(`\\r\\n|[${BREAK_SET}]`, 'g');
 export const oneLine = (text) => String(text).replace(new RegExp(`\\s*(?:\\r\\n|[${BREAK_SET}])+\\s*`, 'g'), ' ').trim();
 /** What makes two lines the same finding or the same cause: the case, the spacing, the form of a letter, and a stop at the end do not. */
 export const squash = (text) => text.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').replace(/[\s.,;:!?]+$/, '').trim();
+const EDGE = new RegExp(`^[\\s${BREAK_SET}]+|[\\s${BREAK_SET}]+$`, 'g');
 export const hasBreak = (text) => BREAK.test(text);
 /** Text that is one line in whatever prints it: a break in it could start a part of the prompt. A break at its start or end is trimmed with the spaces. */
 export const line = (value, where) => {
-  if (typeof value === 'string' && hasBreak(value.trim())) return no(`${where} must be one line`);
-  return text(value, where);
+  const trimmed = typeof value === 'string' ? value.replace(EDGE, '') : value;
+  return typeof trimmed === 'string' && hasBreak(trimmed) ? no(`${where} must be one line`) : text(trimmed, where);
 };
+const WORD = /[\p{L}\p{N}]/u;
+/** A check that also needs a letter or a digit in what it keeps: "..." says nothing, and by `squash` it is every other such line. */
+const withWords = (check) => (value, where) => {
+  const found = check(value, where);
+  return found.errors.length === 0 && !WORD.test(found.value) ? no(`${where} has no letter or digit: it says nothing`) : found;
+};
+export const statement = withWords(line);
+export const words = withWords(text);
 /** Text that may have lines, with the same line ending everywhere. */
 export const lines = (value, where) => {
   const checked = text(value, where);
@@ -30,8 +39,8 @@ export const lines = (value, where) => {
 };
 /** One line, or a list of at least one, none twice by `squash`. */
 export function lineOrLines(value, where) {
-  if (!Array.isArray(value)) return line(value, where);
-  const checked = listOf(line, 1)(value, where);
+  if (!Array.isArray(value)) return statement(value, where);
+  const checked = listOf(statement, 1)(value, where);
   if (checked.errors.length > 0) return checked;
   const keys = checked.value.map(squash);
   const twice = [...new Set(checked.value.filter((_, at) => keys.indexOf(keys[at]) !== at))];

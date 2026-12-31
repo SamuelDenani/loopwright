@@ -1,5 +1,5 @@
 /** What a `done` answer carries, for each role: the part that every role has, and the part of its own. */
-import { flag, listOf, objectOf, oneOf, text } from './fields.mjs';
+import { flag, listOf, objectOf, oneOf, text, words } from './fields.mjs';
 import { normalise } from './globs.mjs';
 
 const path = (value, where) => {
@@ -28,7 +28,7 @@ export const DONE = {
     rule: 'The verdict is "approved" or "changes". Every criterion of the brief gets an entry, once each, and none that is not in the brief. "approved" needs every one met; "changes" needs a finding or a criterion that is not met. personaGaps is optional: each { "area", "what" } names a persona and what it does not say that would have changed what you found.',
   },
   investigator: {
-    shape: { cause: objectOf({ at: text, what: text }), reproduced: flag, ruledOut: listOf(RULED_OUT, 1) },
+    shape: { cause: objectOf({ at: text, what: words }), reproduced: flag, ruledOut: listOf(RULED_OUT, 1) },
     example: { cause: { at: '<file:line>', what: '<what is wrong there>' }, reproduced: true, ruledOut: [{ alternative: '<what else it could be>', check: '<how you ruled it out>' }] },
     rule: 'reproduced has to be true: what you cannot reproduce comes back blocked, with waitsFor saying what it waits for. ruledOut is each alternative you checked and how.',
   },
