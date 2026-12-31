@@ -24,7 +24,7 @@ export function workerState({ answered, row, listRead, openedAt, askedAt, now })
   return now - since < GRACE_MS ? 'working' : 'silent';
 }
 
-const run = (command, { dispatch, rfc }) => `node .loopwright/loop/cli.mjs ${command.replace('<d>', dispatch).replace('<n>', rfc)}`;
+const run = (command, { dispatch, rfc }) => `node .loopwright/loop/cli.mjs ${command.replaceAll('<d>', dispatch).replaceAll('<n>', rfc)}`;
 
 /** The line that tells the leader what to do about `state`, as the command to run. `asked`: it was already asked once. */
 export function nextStep(state, { dispatch, rfc, session, asked = false }) {
