@@ -1,0 +1,67 @@
+import { parseArgs } from 'node:util';
+import { readFileSync } from 'node:fs';
+import { TrackerError } from './errors.mjs';
+import { parseRef } from './refs.mjs';
+import { adapterFor } from './adapter.mjs';
+import { readSettings, resolveSettings } from './settings.mjs';
+
+const camel = (name) => name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
+
+function usageLine(name, positionals, options) {
+  const flags = Object.entries(options).map(([key, option]) => (option.required ? `--${key} <${key}>` : `[--${key} <${key}>]`));
+  return ['Usage: tracker', name, ...positionals.map((positional) => `<${positional}>`), ...flags].join(' ');
+}
+
+function readBody(path, problem) {
+  let text;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (error) {
+    throw problem(`cannot read ${path} (${error.code ?? error.message}). Check the path.`);
+  }
+  if (!text.trim()) throw problem(`${path} is empty. Write the text there first.`);
+  return text;
+}
+
+// Parses and validates; every failure is exit 2 with the usage line. `options` is { name: { required, multiple } }, all text.
+function parse(argv, { positionals, options }, problem) {
+  let parsed;
+  try {
+    const defs = Object.fromEntries(Object.entries(options).map(([key, { multiple }]) => [key, { type: 'string', multiple: Boolean(multiple) }]));
+    parsed = parseArgs({ args: argv, options: defs, strict: true, allowPositionals: true });
+  } catch (error) {
+    throw problem(error.message);
+  }
+  if (parsed.positionals.length !== positionals.length) throw problem(`expected ${positionals.length} argument(s), got ${parsed.positionals.length}`);
+  const values = { ...parsed.values };
+  for (const [key, { required, multiple }] of Object.entries(options)) {
+    if (multiple) values[key] ??= [];
+    else if (required && !values[key]?.trim()) throw problem(`--${key} is required`);
+  }
+  return { values, args: parsed.positionals };
+}
+
+// A command only parses, picks the adapter and prints. `check(values, tracker)` returns a problem text, or nothing.
+export function defineCommand({ name, summary, positionals = [], options = {}, check = () => undefined, act }) {
+  const byRef = positionals.length > 0;
+  const spec = { positionals, options: byRef ? options : { ...options, tracker: {} } };
+  const usage = usageLine(name, positionals, spec.options);
+  const problem = (text) => new TrackerError(`${name}: ${text}\n${usage}`);
+
+  async function run(argv, ctx) {
+    const { values, args } = parse(argv, spec, problem);
+    let target;
+    try {
+      target = byRef ? parseRef(args[0]) : { tracker: resolveSettings({ ...readSettings(ctx), flag: values.tracker }).provider };
+    } catch (error) {
+      throw error.code === 2 && byRef ? problem(error.message) : error;
+    }
+    const found = check(values, target.tracker);
+    if (found) throw problem(found);
+    if ('body-file' in options) values.body = readBody(values['body-file'], problem);
+    const input = Object.fromEntries(Object.entries({ ...values, ref: target.ref }).map(([key, value]) => [camel(key), value]));
+    const result = await act(adapterFor(target.tracker, ctx), input);
+    return { code: 0, out: typeof result === 'string' ? result : JSON.stringify(result, null, 2) };
+  }
+  return { summary, run };
+}
