@@ -53,6 +53,11 @@ jobs:
       - name: Enable corepack
         run: corepack enable
 
+      # Run by the Node the runner comes with. It only reads the project's files.
+      - name: Choose the Node version
+        id: node
+        run: node .loopwright/scripts/node-version.mjs
+
       # cache: npm with a two-path cache-dependency-path stays valid even on a
       # host with no package-lock.json (e.g. a yarn/pnpm project): the second
       # path, .loopwright/package-lock.json, is always vendored and always
@@ -61,11 +66,14 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ steps.node.outputs.version }}
           cache: npm
           cache-dependency-path: |
             package-lock.json
             .loopwright/package-lock.json
+
+      - name: Check the Node version
+        run: node .loopwright/scripts/node-version.mjs --check
 
       # The collectors run the host's own binaries out of node_modules/.bin, so
       # this step is what makes them resolve at all. Skipping it does not fail

@@ -165,6 +165,27 @@ The pushed commit is first uploaded to `refs/loopwright/gate`, because GitHub
 refuses a status on a commit it does not have and a hook runs before the push.
 The ref is overwritten each time and can be deleted at any moment.
 
+## Which Node CI runs on
+
+The version the project declares, from the first of these that names one:
+`.nvmrc`, `.node-version`, then `volta.node`, `devEngines.runtime` or
+`engines.node` in `package.json`. A project that declares none gets 22. A range
+such as `>=20` gets the newest version on the runner that fits it; to pin one,
+add a `.nvmrc`. The step `Choose the Node version` logs the choice.
+
+The engine needs Node 20.11 or newer. When the project's version is older, the
+job stops at `Check the Node version` and says which file asked for it.
+
+A workflow installed before this existed runs on 22 whatever the project says.
+`install.sh` does not overwrite it, so replace it from a clean branch, and read
+the diff to put back what you had changed in it:
+
+```bash
+rm .github/workflows/quality-gate.yml
+curl -fsSL https://raw.githubusercontent.com/SamuelDenani/loopwright/main/install.sh | bash
+git diff
+```
+
 ## Baselines
 
 `.loopwright/baseline.json` is the ratchet. It is committed, and every PR is scored

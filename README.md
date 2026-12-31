@@ -127,7 +127,8 @@ and the engine resolves them from your `node_modules/.bin` — never through
 `npx`, which falls back to the registry and will happily download an unrelated
 package of the same name when your dependencies aren't installed. The CI
 workflow installs host dependencies with whichever package manager your lockfile
-names.
+names, on the Node version your project declares (`.nvmrc`, `.node-version` or
+`package.json`).
 
 `audit` is the one collector that is npm-only: `pnpm audit --json` and
 `yarn npm audit` emit a different report shape than `npm-audit` parses, so on a
