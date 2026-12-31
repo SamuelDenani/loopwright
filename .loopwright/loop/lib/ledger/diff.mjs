@@ -23,16 +23,30 @@ function namesIn(tokens) {
   return names;
 }
 
+/** `{ ref, mergeBase }`: the ref that `base` is here, and where the branch left it. */
+function spanOf(root, base) {
+  const ref = refOf(root, base);
+  const mergeBase = git(root, ['merge-base', 'HEAD', ref]);
+  if (mergeBase === null) throw new Error(`HEAD and ${ref} have no commit in common`);
+  return { ref, mergeBase };
+}
+
 /**
  * The paths that differ between the merge base with `base` and the folder now, sorted: committed
  * or not, and a rename gives both names. A file that git does not know yet counts too.
  */
 export function changedFiles(root, base) {
-  const ref = refOf(root, base);
-  const mergeBase = git(root, ['merge-base', 'HEAD', ref]);
-  if (mergeBase === null) throw new Error(`HEAD and ${ref} have no commit in common`);
+  const { ref, mergeBase } = spanOf(root, base);
   const changed = git(root, ['diff', '--name-status', '-M', '-z', mergeBase]);
   const unknown = git(root, ['ls-files', '-z', '--others', '--exclude-standard']);
   if (changed === null || unknown === null) throw new Error(`git could not tell what changed since ${ref}`);
   return [...new Set([...namesIn(fields(changed)), ...fields(unknown)])].sort();
+}
+
+/** The paths that `base`, as it is resolved here, changed since the branch left it: what the branch has not got yet. */
+export function changedOnBase(root, base) {
+  const { ref, mergeBase } = spanOf(root, base);
+  const changed = git(root, ['diff', '--name-status', '-M', '-z', mergeBase, ref]);
+  if (changed === null) throw new Error(`git could not tell what ${ref} changed`);
+  return [...new Set(namesIn(fields(changed)))].sort();
 }

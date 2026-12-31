@@ -35,6 +35,15 @@ function ruling(args, ctx) {
   });
 }
 
+/** A force over a task that this RFC does not know is recorded, and says so: it counts only for a task of another RFC. */
+function force(args, ctx) {
+  return withBody('force', args, ctx, (state, value) => {
+    const made = checked(state, { type: 'force', at: ctx.now.toISOString(), ...value });
+    if (!made.event || state.tasks[value.over]?.registered) return made;
+    return { ...made, notes: [`NOTE force: task #${value.over} is not registered in this RFC. It counts only if it is a task of another RFC of this repo.`] };
+  });
+}
+
 const plain = (type, ctx) => (state, value) => checked(state, { type, at: ctx.now.toISOString(), ...value });
 
 /** `base`: the one that the body gives, else the one that the ledger has, else the default branch of origin. */
@@ -66,7 +75,7 @@ export const make = {
   tasks,
   return: giveBack,
   ruling,
-  force: (args, ctx) => withBody('force', args, ctx, plain('force', ctx)),
+  force,
   merged: (args, ctx) => withBody('merged', args, ctx, plain('merged', ctx)),
   closed: (args, ctx) => withBody('closed', args, ctx, plain('closed', ctx)),
 };
