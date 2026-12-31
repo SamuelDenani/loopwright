@@ -46,24 +46,58 @@ export function normalise(input) {
 
 const inside = (path, folder) => folder === '' || path.startsWith(`${folder}/`);
 
-/** A test for "is this file covered", for a list of paths, that parses each path once. */
-export function matcher(globs) {
-  const parsed = globs.map(parse);
+/** Whether a path can be written as an area path at all, so that a caller can leave one out instead of stopping. */
+export function spells(path) {
+  try {
+    parse(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * `file => owner`, for paths that belong to owners: `[[owner, [path, ...]], ...]`.
+ * A file is looked up by its folders, nearest first, so that a survey of a
+ * large repo is not each file against each path. A file nobody has is undefined.
+ */
+export function ownerIndex(entries) {
+  const trees = new Map();
+  const files = new Map();
+  for (const [owner, globs] of entries) {
+    for (const { dir, tree } of globs.map(parse)) {
+      const table = tree ? trees : files;
+      if (!table.has(dir)) table.set(dir, owner);
+    }
+  }
   return (file) => {
     const path = file.normalize('NFC');
-    return parsed.some(({ dir, tree }) => (tree ? inside(path, dir) : path === dir));
+    if (files.has(path)) return files.get(path);
+    for (let end = path.lastIndexOf('/'); end > 0; end = path.lastIndexOf('/', end - 1)) {
+      if (trees.has(path.slice(0, end))) return trees.get(path.slice(0, end));
+    }
+    return trees.get('');
   };
+}
+
+/** A test for "is this file covered", for a list of paths. */
+export function matcher(globs) {
+  const ownerOf = ownerIndex([[true, globs]]);
+  return (file) => ownerOf(file) === true;
 }
 
 export const matches = (glob, file) => matcher([glob])(file);
 
+const fold = (text) => text.toUpperCase().toLowerCase();
+
 /**
  * Whether two paths can cover the same file. Conservative: names are compared
  * without regard to case, because a case-insensitive disk would make
- * `src/Auth` and `src/auth` one folder.
+ * `src/Auth` and `src/auth` one folder. Folding goes through the capital, so
+ * that `\u017f` and `s`, or `\u03c2` and `\u03c3`, are the same letter.
  */
 export function overlaps(a, b) {
-  const [first, second] = [parse(a), parse(b)].map(({ dir, tree }) => ({ dir: dir.toLowerCase(), tree }));
+  const [first, second] = [parse(a), parse(b)].map(({ dir, tree }) => ({ dir: fold(dir), tree }));
   if (first.tree && second.tree) return first.dir === second.dir || inside(first.dir, second.dir) || inside(second.dir, first.dir);
   if (first.tree) return inside(second.dir, first.dir);
   if (second.tree) return inside(first.dir, second.dir);

@@ -49,14 +49,6 @@ describe('a command file', () => {
     expect(await runLoop(['broken'], {}, dir)).toEqual({ code: 2, out: 'loop broken could not run: no such file' });
   });
 
-  it.each([['nothing', ''], ['a string', '"done"'], ['a result with no code', '{ out: "x" }'], ['a result with no out', '{ code: 0 }']])(
-    'that returns %s could not run, which is 2 and not a refusal',
-    async (_, value) => {
-      const dir = folderWith('vague', `export const summary = "Vague.";\nexport const run = () => ${value === '' ? 'undefined' : value};\n`);
-      expect(await runLoop(['vague'], {}, dir)).toEqual({ code: 2, out: 'loop vague could not run: it returned no { code, out }' });
-    },
-  );
-
   it('that needs a package nobody installed says how to install it', async () => {
     const dir = folderWith('needs', 'import "lw-no-such-package";\nexport const summary = "Needs one.";\nexport const run = () => ({ code: 0, out: "" });\n');
     const { code, out } = await runLoop(['needs'], {}, dir);
@@ -82,4 +74,15 @@ describe('a command file', () => {
       expect(out).toMatch(/^ {2}broken {2}does not load: .+$/m);
     }
   });
+});
+
+describe('a command whose run gives no result', () => {
+  it.each([['nothing', 'undefined'], ['a string', '"done"'], ['a result with no code', '{ out: "x" }'], ['a result with no out', '{ code: 0 }']])(
+    'which is %s, could not run: 2 and not a refusal',
+    async (_, value) => {
+      const dir = mkdtempSync(join(tmpdir(), 'lw-commands-'));
+      writeFileSync(join(dir, 'vague.mjs'), `export const summary = "Vague.";\nexport const run = () => ${value};\n`);
+      expect(await runLoop(['vague'], {}, dir)).toEqual({ code: 2, out: 'loop vague could not run: it returned no { code, out }' });
+    },
+  );
 });

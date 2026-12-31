@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { matches, normalise, overlaps } from '../../loop/lib/globs.mjs';
+import { matches, normalise, overlaps, ownerIndex, spells } from '../../loop/lib/globs.mjs';
 
 describe('normalise', () => {
   it.each([
@@ -67,6 +67,10 @@ describe('overlaps', () => {
     // Judged as one folder, because a case-insensitive disk would make it one.
     ['src/Auth/**', 'src/auth/x.ts', true],
     ['src/caf\u00e9/**', 'src/cafe\u0301/x.ts', true],
+    // Letters whose lower case differs from the lower case of their capital.
+    ['src/\u017f/**', 'src/s/x.ts', true],
+    ['src/\u03c2/**', 'src/\u03c3/x.ts', true],
+    ['src/\u00b5/**', 'src/\u03bc/x.ts', true],
   ];
 
   it.each(pairs)('%s with %s is %s', (a, b, expected) => {
@@ -76,5 +80,53 @@ describe('overlaps', () => {
 
   it('refuses a form it does not know, instead of guessing', () => {
     expect(() => overlaps('src/*.ts', 'src/a.ts')).toThrow(/only/);
+  });
+});
+
+describe('spells', () => {
+  it.each([
+    ['src/app', true],
+    ['src/[id]', true],
+    ['templates/{{name}}', false],
+    ['a/b?', false],
+    ['a/*', false],
+    ['!a', false],
+  ])('says whether the folder %s can be written as an area', (folder, expected) => {
+    expect(spells(`${folder}/**`)).toBe(expected);
+  });
+
+  it('says no to a path that normalise refuses, and yes to the whole repo', () => {
+    expect(spells('../a/**')).toBe(false);
+    expect(spells('**')).toBe(true);
+  });
+});
+
+describe('ownerIndex', () => {
+  const ownerOf = ownerIndex([
+    ['auth', ['src/auth/**', 'tests/auth/**', 'tests/login.test.ts']],
+    ['ui', ['src/ui/**']],
+  ]);
+
+  it.each([
+    ['src/auth/a/b.ts', 'auth'],
+    ['tests/auth/x.test.ts', 'auth'],
+    ['tests/login.test.ts', 'auth'],
+    ['src/ui/x.ts', 'ui'],
+    ['src/uix/x.ts', undefined],
+    ['src/auth', undefined],
+    ['tests/login.test.tsx', undefined],
+    ['src/caf\u00e9/x.ts', undefined],
+  ])('says who owns %s', (file, owner) => {
+    expect(ownerOf(file)).toBe(owner);
+  });
+
+  it('gives the whole repo to its owner, and a nearer folder to its own', () => {
+    const owners = ownerIndex([['all', ['**']], ['ui', ['src/ui/**']]]);
+    expect([owners('README.md'), owners('src/ui/a.ts')]).toEqual(['all', 'ui']);
+  });
+
+  it('finds a file in a folder named with an accent whatever its Unicode form', () => {
+    const owners = ownerIndex([['cafe', ['src/caf\u00e9/**']]]);
+    expect(owners('src/cafe\u0301/a.ts')).toBe('cafe');
   });
 });
