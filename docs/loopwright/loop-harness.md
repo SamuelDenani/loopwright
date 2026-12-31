@@ -12,8 +12,9 @@ every `loop` command.
 ```
 Repo, once
   │  /onboard — survey, interview, a map of areas, a builder and a reviewer
-  │  persona for each, one draft PR that the person merges. /grill-rfc and
-  │  /execute-issue stop until `loop onboard status` exits 0.
+  │  persona for each, one PR that the person merges (a draft only in a repo
+  │  with no gate). /grill-rfc and /execute-issue stop until
+  │  `loop onboard status` exits 0.
   ▼
 RFC issue (label: rfc)
   │  human writes the initial deliberation
@@ -70,12 +71,12 @@ Ready PR, gate green, reviews addressed → merge
   feature-branch RFC branches from the default branch. A task inside one
   branches from `feat/rfc-<N>-<slug>` and its PR targets it. Branch naming:
   `task/<N>-<slug>`.
-- **Onboarding** leaves `.loopwright/map.yml`, `.loopwright/onboarding.yml` and
-  a builder and a reviewer persona for each area in
-  `.loopwright/personas/`, all committed. A dispatch opens with the persona of
-  the area that owns most of its paths: the reviewer persona for a reviewer, the
-  builder for every other role. A dispatch with no persona is refused, and so is
-  any `/grill-rfc` or `/execute-issue` run in a repo that is not onboarded.
+- **Onboarding** leaves a map, and a builder and a reviewer persona for each
+  area (what it writes is in `docs/loopwright/onboarding.md`). A dispatch opens
+  with the persona of the area that owns most of its paths: the reviewer persona
+  for a reviewer, the builder for every other role. A dispatch with no persona
+  is refused, and so is any `/grill-rfc` or `/execute-issue` run in a repo that
+  is not onboarded.
 - **The ledger** is `~/.loopwright/ledgers/<owner>/<repo>/rfc-<N>.jsonl`, written
   only through `loop ledger`, which refuses what is not proven. A fresh session
   reads `loop status --rfc <N>` and dispatches nothing that is finished. Each

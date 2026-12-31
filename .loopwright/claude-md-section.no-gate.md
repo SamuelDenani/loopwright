@@ -6,7 +6,8 @@ merges. Here nothing measures the code, so there is no verdict, and no verdict
 is not a green one. Read `docs/loopwright/principles.md` for the opinions in
 full and what each one refuses, and `docs/loopwright/loop-harness.md` for how
 work flows from an RFC issue to a PR (the `/grill-rfc`, `/execute-issue`, and
-`/babysit-pr` skills). Run `/onboard` before the first of them:
+`/babysit-pr` skills). Run `/onboard` before the first `/grill-rfc` or
+`/execute-issue`, which check that it was done and stop if it was not:
 `docs/loopwright/onboarding.md` says how, and lists every `loop` command.
 
 ### Commands

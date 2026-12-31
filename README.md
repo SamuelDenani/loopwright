@@ -32,7 +32,8 @@ tests, coverage-ignore hints, type suppressions (`@ts-ignore` and its kin),
 inline `eslint-disable` and empty catch blocks are each a first-class metric,
 ratcheted at zero tolerance. None of them fail any normal tool, which is
 precisely why they need their own gate. The gate does not see a cast such as
-`as any`: it is just as forbidden, and review is what stops it
+`as any`: it is just as forbidden. A pre-commit hook refuses it in staged
+JS and TS files, and review stops the rest
 (`docs/loopwright/quality-gate.md` says what is and is not measured).
 
 Hard floors sit on top of the ratchet (80% line coverage, 0 lint errors, 0
@@ -191,9 +192,10 @@ Four Claude Code skills (`.claude/skills/`) and the agents they open
 repo, its areas and rules, is written in it by `/onboard` and opens every task
 as a persona. What may run together and what is finished comes from a ledger that
 refuses what is not proven, not from an agent's memory. State lives in
-artifacts — the refined RFC on the issue, a committed spec in `docs/specs/`, one
-commit per plan step, the PR conversation — so any session or human can pick up
-a half-finished task from the repo alone.
+artifacts: the refined RFC on the issue, a committed spec in `docs/specs/`, one
+commit per plan step, the PR conversation. The ledger is the exception: it is
+on the machine that runs the loop, so another machine starts without it
+(`docs/loopwright/onboarding.md`, under "Limits").
 
 Two rules hold the whole thing together: **"done" is the gate's verdict,
 never the judgement of whoever merges**, and **an irreversible action

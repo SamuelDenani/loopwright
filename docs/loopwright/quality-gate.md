@@ -147,8 +147,11 @@ Less than a CI one, and the two names exist so that nobody confuses them.
 `config.json`. Re-running it brings the engine and the hook, which stays idle
 until the config asks for it. For the rest, remove the old copies first, from a
 clean branch, and read the diff to put back what you had changed in them. Coming
-from v0.4.0 or older, the steps in `docs/loopwright/onboarding.md` replace the
-agents, the skills and the docs together, and are the ones to follow.
+from v0.4.0, the steps in `docs/loopwright/onboarding.md` replace the agents, the
+skills and the docs together, and are the ones to follow. They were run from
+v0.4.0 and from no other version. From an older one, first bring it to v0.4.0
+with the steps below, run with `LOOPWRIGHT_VERSION=0.4.0` in front of `bash`,
+and then follow those.
 
 ```bash
 rm .github/workflows/quality-gate.yml .github/workflows/claude-code-review.yml \
@@ -363,10 +366,12 @@ project's own helper and given no inline function, as in `fit('name', check)`.
 `@ts-ignore`, `@ts-expect-error` and `@ts-nocheck`. It does not count a cast
 such as `value as any`, which silences the type checker as much, and the gate
 does not look for `it.skipIf(...)` or `.catch(() => {})` either. Those are
-just as forbidden, and nothing but review stops them.
+just as forbidden, and review is what stops them.
 `node .loopwright/loop/cli.mjs shortcuts` prints the spellings that the gate
-measures, then, apart, the ones it does not. A hook of this repo's own refuses
-`as any` on added lines, and the gate never sees it.
+measures, then, apart, the ones it does not. The pre-commit hook, which
+installs with the gate, refuses `as any` on the added lines of staged `.ts`,
+`.tsx`, `.js`, `.jsx` and `.mjs` files, apart from fixtures and `.loopwright/`.
+It is not a verdict: `--no-verify`, or any other kind of file, goes past it.
 
 None of these show up as a failure in any conventional tool, which is exactly
 why they need their own gate. All of them ratchet against the baseline, so

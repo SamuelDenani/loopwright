@@ -107,7 +107,9 @@ For how work flows from an issue to a merged change, see
   - `enforced by:` `.loopwright/loop/lib/ledger/checks.mjs`,
     `.loopwright/loop/lib/ledger/next.mjs`,
     `.loopwright/loop/lib/ledger/order.mjs`,
-    `.loopwright/loop/lib/ledger/ready.mjs`
+    `.loopwright/loop/lib/ledger/ready.mjs`, and
+    `.loopwright/loop/lib/outcome-done.mjs`, which refuses an answer of "done"
+    with no evidence
 - **P14 — Ground.** What the loop ships is method. What is true of a host is
   written in the host, by its onboarding, and approved there. No agent touches
   code without it.

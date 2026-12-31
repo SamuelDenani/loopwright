@@ -36,6 +36,10 @@ describe('the opinions', () => {
     expect(pointersOf(opinions.get(id)).length).toBeGreaterThan(0);
   });
 
+  it('P13 names where "done without evidence" is refused', () => {
+    expect(pointersOf(opinions.get('P13'))).toContain('.loopwright/loop/lib/outcome-done.mjs');
+  });
+
   it('point at files that exist, wherever a pointer is given', () => {
     const missing = [...opinions].flatMap(([id, opinion]) => pointersOf(opinion).filter((path) => !existsSync(join(ROOT, path))).map((path) => `${id}: ${path}`));
     expect(missing).toEqual([]);

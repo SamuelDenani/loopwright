@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { runLoop } from '../loop/cli.mjs';
 import { TYPES } from '../loop/lib/ledger/file.mjs';
+import { callLoop, makeRepo } from './loop/support.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const doc = readFileSync(join(ROOT, 'docs/loopwright/onboarding.md'), 'utf8');
@@ -44,9 +45,51 @@ describe('the reference of the loop commands', () => {
     expect(named.filter((name) => !commands.includes(name))).toEqual([]);
   });
 
-  it('says the exit codes of each command', () => {
-    const sections = doc.split(/^### `loop /m).slice(1);
-    expect(sections.filter((section) => !/^Exit codes?: /m.test(section)).map((section) => section.split('`')[0])).toEqual([]);
+  it('says the exit codes under each heading of its own', () => {
+    const sections = doc.slice(doc.indexOf('## The loop commands'), doc.indexOf('\n## Limits')).split(/^#{3,4} `loop /m).slice(1);
+    expect(sections.length).toBeGreaterThan(20);
+    expect(sections.filter((section) => !/^Exit codes?: /m.test(section.split(/^#{3,4} /m)[0])).map((section) => section.split('`')[0])).toEqual([]);
+  });
+});
+
+describe('the flags of the reference', () => {
+  /** The flags that the usage of a command prints: what it says when it is used wrong, or not at all. */
+  async function usageFlags(argv) {
+    const root = makeRepo({ 'a.js': 'x' });
+    const flags = new Set();
+    for (const extra of [['--zz'], []]) {
+      const { code, out } = await callLoop([...argv, ...extra], { root });
+      if (code === 2) for (const [flag] of out.matchAll(/--[a-z][a-z-]*/g)) if (flag !== '--zz') flags.add(flag);
+    }
+    return [...flags].sort();
+  }
+  /** The flags that a part of the doc names. */
+  const named = (text) => [...new Set(text.match(/--[a-z][a-z-]*/g) ?? [])].sort();
+  /** What is written under the heading `<level> loop <name>`, up to the next heading (with `children`, the next of its own level). */
+  const section = (level, name, { children = false } = {}) => {
+    const start = doc.indexOf(`${level} \`loop ${name}\`\n`);
+    const rest = doc.slice(doc.indexOf('\n', start) + 1);
+    const end = rest.search(new RegExp(`^${children ? '#{2,3}' : '#{2,4}'} `, 'm'));
+    return end === -1 ? rest : rest.slice(0, end);
+  };
+
+  const leaves = ['survey', 'commands', 'shortcuts', 'brief', 'answer', 'status', 'next', 'paths', 'ready', 'pr-body', 'audit'];
+  const onboards = ['status', 'start', 'answer', 'map', 'check', 'personas', 'refresh', 'add'];
+
+  it.each(leaves)('names the flags of loop %s that its usage prints, and no other', async (name) => {
+    expect(named(section('###', name))).toEqual(await usageFlags([name]));
+  });
+
+  it.each(onboards)('names the flags of loop onboard %s that its usage prints, and no other', async (name) => {
+    expect(named(section('####', `onboard ${name}`))).toEqual(await usageFlags(['onboard', name]));
+  });
+
+  it('names no flag under loop onboard itself, which takes none', async () => {
+    expect(named(section('###', 'onboard'))).toEqual([]);
+  });
+
+  it('names the flags of loop ledger that its usage prints, and no other, in all of its events', async () => {
+    expect(named(section('###', 'ledger', { children: true }))).toEqual(await usageFlags(['ledger']));
   });
 });
 

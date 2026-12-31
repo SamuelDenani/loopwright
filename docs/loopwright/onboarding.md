@@ -26,8 +26,9 @@ judges is not the one who built.
 ## Running it
 
 Install the layer (`README.md`), then run `/onboard` in Claude Code. It works on
-a branch, `chore/onboarding`, and ends with one draft PR that you merge. It
-resumes from wherever the last run stopped, so an interrupted run costs nothing.
+a branch, `chore/onboarding`, and ends with one PR that you merge. The PR is a
+draft only in a repo with no gate, where every PR stays one. It resumes from
+wherever the last run stopped, so an interrupted run costs nothing.
 
 1. **Survey.** `loop survey` proposes areas from what git tracks: workspaces and
    nested manifests first, then the folders under each source root that hold five
@@ -79,108 +80,140 @@ A repo moves on. Three commands keep the map true, and none of them starts over.
   its two personas. The old report stays until the new one comes.
 - `/onboard add <path>` makes a new area. `rest` is asked for again, because
   files may leave it, and each other area is scanned for references to the new one.
-- `loop audit` lists what went stale, one line each: evidence that moved, a
-  persona that names a file that is gone, a test command that no longer runs.
-  It writes nothing and exits 1 when something is wrong. With `--rfc <N>` it also
-  checks the ledger of that RFC and the gaps in a persona that reviews named.
-  `/babysit-pr` runs it once, when the last task of an RFC merges.
+- `loop audit` lists what went stale, one line each. It runs no test. It lists
+  evidence that is gone, source that no area covers, a persona that is missing,
+  a persona with a dead path or without the test command of the map, and a
+  proposal that waits for you. Evidence that only moved to another line is a
+  NOTE: it does not make the exit code 1. It writes nothing. With `--rfc <N>` it
+  also checks the ledger of that RFC and the gaps in a persona that reviews
+  named. `/babysit-pr` runs it once, when the last task of an RFC merges.
 
 ## The loop commands
 
 Run them as `node .loopwright/loop/cli.mjs <command>`. Below, `loop <command>` is
-that. With no command, or with `--help`, it lists them. `loop/` may import from
-`.loopwright/scripts/`, never the other way round: the gate knows nothing of
-agents.
+that. With no command, or with `--help`, it lists them.
 
-Exit codes are the gate's: `0` fine, `1` refused, `2` could not run (a wrong
-argument counts). A refusal prints one `REFUSED <rule>: <what>` line for each
-problem, all at once, and writes nothing.
+Exit codes are the gate's: `0` fine, `1` refused, `2` could not run. A call of
+the wrong shape gets 2: a flag that is missing or unknown, or the wrong number of
+arguments. A value that is wrong, such as `--timeout abc`, is a refusal. A
+refusal prints one `REFUSED <rule>: <what>` line for each problem, all at once,
+and writes nothing.
+
+Words that the commands use:
+
+- A **dispatch** is one call of an agent: the prompt that `loop brief` built, and
+  what the agent sent back.
+- The **coordinator** is the session that runs `/execute-issue` for an RFC. It
+  registers the tasks, starts them, records, and writes no code.
+- A **task lead** is the session that the coordinator starts for one task. It
+  dispatches the coder and the reviewers of that task, and writes no code either.
+- A **wave** is the tasks that may start together: their blockers are merged and
+  their paths do not meet those of a task that is running. `loop next` lists it.
+- The **worktree of a task** is a git worktree on the branch `task/<N>-<slug>`,
+  where its lead works. The commit of that folder is the `head` that the ledger
+  records.
 
 ### `loop survey`
 
 Proposes the areas from what git tracks, with the unplaced files, shared files,
 `CLAUDE.md` files and agents of the repo's own. Writes nothing.
 Flag: `--json`.
-Exit codes: 0, or 2 for an unknown argument.
+Exit codes: 0. It refuses nothing. 2 for an unknown argument.
 
 ### `loop onboard`
 
-Without a subcommand, lists these. Every subcommand that takes `--input` takes a
-file or `-` for stdin, with JSON. Each one saves at once, so a failed agent costs
-one area.
+Without a subcommand, lists these. A subcommand that reads JSON takes it from a
+file, or from `-` for stdin. Each one saves at once, so a failed agent costs one
+area.
+Exit codes: 0, or 2 for a subcommand that does not exist.
 
 #### `loop onboard status`
 
 Which phase is next and what is missing in it. This is the guard of the other
 skills. Flag: `--json`.
-Exit code: 0 only when onboarding is complete, 1 when it is not, 2 for an unknown
+Exit codes: 0 only when onboarding is complete, 1 when it is not, 2 for an unknown
 argument.
 
 #### `loop onboard start`
 
 Records the survey as done. Safe to run again: it keeps every answer.
-Exit codes: 0, or 1 when `onboarding.yml` is gone and `map.yml` has areas.
+Exit codes: 0, or 1 when `onboarding.yml` is gone and `map.yml` has areas. It
+takes no flag.
 
 #### `loop onboard answer`
 
 `loop onboard answer <key> --input <file|->` records one answer of the interview.
 The keys are `areas`, `product`, `never`, `offLimits`, `replacing`, `commands`,
 `shortcuts` and `names`.
-Exit codes: 0, 1 for an answer that is wrong (every problem at once), 2 for a
-missing or unknown key.
+Exit codes: 0, 1 for an answer that is wrong (every problem at once) or when
+onboarding was not started, 2 for a missing or unknown key, or no `--input`.
 
 #### `loop onboard map`
 
 `loop onboard map --input <file|->` records the report of one area. Every line of
 evidence is checked against the files. With `--links <area>` it takes only the
 relations of another area to a new one.
-Exit codes: 0, 1 refused, 2 for wrong arguments.
+Exit codes: 0, 1 refused (an area that is not in the map, areas not confirmed
+yet, evidence that no file shows, or JSON that is not), 2 with no `--input`, an
+extra argument, or `--links` with no area.
 
 #### `loop onboard check`
 
 Runs the `needs` and `run` of each area's test once, each distinct command once.
 Flags: `--timeout <seconds>` (default 600), and `--input <file|->` with
 `{ "red": { "<area>": "why it is red today" } }` for a test that runs and fails.
-Exit codes: 0, 1 when a test fails with no reason given, 2 for wrong arguments.
+Exit codes: 0, 1 refused (a test that fails with no reason given, an area in
+`red` that does not exist, a `--timeout` that is not a whole number of seconds
+from 1 to 86400, onboarding not started or the areas not mapped), 2 for an
+unknown flag, a flag with no value, or an extra argument.
 
 #### `loop onboard personas`
 
 `loop onboard personas --input <file|->` records one persona, from
 `{ "area", "role", "body" }`.
-Exit codes: 0, 1 refused, 2 for wrong arguments.
+Exit codes: 0, 1 refused (a body that breaks the rules above, an area or a role
+that does not exist, JSON that is not, onboarding not started), 2 with no
+`--input` or an extra argument.
 
 #### `loop onboard refresh`
 
 `loop onboard refresh <area>` asks for one area again.
-Exit codes: 0, 1 for an area that does not exist, 2 for wrong arguments.
+Exit codes: 0, 1 for an area that does not exist or onboarding not started, 2
+unless there is exactly one argument.
 
 #### `loop onboard add`
 
 `loop onboard add <path>` adds an area. Flag: `--id <id>`.
-Exit codes: 0, 1 for an overlap, a taken id or a path that no file matches, 2 for
-wrong arguments.
+Exit codes: 0, 1 for an overlap, a taken id, a path that no file matches or
+onboarding not started, 2 unless there is exactly one path, or for `--id` with no
+value.
 
 ### `loop commands`
 
 Prints what this repo runs to check itself: the command of each configured
-collector, or, with no gate, what the person gave in the interview.
-Exit code: 0.
+collector, or, with no gate, what the person gave in the interview. It takes no
+flag.
+Exit code: 0, always.
 
 ### `loop shortcuts`
 
 Prints the seven forbidden acts and how this repo's language spells them. With a
 gate, the spellings that the gate measures come first and, apart, the ones it
-does not. A spelling that is not measured is just as forbidden.
-Exit code: 0.
+does not. A spelling that is not measured is just as forbidden. It takes no flag.
+Exit code: 0, always.
 
 ### `loop brief`
 
 Builds the prompt of a dispatch from a brief, which is JSON: the persona of the
 area, then the repo's commands and spellings, then the brief. It refuses a brief
-with a gap, a path that is off limits, or a repo that is not onboarded.
+with a gap, a field that does not exist, a path that is off limits (a reviewer's
+brief may name one, because a reviewer only reads), or a repo that is not
+onboarded.
 Flags: `--input <file|->`, and `--out <file>` to write the prompt to a file that
 is not there yet, outside `.loopwright/`.
-Exit codes: 0, 1 refused, 2 for wrong arguments.
+Exit codes: 0, 1 refused (also for an `--out` file that exists or is under
+`.loopwright/`, and for JSON that is not), 2 with no `--input`, `--out` with no
+file, or an extra argument.
 
 ### `loop answer`
 
@@ -188,7 +221,9 @@ Checks what an agent sent back: one JSON block whose `outcome` is `done`,
 `needs-clarification`, `outside-scope` or `blocked`, each with its own fields.
 `done` has to carry evidence. Prints the answer as JSON.
 Flags: `--role <planner|coder|reviewer|investigator>` and `--input <file|->`.
-Exit codes: 0, 1 refused, 2 for wrong arguments.
+Exit codes: 0, 1 refused (no JSON block, a role that is not one of the four, a
+field that is wrong, a `done` with no evidence), 2 with no `--role` or no
+`--input`.
 
 ### `loop ledger`
 
@@ -196,49 +231,63 @@ Records an event of an RFC in its ledger, which is only ever appended to. A chec
 and its write happen under a lock, so several task leads can write at once. The
 command refuses what is not proven. Flags: `--rfc <N>` and `--input <file|->`.
 `dispatch` and `return` run in the worktree of the task.
-Exit codes: 0, 1 refused, 2 for wrong arguments.
+Exit codes: 0, 1 refused, 2 for an event that does not exist, no `--rfc` or no
+`--input`, or a flag that the event does not take. Below, what each event refuses.
 
 #### `loop ledger tasks`
 
 Registers the approved set: id, title, paths, `blockedBy` and criteria of each
 task, and the `base` branch its PRs go into.
+Exit codes: 0, 1 for a set the ledger refuses (an empty list, a blocker that is
+nowhere, a circle of blockers, a task that is done being changed).
 
 #### `loop ledger dispatch`
 
 Takes a brief and prints the id, the prompt file, the model and a label for the
 agent. Flags: `--reason <why>` to dispatch work that is open or done, and `--json`.
 It refuses a second fix of one finding that names no new cause.
+Exit codes: 0, 1 for a task that is not registered or has ended, a dispatch that
+twins one that has not come back, or work that is open or done with no
+`--reason`. 2 for `--reason` or `--json` on another event.
 
 #### `loop ledger return`
 
 Records the last message of an agent for `--dispatch <id>`. It refuses an answer
 that is not one of the four, or that lacks what its outcome needs.
+Exit codes: 0, 1 for a dispatch that does not exist, was replaced or already came
+back, or an answer that is refused. 2 with no `--dispatch`.
 
 #### `loop ledger ruling`
 
 Records a decision, with `question`, `decision`, `by` (`author` or
 `coordinator`) and `costIfWrong`. A ruling by the author may `settle` criteria,
 merged files, or the persona gaps of an area.
+Exit codes: 0, 1 for a `by` that is not one of the two, a dispatch that does not
+exist, or a `settles` that the one who rules may not settle.
 
 #### `loop ledger force`
 
 Records the person's own words, in `said`, to start a task over another that it
-would wait for.
+would wait for. It has no `by`: nothing says who wrote the words.
+Exit codes: 0, 1 for a task forced over itself, or one that is not registered.
 
 #### `loop ledger merged`
 
 Records a merge: task, PR, commit, and the files of the PR.
+Exit codes: 0, 1 for a task that is not registered or has ended.
 
 #### `loop ledger closed`
 
 Records a task that ended with no merge, with the reason.
+Exit codes: 0, 1 for a task that is not registered or has ended already.
 
 ### `loop status`
 
 Who is on what in each task of an RFC, what is blocked, what waits on the person,
 and the rulings. With no `--rfc`, one line for each ledger of the repo.
 Flags: `--rfc <N>`, `--json`.
-Exit codes: 0, or 2 for wrong arguments.
+Exit codes: 0, also when there is no ledger. 2 for a `--rfc` that is not a
+number, or an extra argument.
 
 ### `loop next`
 
@@ -246,52 +295,62 @@ What may start now: blockers merged, paths apart from every running task of this
 repo, and room under `loop.maxParallel` in `.loopwright/config.json` (3 when
 absent). A shared file never makes a task wait. A task that waits starts only with
 a `ledger force`. Flags: `--rfc <N>` (required), `--json`.
-Exit codes: 0, 1 for a bad `loop` block in the config, 2 for wrong arguments.
+Exit codes: 0, also when there is no ledger. 1 for a bad `loop` block in the
+config. 2 with no `--rfc`, or an argument that does not exist.
 
 ### `loop paths`
 
 The declared paths of a task against what runs. With `--diff`, run in the worktree
 of the task, the files that its branch really changed. Flags: `--rfc <N>`,
 `--task <id>`, `--diff`, `--json`.
-Exit codes: 0, 1 when the task collides with another, 2 for wrong arguments.
+Exit codes: 0, 1 when the task collides with another, when the RFC has no
+ledger, or when the task is not registered. 2 with no `--rfc` or no `--task`, or
+an argument that does not exist.
 
 ### `loop ready`
 
 Run in the worktree of the task. Whether every area that the diff touches, `rest`
 too, has an approved review of this commit, every criterion is answered as met, no
-dispatch is open and the tree is clean. It says nothing of the gate.
+dispatch is open, no question waits for a ruling and the tree is clean. It says
+nothing of the gate.
 Flags: `--rfc <N>`, `--task <id>`.
-Exit codes: 0, 1 with a line for each reason, 2 for wrong arguments.
+Exit codes: 0, 1 with a line for each reason (also for a task that is not
+registered), 2 with no `--rfc` or no `--task`.
 
 ### `loop pr-body`
 
 The criteria with what was run and seen, the rulings and what was not checked, as
 Markdown between `<!-- loop pr-body -->` markers, for the body of a task PR.
 Flags: `--rfc <N>`, `--task <id>`.
-Exit codes: 0 (it refuses nothing), 2 for wrong arguments.
+Exit codes: 0, even for a task that is not registered, where it says so. 2 with
+no `--rfc` or no `--task`.
 
 ### `loop audit`
 
 What is stale in the map and the personas. With `--rfc <N>`, also the state of
 that ledger. Writes nothing. Flag: `--rfc <N>`.
-Exit codes: 0 when nothing is wrong, 1 when something is, 2 when there is no
-`map.yml`, or no ledger for the RFC.
+Exit codes: 0 when nothing is wrong, with or without NOTE lines. 1 when something
+is stale. 2 when there is no `map.yml`, no ledger for the RFC, or an argument that
+does not exist.
 
 ## Limits
 
 What the loop cannot know. Read this before you trust a line of the ledger.
 
-- **Who said it.** A ruling or a force with `by: author` is written by an agent.
-  The ledger cannot prove that the person said it. Read the rulings in the PR.
+- **Who said it.** A ruling with `by: author`, and every force, is written by an
+  agent. The ledger cannot prove that the person said it. Read the rulings in the
+  PR.
 - **Findings are recognised by their text.** The same finding in other words is a
   new one, and the rule that a second fix needs a new cause does not see it.
 - **`loop paths --diff` reads the declared paths of running tasks.** It reads the
   real diff of the task you run it for, and of merged tasks, but not what a
   running task has changed so far.
-- **A fix asks for every review again.** A commit after a review makes it stale,
-  so a fix in one area asks for the review of every area that the diff touches.
-  Two coordinators that replace the same dispatch at once orphan each other's
-  agent. The one that lost is told only when it calls `return`.
+- **A fix asks for every review again.** A review is of one commit. A fix after
+  it makes the review stale, so `loop ready` asks again for each area that the
+  diff touches, not only the one that the fix was in.
+- **Two coordinators on one dispatch.** If both replace the same dispatch at
+  once, each orphans the other's agent. The one that lost is told only when it
+  calls `return`.
 - **The ledger is on one machine.** It lives in the home folder. Another machine
   starts with none, and `loop next` there does not see what runs here.
 - **Personas, areas and tests:**
@@ -312,12 +371,18 @@ What the loop cannot know. Read this before you trust a line of the ledger.
 ## Upgrading from v0.4.0
 
 `install.sh` never overwrites an agent, a skill or a doc, so after it runs again
-the old ones stay, next to the new `.loopwright/loop/`. Start from a clean
-branch and remove the files that changed since v0.4.0. Keep aside anything that
-you wrote in them: a rule of your repo that sits in an agent now belongs in the
-interview, as a `never` or in a persona.
+the old ones stay, next to the new `.loopwright/loop/`. These steps remove the
+agents, skills and docs that shipped with v0.4.0 and changed since, and they were
+run from v0.4.0 and from no other version. Coming from an older one, see "Turning
+it on in a repo that already has loopwright" in `docs/loopwright/quality-gate.md`.
+
+**First, commit what you changed.** The steps delete files, and git history is
+then the only copy of what you wrote in them. A rule of your repo that sits in an
+agent now belongs in the interview, as a `never` or in a persona, so read what
+you wrote before you let it go.
 
 ```bash
+git status --short   # nothing here? then there is nothing to commit
 git switch -c chore/upgrade-loopwright
 rm -r .claude/skills/grill-rfc .claude/skills/execute-issue .claude/skills/babysit-pr
 rm .claude/agents/coder.md .claude/agents/planner.md .claude/agents/reviewer.md \
@@ -332,10 +397,9 @@ The installer puts the new files back, adds `onboard`, `area-mapper`,
 rewrites its section of `CLAUDE.md`. Your `config.json` and `baseline.json` are
 not touched.
 
-Whoever skips the removal keeps the old skills, which have no guard: they run
-without personas, areas or the ledger. Where new skills meet an engine with no
-`.loopwright/loop/`, `node` exits 1, and a skill reads exit 1 as "not onboarded".
-Run the installer again to bring the folder.
+Whoever skips the removal keeps the old agents and skills. They have no guard:
+they run with no personas, no areas and no ledger, as before, next to the new
+`.loopwright/loop/`.
 
 **Next, run `/onboard`.** Nothing else of the loop works before it.
 
