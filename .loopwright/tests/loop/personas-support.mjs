@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { writeFiles } from './support.mjs';
-import { answerAll, mapOf, onboard, report, reportOf, shop } from './onboard-support.mjs';
+import { AREAS, answerAll, mapOf, onboard, report, reportOf, shop } from './onboard-support.mjs';
 
 export const personaPath = (area, role, ext = 'md') => `.loopwright/personas/${area}/${role}.${ext}`;
 export const read = (root, rel) => readFileSync(join(root, rel), 'utf8');
@@ -44,3 +44,16 @@ export function edit(root) {
   mkdirSync(join(root, '.loopwright/personas/checkout'), { recursive: true });
   writeFileSync(join(root, personaPath('checkout', 'builder')), `${bodyOf(root, 'checkout', 'builder', 'Edited by hand.')}\n`);
 }
+
+export const check = (root, input, ...args) => onboard(root, ['check', ...(input === undefined ? [] : ['--input', '-']), ...args], input);
+
+/** A shop whose areas have these test commands (`null` for none). */
+export async function withTests(tests, files = {}) {
+  const root = shop(files);
+  await answerAll(root, AREAS);
+  for (const area of ['checkout', 'catalog', 'rest']) await report(root, reportOf(area, { test: tests[area] ?? null }));
+  return root;
+}
+
+export const PASSING = { checkout: { run: 'echo fine' }, catalog: { run: 'true' } };
+export const failing = (extra = {}) => ({ ...PASSING, catalog: { run: 'for i in $(seq 1 30); do echo "out $i"; done; exit 3', ...extra } });

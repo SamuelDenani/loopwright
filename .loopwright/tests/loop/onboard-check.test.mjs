@@ -2,21 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runLoop } from '../../loop/cli.mjs';
-import { AREAS, answerAll, lines, mapOf, onboard, report, reportOf, shop, stateOf, status } from './onboard-support.mjs';
-import { personaPath, sendAll } from './personas-support.mjs';
-
-const check = (root, input, ...args) => onboard(root, ['check', ...(input === undefined ? [] : ['--input', '-']), ...args], input);
-
-/** A shop whose areas have these test commands (`null` for none). */
-async function withTests(tests, files = {}) {
-  const root = shop(files);
-  await answerAll(root, AREAS);
-  for (const area of ['checkout', 'catalog', 'rest']) await report(root, reportOf(area, { test: tests[area] ?? null }));
-  return root;
-}
-
-const PASSING = { checkout: { run: 'echo fine' }, catalog: { run: 'true' } };
-const failing = (extra = {}) => ({ ...PASSING, catalog: { run: 'for i in $(seq 1 30); do echo "out $i"; done; exit 3', ...extra } });
+import { AREAS, answerAll, lines, mapOf, shop, stateOf, status } from './onboard-support.mjs';
+import { PASSING, check, failing, personaPath, sendAll, withTests } from './personas-support.mjs';
 
 describe('loop onboard check', () => {
   it('records the phase when every command passes, and says that an area has no test command', async () => {

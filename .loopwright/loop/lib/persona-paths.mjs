@@ -1,38 +1,57 @@
 /**
  * The paths that a persona names, checked against the repo. A false refusal costs an agent run
- * and a miss lets a lie in, so a token is taken only when it reads as a path of this repo: it
- * has a `/` or a known file extension, and it is not a URL, a package, a flag, a route, a
- * placeholder or a command. `path:line` always has to exist. Any other path has to exist when
- * its first folder is a tracked folder of the repo; when it could be a path or something else
- * (`and/or`, `dist/index.js`, `Node.js`) it passes.
+ * and a miss lets a lie in. A token is taken when it reads as a path: it has a `/` or a known
+ * file extension, and it is not a URL, a package, a host, a flag, a route, a placeholder or a
+ * command. A path exists when git knows the file or could add it, or a folder of those files.
+ *
+ * - `path:line` (or `#L10`) always has to exist, with the rules of the map's evidence.
+ * - A missing path with a `/` and a known extension at the end is refused, whatever its folders.
+ * - With no extension, a missing path is refused only inside backticks and when its first folder exists.
+ * - Absolute, from home, or climbing out with `..`: refused, to be written from the root of the repo.
  * shortcut: a command in a block of code, or in backticks with spaces, is not read; read it when a persona is found to hide a lie there.
  */
 import { checkEvidence } from './evidence.mjs';
 
 const EXTENSIONS = new Set(`ts tsx js jsx mjs cjs json yml yaml md go py rs java kt rb php cs c h cpp hpp swift sql sh toml lock
   mod sum xml html css scss gradle proto graphql txt cfg ini env tf vue svelte dart ex exs erl scala lua zig`.split(/\s+/));
+const SYSTEM_ROOTS = new Set(['Users', 'home', 'tmp', 'etc', 'var', 'usr', 'opt', 'private', 'root', 'mnt', 'srv']);
 const SPLIT = /[\s`'"“”‘’(),;|[\]]+/;
 const URL = /^(?:[a-z][a-z0-9+.-]*:\/\/|www\.)/i;
-// Not a repo path: a flag, an absolute path or a route, a package scope, a placeholder, a variable, an assignment.
-const NEVER = /^[-/~@]|[<>{}$%=]|^[\W_]*$/;
+// Not a repo path: a flag, a package scope, a placeholder, a variable, an assignment, nothing but marks.
+const NEVER = /^[-@]|[<>{}$%=]|^[\W_]*$/;
 const WITH_LINE = /^(.+?):(\d+)(?::\d+)?$/;
+const OUTSIDE = 'is outside the repo: write it from the root of the repo';
 
-const extensionOf = (path) => path.split('/').at(-1).split('.').slice(1).at(-1)?.toLowerCase();
-const looksLikePath = (token) => token.includes('/') || EXTENSIONS.has(extensionOf(token));
+const lastPart = (path) => path.split('/').at(-1);
+const extensionOf = (path) => lastPart(path).split('.').slice(1).at(-1)?.toLowerCase();
+const hasExtension = (path) => EXTENSIONS.has(extensionOf(path));
+const looksLikePath = (token) => token.includes('/') || hasExtension(token);
+// A host is no folder of the repo: `github.com/x/y` is an import path.
+const isHost = (path) => /^[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}$/i.test(path.split('/')[0]) && !hasExtension(path.split('/')[0]);
 
 function clean(raw) {
-  let token = raw.replace(/^\*\*/, '').replace(/\/\.\.\.$/, '/').replace(/[*.,;:!?]+$/, '');
+  let token = raw.replace(/^\*\*/, '').replace(/[*.,;:!?]+$/, '').replace(/#L(\d+)(?:-L?\d+)?$/, ':$1').replace(/(?:\.\.\.|\u2026)$/, '').replace(/[*.,;:!?]+$/, '');
   while (token.startsWith('./')) token = token.slice(2);
   return token.replace(/(.)\/$/, '$1');
 }
 
-/** Everything of a line that can be a path, as `{ path, number }` (`number` for a `path:line`). */
+/** What kind of mistake a path of the outside is, or null for a path that belongs to the repo to be looked up. */
+function outsideKind(path, number) {
+  if (path.startsWith('~/') || path.split('/').includes('..')) return 'outside';
+  if (!path.startsWith('/')) return null;
+  // An absolute token that is not a file or a system folder is a route (`/api/orders`).
+  return number || hasExtension(path) || SYSTEM_ROOTS.has(path.split('/')[1]) ? 'outside' : 'route';
+}
+
+/** Everything of a line that can be a path, as `{ path, number, ticked }` (`number` for a `path:line`). */
 function candidatesOf(line, files) {
+  const ticked = new Set([...line.matchAll(/`([^`\s]+)`/g)].map((found) => clean(found[1])));
   const text = line.replace(/`[^`]*\s[^`]*`/g, ' ');
   return text.split(SPLIT).filter(Boolean).map(clean).filter((token) => token !== '' && !URL.test(token) && !NEVER.test(token)).flatMap((token) => {
     const found = WITH_LINE.exec(token);
-    if (found && (looksLikePath(found[1]) || files.has(found[1]))) return [{ path: found[1], number: found[2] }];
-    return !token.includes(':') && looksLikePath(token) ? [{ path: token }] : [];
+    const [path, number] = found && (looksLikePath(found[1]) || files.has(found[1])) ? [found[1], found[2]] : [token];
+    const real = (number || (!token.includes(':') && looksLikePath(token))) && !isHost(path) && outsideKind(path, number) !== 'route';
+    return real ? [{ path, number, ticked: ticked.has(token) }] : [];
   });
 }
 
@@ -44,20 +63,28 @@ function existsIn(path, files) {
   return files.has(path) || [...files].some((file) => file.startsWith(`${path}/`));
 }
 
-function lineProblems(line, number, { root, files, folders, seen }) {
+/** The error of one candidate, or a falsy value. */
+function errorOf({ path, number, ticked }, { root, files, folders }) {
+  if (outsideKind(path, number)) return `"${path}" ${OUTSIDE}`;
+  if (number) return checkEvidence(root, files, `${path}:${number}`).error;
+  if (existsIn(path, files) || !path.includes('/')) return null;
+  const sure = hasExtension(path) || (ticked && folders.has(path.split('/')[0]));
+  return sure ? `"${path}" does not exist in this repo` : null;
+}
+
+function lineProblems(line, number, ctx) {
   const problems = [];
-  for (const { path, number: at } of candidatesOf(line, files)) {
-    const key = at ? `${path}:${at}` : path;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const missing = !existsIn(path, files) && path.includes('/') && folders.has(path.split('/')[0]);
-    const error = at ? checkEvidence(root, files, key).error : missing && `"${path}" does not exist in this repo`;
+  for (const candidate of candidatesOf(line, ctx.files)) {
+    const key = candidate.number ? `${candidate.path}:${candidate.number}` : candidate.path;
+    if (ctx.seen.has(key)) continue;
+    ctx.seen.add(key);
+    const error = errorOf(candidate, ctx);
     if (error) problems.push(`line ${number}: ${error}`);
   }
   return problems;
 }
 
-/** Problems of the paths in `text`, one per path, each with the line of the text that it is on. */
+/** Problems of the paths in `text`, one per path, each with the line of the text that it is on. `known` is `knownFiles(root)`. */
 export function pathProblems(text, { root, tracked }) {
   const ctx = { root, files: new Set(tracked), folders: new Set(tracked.filter((file) => file.includes('/')).map((file) => file.split('/')[0])), seen: new Set() };
   let fenced = false;

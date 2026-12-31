@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { trackedFiles } from '../../loop/lib/tracked.mjs';
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { knownFiles } from '../../loop/lib/tracked.mjs';
 import { pathProblems } from '../../loop/lib/persona-paths.mjs';
 import { makeRepo } from './support.mjs';
 
@@ -15,8 +17,17 @@ const root = makeRepo({
   'go.mod': 'module shop\n',
   Makefile: 'all:\n\techo\n',
   'package.json': '{}\n',
+  '.gitignore': 'build/\n',
 });
-const tracked = trackedFiles(root);
+// Git knows a file that is not committed yet, and not one that is ignored. A link is a link.
+mkdirSync(join(root, 'internal/new'), { recursive: true });
+mkdirSync(join(root, '.loopwright'), { recursive: true });
+mkdirSync(join(root, 'build'), { recursive: true });
+writeFileSync(join(root, 'internal/new/n.go'), 'package n\n');
+writeFileSync(join(root, '.loopwright/map.yml'), 'version: 1\n');
+writeFileSync(join(root, 'build/out.js'), 'x\n');
+symlinkSync('guide.md', join(root, 'docs/link.md'));
+const tracked = knownFiles(root);
 const problems = (text) => pathProblems(text, { root, tracked });
 
 // Each row is a token as a persona might write it, in a sentence. `bad` is the number of problems.
@@ -41,13 +52,32 @@ const ROWS = [
   ['a command with its arguments', 'Prove it with `go test ./...`.', 0],
   ['a command in plain text', 'Prove it with go test ./... and then stop.', 0],
   ['a Go package pattern that exists', 'Run go test ./internal/orders/... after a change.', 0],
-  ['a Go package pattern that does not', 'Run go test ./internal/missing/... after a change.', 1],
+  ['a Go package pattern that does not, in prose', 'Run go test ./internal/missing/... after a change.', 0],
+  ['a package pattern in backticks that is not there', 'Run `./internal/missing/...` after a change.', 1],
   ['and/or', 'It is built and/or reviewed, over TCP/IP, with I/O.', 0],
   ['a route', 'It serves GET /api/orders and /src/checkout.', 0],
   ['a version', 'It needs v1.2.3 or 2.0.', 0],
   ['a placeholder', 'The file is src/<area>/gone.ts.', 0],
   ['a bare file name', 'Everything starts in place-order.ts, and in Node.js.', 0],
-  ['a folder that is not the repo\'s', 'The branch is feature/foo, the output dist/index.js.', 0],
+  ['a branch and a pair of words in prose', 'The branch is feature/foo, a client/server contract, and test/prod.', 0],
+  ['a file in a folder that was never there', 'The output is dist/index.js.', 1],
+  ['a folder of nowhere with a file', 'See ghost/dir/file.ts.', 1],
+  ['a nested folder of nowhere', 'See pkg/ghost/thing.go.', 1],
+  ['a folder of another layout', 'See src/payment/handler.go.', 1],
+  ['a word pair in backticks whose folder is not there', 'It is the `client/server` contract.', 0],
+  ['a folder in backticks that is not there, with the first folder in the repo', 'Look in `src/ghost`.', 1],
+  ['a file that is new and not committed', 'See internal/new/n.go and internal/new/n.go:1.', 0],
+  ['a file of the loop that is not committed', 'The map is .loopwright/map.yml.', 0],
+  ['a file that git ignores', 'The output is build/out.js.', 1],
+  ['a link that leads somewhere', 'See docs/link.md, and docs/link.md:1.', 1],
+  ['an absolute path', 'See /Users/x/repo/src/a.ts.', 1],
+  ['a path from the home folder', 'See ~/code/x.ts.', 1],
+  ['a path that climbs out', 'See ../other/x.ts and src/../x.ts.', 2],
+  ['a route that is not a path', 'It serves /api/orders and /health.', 0],
+  ['a path ending in an ellipsis', 'It owns src/checkout/\u2026 and src/checkout/....', 0],
+  ['a folder with an ellipsis, in backticks, not there', 'It owns `src/ghost/...`.', 1],
+  ['a GitHub line anchor that exists', 'See src/checkout/place-order.ts#L2.', 0],
+  ['a GitHub line anchor past the end', 'See src/checkout/place-order.ts#L99.', 1],
   ['a path that starts with ./', 'Money is in ./src/shared/money.ts.', 0],
   ['a path ending a sentence', 'Money is in src/shared/money.ts.', 0],
   ['a path in bold', 'Money is in **src/shared/money.ts**.', 0],
@@ -71,6 +101,10 @@ describe('the paths that a persona names', () => {
   it('names the line of the text and the path, so that it is fixed in one go', () => {
     expect(problems('fine\nSee src/gone.ts.\nfine')).toEqual([expect.stringMatching(/^line 2: .*src\/gone\.ts.* does not exist/)]);
     expect(problems('Look at src/checkout/place-order.ts:99.')).toEqual([expect.stringContaining('no line 99')]);
+  });
+
+  it('says to write a path from the root of the repo when it is absolute, from home, or climbs out', () => {
+    for (const text of ['See /Users/x/repo/src/a.ts.', 'See ~/code/x.ts.', 'See ../x.ts.']) expect(problems(text)[0]).toMatch(/from the root of the repo/);
   });
 
   it('says each path once however often it is named', () => {

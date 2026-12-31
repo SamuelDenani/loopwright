@@ -44,17 +44,25 @@ export function personaStatus(root, ids) {
 /**
  * Puts a persona on disk. The file is the CLI's to replace while it is what the CLI last wrote
  * (its hash is in `written`), or is the very text, or is empty. Otherwise a person owns it: it
- * stays, and the new text goes beside it as a proposal. Returns `{ written, kept }`.
+ * stays, and the new text goes beside it as a proposal, whose hash is kept the same way, so that
+ * a proposal that a person edited is never overwritten. Returns `{ written, kept, refusal, note }`.
  */
 export function placePersona(root, written, { area, role, text }) {
   const key = `${area}/${role}`;
+  const proposalKey = `${key}.proposed`;
+  const proposalPath = join(root, proposalFile(area, role));
   const current = readText(root, personaFile(area, role));
+  const proposal = readText(root, proposalFile(area, role));
+  const proposalEdited = proposal !== null && proposalKey in written && hashOf(proposal) !== written[proposalKey];
   const ours = current === null || current.trim() === '' || current === text || (key in written && hashOf(current) === written[key]);
+  const others = Object.fromEntries(Object.entries(written).filter(([name]) => name !== proposalKey));
   if (!ours) {
-    writeText(join(root, proposalFile(area, role)), text);
-    return { written, kept: true };
+    if (proposalEdited) return { refusal: `${proposalFile(area, role)} was edited by hand, so the new text is not written over it: merge it or delete it, then send the persona again.` };
+    writeText(proposalPath, text);
+    return { written: { ...written, [proposalKey]: hashOf(text) }, kept: true };
   }
   writeText(join(root, personaFile(area, role)), text);
-  rmSync(join(root, proposalFile(area, role)), { force: true });
-  return { written: { ...written, [key]: hashOf(text) }, kept: false };
+  if (proposalEdited) return { written: { ...written, [key]: hashOf(text) }, kept: false, note: `The proposal ${proposalFile(area, role)} was edited by hand, so it is kept: merge it or delete it.` };
+  rmSync(proposalPath, { force: true });
+  return { written: { ...others, [key]: hashOf(text) }, kept: false };
 }

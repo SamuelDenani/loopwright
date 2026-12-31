@@ -2,8 +2,8 @@
  * The list of areas in CLAUDE.md, between its own markers so that a reinstall does not erase it.
  * Everything outside the markers stays byte for byte, line endings included.
  */
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { writeText } from './files.mjs';
 import { personaFile } from './persona-files.mjs';
 import { REST } from './map.mjs';
@@ -29,27 +29,70 @@ export function placeBlock(text, inner) {
   if (starts.length !== 1 || ends.length !== 1 || starts[0] > ends[0]) {
     return { error: `CLAUDE.md has ${starts.length} ${START} and ${ends.length} ${END}; there has to be one of each, the start first. Fix the file by hand: nothing was changed.` };
   }
-  const cr = lines[starts[0]].endsWith('\r') ? '\r' : '';
+  const cr = text.includes('\r\n') ? '\r' : '';
   return { text: [...lines.slice(0, starts[0] + 1), ...inner.split('\n').map((one) => `${one}${cr}`), ...lines.slice(ends[0])].join('\n') };
 }
 
 function insert(lines, inner) {
+  const cr = lines.some((line) => line.endsWith('\r')) ? '\r' : '';
   const after = marks(lines, SECTION_END).at(-1) ?? (lines.at(-1) === '' ? lines.length - 2 : lines.length - 1);
-  const cr = lines[after]?.endsWith('\r') ? '\r' : '';
   const block = [START, ...inner.split('\n'), END].map((one) => `${one}${cr}`);
   const items = after < 0 ? block : [cr, ...block];
-  return [...lines.slice(0, after + 1), ...items, ...lines.slice(after + 1)].join('\n').replace(/(?<!\n)$/, '\n');
+  const head = lines.slice(0, after + 1);
+  // A last line with no newline is the one that we end, in the file's own way.
+  if (cr && after === lines.length - 1) head[after] = head[after].replace(/\r?$/, '\r');
+  return [...head, ...items, ...lines.slice(after + 1)].join('\n').replace(/(?<!\n)$/, '\n');
 }
 
-const claudePath = (root) => join(root, 'CLAUDE.md');
-const readClaude = (root) => (existsSync(claudePath(root)) ? readFileSync(claudePath(root), 'utf8') : '');
+const strictUtf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
-/** The reason that the markers in CLAUDE.md would be refused, or null: asked before anything else is written. */
-export const claudeProblem = (root) => placeBlock(readClaude(root), '').error ?? null;
+/** `{ path, text }`: the file that CLAUDE.md is, following a link that stays in the repo, and what it says. Or `{ error }`. */
+function locate(root) {
+  const link = join(root, 'CLAUDE.md');
+  let path = link;
+  try {
+    if (lstatSync(link).isSymbolicLink()) path = realpathSync(link);
+  } catch (error) {
+    // No CLAUDE.md yet is fine. A link with nothing at its end is not.
+    return isLink(link) ? { error: `CLAUDE.md is a link that leads nowhere (${error.code}). Fix it by hand: nothing was changed.` } : { path, text: '' };
+  }
+  if (path !== link && relative(realpathSync(root), path).split('/')[0] === '..') return { error: 'CLAUDE.md is a link to a file outside the repo, and the list is not written there. Nothing was changed.' };
+  try {
+    return { path, text: strictUtf8.decode(readFileSync(path)) };
+  } catch (error) {
+    return { error: `CLAUDE.md is not valid UTF-8 (${error.code ?? error.message}), so it is left as it is. Nothing was changed.` };
+  }
+}
 
-/** Writes the list of `map` into CLAUDE.md. Returns `{ error }` when the markers are wrong. */
+function isLink(path) {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+/** The reason that CLAUDE.md would be refused, or null: asked before anything else is written. */
+export function claudeProblem(root) {
+  const found = locate(root);
+  return found.error ?? placeBlock(found.text, '').error ?? null;
+}
+
+/** Writes the list of `map` into CLAUDE.md, or into the file that it links to. Returns `{ error }` when it cannot. */
 export function writeAreas(root, map) {
-  const placed = placeBlock(readClaude(root), areasInner(map));
-  if (!placed.error) writeText(claudePath(root), placed.text);
+  const found = locate(root);
+  if (found.error) return found;
+  const placed = placeBlock(found.text, areasInner(map));
+  if (!placed.error) writeText(found.path, placed.text);
   return placed;
+}
+
+/** A note for `status`: the list of areas is missing from CLAUDE.md or out of date, or null. */
+export function areasNote(root, map) {
+  const found = locate(root);
+  const placed = found.error ? found : placeBlock(found.text, areasInner(map));
+  if (placed.error) return `The list of areas cannot be written in CLAUDE.md: ${placed.error}`;
+  if (placed.text === found.text) return null;
+  const how = found.text.includes(START) ? 'out of date' : 'not in CLAUDE.md';
+  return `The list of areas is ${how}: run loop onboard check to write it again.`;
 }

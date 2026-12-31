@@ -1,10 +1,10 @@
 /** `loop onboard status`: the phases, and the next step. */
 import { readConfig, gateIsPresent } from '../gate.mjs';
-import { changedTests, redAreas } from '../check-state.mjs';
+import { areasNote } from '../claude-areas.mjs';
 import { readMap } from '../map.mjs';
-import { PHASES, describeNext, disagreement, nextStep, progressOf, readState } from '../onboarding.mjs';
+import { PHASES, describeNext, disagreement, readState } from '../onboarding.mjs';
 import { usage } from '../onboard-io.mjs';
-import { personaStatus } from '../persona-files.mjs';
+import { standing } from '../standing.mjs';
 
 export const summary = 'Where onboarding stands and what comes next. Exits 0 only when it is complete. --json for the skill.';
 
@@ -22,35 +22,26 @@ function textOf({ phases, questions, areas, personas, check, next, notes }) {
   return [...lines, ...proposals, ...notes, describeNext(next)].join('\n');
 }
 
+/** The list of areas is written once the personas are on disk, so it is only missed from then on. */
+const listNote = (root, map, holds) => (holds.map && holds.personas ? areasNote(root, map) : null);
+
 export function run(argv, { root }) {
   const unknown = argv.filter((arg) => arg !== '--json');
   if (unknown.length > 0) return usage(`loop onboard status: unknown argument ${unknown.join(' ')}. The only one is --json.`);
   const gate = gateIsPresent(readConfig(root));
   const state = readState(root);
   const map = readMap(root);
-  const progress = progressOf(state, map, gate);
-  // A date is kept for the day it was true. What is true now decides, so a date can be shown and still not count.
-  const personas = personaStatus(root, progress.areas.all);
-  const check = { changed: changedTests(state, map), red: redAreas(map) };
-  const some = progress.areas.all.length > 0;
-  const holds = {
-    interview: progress.missing.length === 0,
-    map: some && progress.areas.missing.length === 0,
-    personas: some && personas.missing.length === 0,
-    check: some && check.changed.length === 0,
-  };
-  const phases = Object.fromEntries(PHASES.map((phase) => [phase, (phase in holds && !holds[phase] ? null : state?.phases[phase]) ?? null]));
-  const complete = PHASES.every((phase) => phases[phase]);
+  const { progress, personas, check, holds, phases, complete, next } = standing(root, state, map, gate);
   const result = {
     started: state !== null,
     complete,
     phases,
-    next: nextStep({ ...state, phases }, progress, gate),
+    next,
     questions: { answered: progress.answered, missing: progress.missing },
     areas: progress.areas,
     personas,
     check,
-    notes: [disagreement(state, map)].filter(Boolean),
+    notes: [disagreement(state, map), listNote(root, map, holds)].filter(Boolean),
   };
   return { code: complete ? 0 : 1, out: argv.includes('--json') ? JSON.stringify(result, null, 2) : textOf(result) };
 }

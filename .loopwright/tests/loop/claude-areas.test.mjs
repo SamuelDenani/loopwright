@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { areasInner, placeBlock } from '../../loop/lib/claude-areas.mjs';
 import { mapOf } from './onboard-support.mjs';
 import { mappedShop, personaOf, personaPath, send, sendAll } from './personas-support.mjs';
+import { onboard, status } from './onboard-support.mjs';
 
 const START = '<!-- loopwright:areas:start -->';
 const END = '<!-- loopwright:areas:end -->';
@@ -32,6 +34,11 @@ describe('the block of areas in CLAUDE.md, as text', () => {
   it('takes the line ending of the section for a block that is new', () => {
     const { text } = placeBlock(`${SECTION.replaceAll('\n', '\r\n')}\r\nmine\r\n`, 'LIST');
     expect(text).toBe(`${SECTION.replaceAll('\n', '\r\n')}\r\n\r\n${START}\r\nLIST\r\n${END}\r\nmine\r\n`);
+  });
+
+  it('gives a block with CRLF to a file that has any CRLF, even when its last line has no newline', () => {
+    expect(placeBlock('a\r\nb', 'LIST').text).toBe(`a\r\nb\r\n\r\n${START}\r\nLIST\r\n${END}\r\n`);
+    expect(placeBlock(`a\r\n${START}\nOLD\n${END}\n`, 'NEW').text).toBe(`a\r\n${START}\nNEW\r\n${END}\n`);
   });
 
   it.each([
@@ -85,5 +92,68 @@ describe('CLAUDE.md while the personas are written', () => {
     expect(result.out).toMatch(/CLAUDE\.md has 1 <!-- loopwright:areas:start --> and 0 <!-- loopwright:areas:end -->/);
     expect(claudeOf(root)).toBe(`# Shop\n${START}\nhalf\n`);
     expect(existsSync(join(root, '.loopwright/personas'))).toBe(false);
+  });
+});
+
+function outsideFile() {
+  const file = join(mkdtempSync(join(tmpdir(), 'lw-out-')), 'other.md');
+  writeFileSync(file, '# Elsewhere\n');
+  return file;
+}
+
+describe('CLAUDE.md that is a link, or not text', () => {
+  const links = async (target) => {
+    const root = await mappedShop();
+    symlinkSync(target, join(root, 'CLAUDE.md'));
+    return root;
+  };
+
+  it('writes the list into the file that the link leads to, and keeps the link', async () => {
+    const root = await mappedShop({ 'AGENTS.md': '# Agents\n' });
+    symlinkSync('AGENTS.md', join(root, 'CLAUDE.md'));
+    await sendAll(root);
+    expect(lstatSync(join(root, 'CLAUDE.md')).isSymbolicLink()).toBe(true);
+    expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).toMatch(/^# Agents\n\n<!-- loopwright:areas:start -->/);
+  });
+
+  it.each([
+    ['leads outside the repo', async () => links(outsideFile()), /outside the repo/],
+    ['is broken', async () => links('nowhere.md'), /leads nowhere/],
+  ])('is refused, before anything is written, when it %s', async (_, make, expected) => {
+    const root = await make();
+    const result = await send(root, personaOf(root, 'checkout', 'builder'));
+    expect(result.code).toBe(1);
+    expect(result.out).toMatch(expected);
+    expect(existsSync(join(root, '.loopwright/personas'))).toBe(false);
+  });
+
+  it('is refused and left as it is when it is not valid UTF-8', async () => {
+    const root = await mappedShop();
+    const bytes = Buffer.from([0x23, 0x20, 0xff, 0xfe, 0x0a]);
+    writeFileSync(join(root, 'CLAUDE.md'), bytes);
+    const result = await send(root, personaOf(root, 'checkout', 'builder'));
+    expect(result.out).toMatch(/CLAUDE\.md is not valid UTF-8/);
+    expect(readFileSync(join(root, 'CLAUDE.md')).equals(bytes)).toBe(true);
+    expect(existsSync(join(root, '.loopwright/personas'))).toBe(false);
+  });
+});
+
+describe('status, when the list of areas is not in CLAUDE.md as it should be', () => {
+  it('says so in a note with the command that writes it again, and still exits 0', async () => {
+    const root = await mappedShop({ 'CLAUDE.md': '# Shop\n' });
+    await sendAll(root);
+    await onboard(root, ['check']);
+    expect((await status(root)).notes).toEqual([]);
+    const claude = join(root, 'CLAUDE.md');
+    writeFileSync(claude, readFileSync(claude, 'utf8').replace(/- `catalog`.*\n/, ''));
+    expect((await status(root)).notes).toEqual([expect.stringMatching(/out of date.*loop onboard check/)]);
+    writeFileSync(claude, '# Shop\n');
+    expect((await status(root)).notes).toEqual([expect.stringMatching(/not in CLAUDE\.md.*loop onboard check/)]);
+    expect((await onboard(root, ['status'])).code).toBe(0);
+  });
+
+  it('says nothing before the personas are complete', async () => {
+    const root = await mappedShop();
+    expect((await status(root)).notes).toEqual([]);
   });
 });

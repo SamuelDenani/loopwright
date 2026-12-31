@@ -1,6 +1,6 @@
 /**
  * What the personas give to the tasks that dispatch work: who a list of paths belongs to, and
- * the text of a persona as a dispatch carries it.
+ * the text of a persona as a dispatch carries it (`\n` line endings only).
  */
 import { hashOf, personaFile, readText, ROLES, withoutDirect } from './persona-files.mjs';
 import { normalise, ownerIndex } from './globs.mjs';
@@ -19,8 +19,9 @@ function owned(path, owner, tracked) {
 /**
  * `{ area, others, tie }` for a list of paths of a brief, each a file or `dir/**`. Each path votes
  * once. An exact file votes for its owner, even if the file is not there yet; `dir/**` for the
- * area that owns most of the tracked files under it (an inner tie goes to the first in the map),
- * or for the owner of the folder when none is tracked. The area with most votes is `area`; every
+ * area that owns most of the tracked files under it, or for the owner of the folder when none is
+ * tracked. When a path's own best areas are level, it gives one vote to each of them, so that a
+ * tie inside a path is a tie, and the total decides. The area with most votes is `area`; every
  * other area that a path touches is in `others`. A tie for first place gives `tie` (in the order
  * of the map) and `area: null`. With no paths nobody has a vote: `area: null` and nothing else,
  * which is not `rest`: a brief with no paths has no owner, and the caller refuses it.
@@ -36,8 +37,7 @@ export function whoOwns(map, paths, tracked) {
     const counts = new Map();
     for (const id of owned(normalise(raw), owner, tracked)) counts.set(id, (counts.get(id) ?? 0) + 1);
     const most = Math.max(...counts.values());
-    const winner = order.find((id) => counts.get(id) === most);
-    votes.set(winner, (votes.get(winner) ?? 0) + 1);
+    for (const id of order.filter((one) => counts.get(one) === most)) votes.set(id, (votes.get(id) ?? 0) + 1);
     for (const id of counts.keys()) touched.add(id);
   }
   const top = Math.max(0, ...votes.values());
@@ -61,5 +61,5 @@ export function personaText(root, area, role) {
   const file = readText(root, personaFile(area, role));
   if (file === null || file.trim() === '') return { error: `${personaFile(area, role)} is missing or cannot be read: run loop onboard personas for ${area}, ${role}` };
   const name = map.areas.find(({ id }) => id === area).names?.[role];
-  return { text: withoutDirect(file), name, hash: hashOf(file) };
+  return { text: withoutDirect(file.replace(/\r\n?/g, '\n')), name, hash: hashOf(file) };
 }

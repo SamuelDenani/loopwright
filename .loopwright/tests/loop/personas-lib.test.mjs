@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { personaText, whoOwns } from '../../loop/lib/personas.mjs';
@@ -37,6 +38,23 @@ describe('who a list of paths belongs to', () => {
     expect(whoOwns(MAP, ['src/catalog/**', 'src/checkout/place.ts', 'src/checkout/totals.ts'], TRACKED).area).toBe('checkout');
   });
 
+  describe('a tie inside one path', () => {
+    const six = ['src/checkout/a.ts', 'src/checkout/b.ts', 'src/checkout/c.ts', 'src/catalog/a.ts', 'src/catalog/b.ts', 'src/catalog/c.ts'];
+
+    it('is a tie of the whole answer, when nothing else votes', () => {
+      expect(whoOwns(MAP, ['src/**'], six)).toEqual({ area: null, others: [], tie: ['checkout', 'catalog'] });
+    });
+
+    it('is broken by one more file in one of the areas', () => {
+      expect(whoOwns(MAP, ['src/**'], [...six, 'src/catalog/x.ts'])).toEqual({ area: 'catalog', others: ['checkout'], tie: [] });
+    });
+
+    it('gives a vote to each of the two, and the other paths decide', () => {
+      expect(whoOwns(MAP, ['src/**', 'src/checkout/a.ts'], six)).toEqual({ area: 'checkout', others: ['catalog'], tie: [] });
+      expect(whoOwns(MAP, ['src/**', 'src/checkout/a.ts', 'src/catalog/a.ts'], six).tie).toEqual(['checkout', 'catalog']);
+    });
+  });
+
   it('refuses a path that is not a file or a folder tree, naming it', () => {
     expect(() => whoOwns(MAP, ['src/*.ts'], TRACKED)).toThrow(/src\/\*\.ts/);
   });
@@ -66,6 +84,15 @@ describe('the text of a persona', () => {
     const root = await setup();
     write(root, 'checkout', 'reviewer', 'You are Otto. You review checkout.\n');
     expect(personaText(root, 'checkout', 'reviewer').text).toBe('You are Otto. You review checkout.\n');
+  });
+
+  it('has only \\n for line endings, and the hash of the file as it is on disk', async () => {
+    const root = await setup();
+    const raw = 'You are Vera.\r\nIt starts in place.ts.\r\n<!-- direct session -->\r\nPair.\r\n';
+    write(root, 'checkout', 'builder', raw);
+    const found = personaText(root, 'checkout', 'builder');
+    expect(found.text).toBe('You are Vera.\nIt starts in place.ts.\n');
+    expect(found.hash).toBe(createHash('sha256').update(raw).digest('hex'));
   });
 
   it('says clearly what is wrong when there is none, or no such area or role', async () => {
