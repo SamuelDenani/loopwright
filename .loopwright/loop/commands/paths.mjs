@@ -1,12 +1,12 @@
 /** `loop paths --rfc <N> --task <id> [--diff] [--json]`: the paths of a task set against what runs, and in its worktree against the real diff. */
 import { takeFlag, usage } from '../lib/onboard-io.mjs';
 import { refused } from '../lib/refusal.mjs';
-import { changedFiles } from '../lib/ledger/diff.mjs';
+import { changedFiles, changedOnBase } from '../lib/ledger/diff.mjs';
 import { judgeDiff } from '../lib/ledger/diff-judge.mjs';
 import { checkPlan } from '../lib/ledger/paths-check.mjs';
 import { pendingOf } from '../lib/ledger/pending.mjs';
-import { clashProblems, diffLines, planLines } from '../lib/ledger/paths-text.mjs';
-import { forcesOf, mergedOf, readRepo, runningOf, sharedOf, tornNotes } from '../lib/ledger/repo.mjs';
+import { clashProblems, diffLines, goesLines, planLines } from '../lib/ledger/paths-text.mjs';
+import { mergedOf, readRepo, runningOf, sharedOf, tornNotes } from '../lib/ledger/repo.mjs';
 
 export const summary = 'The paths of a task against what runs, and with --diff against the files its branch really changed. --rfc <N> --task <id>, --json.';
 
@@ -27,7 +27,7 @@ function diffOf(ctx, { own, found, running, ledgers, shared, forces }) {
   const changed = changedFiles(ctx.root, own.state.base);
   const merged = mergedOf(ledgers).filter(({ id }) => id !== found.task);
   const others = [...running.map((one) => ({ ...one, status: 'running', sharedChanged: [] })), ...pendingOf(ctx.root, merged, shared)];
-  const judged = judgeDiff({ id: found.task, changed, paths: found.paths, shared, others, forces });
+  const judged = judgeDiff({ id: found.task, changed, paths: found.paths, shared, others, forces, baseChanged: changedOnBase(ctx.root, own.state.base), order: found.order });
   return { judged, base: own.state.base, changed };
 }
 
@@ -43,13 +43,15 @@ function find({ rfc, task }, ctx) {
 
 /** `{ found, lines, problems, real }`: the declared paths against what runs and, when asked, the real diff. */
 function check(args, ctx, { ledgers, own, task }) {
-  const [shared, forces] = [sharedOf(ctx.root), forcesOf(ledgers)];
+  // A force is recorded where its task is registered, and task numbers are the repo's own: it is in this ledger.
+  const [shared, forces] = [sharedOf(ctx.root), own.state.forces];
   const running = runningOf(ledgers).filter(({ id }) => id !== task.id);
-  const found = checkPlan({ task, state: own.state, running, shared, forces });
+  const found = checkPlan({ rfc: args.rfc, task, state: own.state, running, shared, forces });
   const real = args.diff ? diffOf(ctx, { own, found, running, ledgers, shared, forces }) : null;
   const more = real && diffLines(real.judged, { base: real.base, files: real.changed.length, own: args.rfc, id: found.task });
   const problems = [...clashProblems(found, args.rfc), ...(more?.problems ?? [])];
-  const lines = [...planLines(found), ...(more?.lines ?? []), ...(problems.length === 0 ? ['Nothing collides with what runs.'] : [])];
+  const goes = [...goesLines(found, args.rfc), ...(more?.goes ?? [])];
+  const lines = [...planLines(found), ...(more?.lines ?? []), ...goes, ...(problems.length === 0 ? [`Nothing ${goes.length > 0 ? 'else ' : ''}collides with what runs.`] : [])];
   return { found, lines, problems, real };
 }
 

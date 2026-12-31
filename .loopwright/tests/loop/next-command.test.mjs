@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { appendFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { ledgerFile } from './ledger-support.mjs';
+import { callLoop } from './support.mjs';
 import { GIFT, T, closed, force, merged, next, nextJson, out, planned, shop, taskOf, tasksEvent } from './next-support.mjs';
 
 const ids = (list) => list.map(({ id }) => id);
@@ -66,6 +67,11 @@ describe('what runs', () => {
     expect(waits(json, 62)[0]).toMatchObject({ ours: 'src/payments/**', theirs: 'src/payments/ledger/**' });
   });
 
+  it('takes the last of two plans that came back, not the first', async () => {
+    const events = [tasksEvent([taskOf(61)]), ...planned(61, 'd1', ['src/old/**']), ...planned(61, 'd2', ['src/new/**'], 5)];
+    expect((await nextJson(shop({ 12: events }))).running[0].paths).toEqual(['src/new/**']);
+  });
+
   it('does not take the paths of a plan that has not come back', async () => {
     const [plan] = planned(61, 'd1', ['src/payments/**']);
     const json = await nextJson(shop({ 12: [tasksEvent([taskOf(61)]), plan] }));
@@ -79,6 +85,12 @@ describe('the order and the end', () => {
     const json = await nextJson(shop({ 12: [tasksEvent([taskOf(63, { paths: same }), taskOf(61, { paths: same }), taskOf(62, { paths: same })])] }));
     expect(ids(json.start)).toEqual([63]);
     expect(ids(json.wait)).toEqual([61, 62]);
+  });
+
+  it('lists a task once when it was registered twice', async () => {
+    const json = await nextJson(shop({ 12: [tasksEvent([taskOf(63, { paths: ['src/a/**'] }), taskOf(61, { paths: ['src/b/**'] })]), tasksEvent([taskOf(61, { paths: ['src/b/**'] })], 2)] }));
+    expect(ids(json.start)).toEqual([63, 61]);
+    expect(json.wait).toEqual([]);
   });
 
   it('says so when everything is merged or closed', async () => {
@@ -102,6 +114,20 @@ describe('the order and the end', () => {
   });
 });
 
+describe('a path written without /**, and a shared file written another way', () => {
+  it('holds back a task that meets a folder written bare', async () => {
+    const json = await nextJson(shop({ 12: [tasksEvent([taskOf(61, { paths: ['src/catalog'] }), taskOf(62, { paths: ['src/catalog/**'] })])] }));
+    expect(ids(json.start)).toEqual([61]);
+    expect(waits(json, 62)[0]).toMatchObject({ ours: 'src/catalog/**', theirs: 'src/catalog' });
+  });
+
+  it('leaves out a shared file whatever the way the map writes it', async () => {
+    const tasks = [taskOf(61, { paths: ['src/a/**', 'package-lock.json'] }), taskOf(62, { paths: ['src/b/**', 'package-lock.json'] })];
+    const json = await nextJson(shop({ 12: [tasksEvent(tasks)] }, { map: { shared: ['./package-lock.json'] } }));
+    expect(ids(json.start)).toEqual([61, 62]);
+  });
+});
+
 describe('a force', () => {
   const events = (...more) => [tasksEvent([taskOf(61), taskOf(62, { paths: ['src/checkout/place.ts'] })]), out(61, 'd1'), ...more];
 
@@ -109,6 +135,15 @@ describe('a force', () => {
     expect(ids((await nextJson(shop({ 12: events() }))).start)).toEqual([]);
     const json = await nextJson(shop({ 12: events(force(62, 61, 'Go, I merge them in order.')) }));
     expect(json.start).toEqual([expect.objectContaining({ id: 62, forced: [{ over: 61, said: 'Go, I merge them in order.' }] })]);
+  });
+
+  it('is recorded over a task of another RFC with the real command, and then lets the task start', async () => {
+    const other = [tasksEvent([taskOf(40, { paths: ['src/checkout/**'] })]), out(40, 'd1')];
+    const root = shop({ 12: [tasksEvent([taskOf(62, { paths: ['src/checkout/place.ts'] })])], 7: other });
+    expect(ids((await nextJson(root)).start)).toEqual([]);
+    const said = JSON.stringify({ task: 62, over: 40, said: 'Go on.' });
+    expect((await callLoop(['ledger', 'force', '--rfc', '12', '--input', '-'], { root, home: root, stdin: said })).code).toBe(0);
+    expect((await nextJson(root)).start).toEqual([expect.objectContaining({ id: 62, forced: [{ over: 40, said: 'Go on.' }] })]);
   });
 
   it('is printed with the words', async () => {

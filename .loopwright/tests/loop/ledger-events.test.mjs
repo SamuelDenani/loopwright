@@ -64,13 +64,28 @@ describe('force', () => {
 
   it.each([
     [{ task: 62, over: 62, said: 'x' }, 'a task is not forced over itself'],
-    [{ task: 62, over: 9, said: 'x' }, 'task #9 is not registered'],
+    [{ task: 9, over: 61, said: 'x' }, 'task #9 is not registered'],
     [{ task: 62, over: 61 }, 'input.said is missing'],
   ])('is refused for %j', async (body, what) => {
     const root = await registered([taskOf(61), taskOf(62)]);
     const { code, out } = await ledger(root, 'force', body);
     expect(code).toBe(1);
     expect(out).toContain(what);
+  });
+});
+
+describe('force over a task that this RFC does not know', () => {
+  it('is recorded, and the output says that the task is not one of this RFC, so that a typing error is seen', async () => {
+    const root = await registered([taskOf(61), taskOf(62)]);
+    const { code, out } = await ledger(root, 'force', { task: 62, over: 71, said: 'Go on.' });
+    expect(code).toBe(0);
+    expect(out.split('\n')).toEqual(['recorded force', 'NOTE force: task #71 is not registered in this RFC. It counts only if it is a task of another RFC of this repo.']);
+    expect(eventsOf(root).at(-1)).toMatchObject({ type: 'force', task: 62, over: 71 });
+  });
+
+  it('says nothing more for a task that this RFC has', async () => {
+    const root = await registered([taskOf(61), taskOf(62)]);
+    expect((await ledger(root, 'force', { task: 62, over: 61, said: 'Go on.' })).out).toBe('recorded force');
   });
 });
 

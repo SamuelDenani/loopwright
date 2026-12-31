@@ -30,7 +30,8 @@ function checkRuling(state, { task, dispatch: id }) {
 
 function checkForce(state, { task, over }) {
   const say = says('force');
-  return [...(task === over ? [say('a task is not forced over itself')] : []), ...registered(state, task, say), ...registered(state, over, say)];
+  // `over` may be a task of another RFC: only `task` has to be known here.
+  return [...(task === over ? [say('a task is not forced over itself')] : []), ...registered(state, task, say)];
 }
 
 /** A task ends once, with a merge or without one. */

@@ -5,7 +5,7 @@ import { takeFlag, usage } from '../lib/onboard-io.mjs';
 import { refused } from '../lib/refusal.mjs';
 import { law } from '../lib/ledger/next.mjs';
 import { render, viewOf } from '../lib/ledger/next-text.mjs';
-import { forcesOf, freeOf, isFinished, readRepo, runningOf, sharedOf, tornNotes } from '../lib/ledger/repo.mjs';
+import { freeOf, isFinished, readRepo, runningOf, sharedOf, tornNotes } from '../lib/ledger/repo.mjs';
 
 export const summary = 'What may start now: blockers done, paths apart from what runs, room under loop.maxParallel. --rfc <N>, --json.';
 
@@ -28,7 +28,7 @@ export function run(argv, ctx) {
   const running = runningOf(ledgers);
   const view = viewOf({
     rfc, limit: limit.value, finished: isFinished(own), running, torn: own.torn,
-    law: law({ tasks: freeOf(own), running, limit: limit.value, shared: sharedOf(ctx.root), forces: forcesOf(ledgers) }),
+    law: law({ tasks: freeOf(own), running, limit: limit.value, shared: sharedOf(ctx.root), forces: own.state.forces }),
   });
   if (json) return { code: 0, out: JSON.stringify(view) };
   if (view.finished) return { code: 0, out: `RFC ${rfc} is finished: every task is merged or closed.` };

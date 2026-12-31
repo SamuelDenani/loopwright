@@ -33,6 +33,13 @@ describe('what may start (A1)', () => {
   });
 });
 
+describe('a path written without /**', () => {
+  it('may name a folder: it meets what is inside it, and the other way round', () => {
+    expect(ids(go([task(1, ['src/catalog']), task(2, ['src/catalog/**']), task(3, ['src/catalog/a.ts']), task(4, ['src'])]).start)).toEqual([1]);
+    expect(reasonsOf(go([task(2, ['src/catalog/**'])], [run(1, ['src/catalog'])]), 2)[0]).toMatchObject({ kind: 'overlap', ours: 'src/catalog/**', theirs: 'src/catalog' });
+  });
+});
+
 describe('the limit (A2)', () => {
   const disjoint = [1, 2, 3, 4].map((id) => task(id, [`src/${id}/**`]));
 

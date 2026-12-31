@@ -2,6 +2,7 @@
 import { normalise, spells } from '../globs.mjs';
 import { readMap } from '../map.mjs';
 import { outcomeOf } from './keys.mjs';
+import { orderOf } from './order.mjs';
 import { readLedger } from './record.mjs';
 import { ledgerFile, ledgersOf, repoKey } from './where.mjs';
 
@@ -25,11 +26,9 @@ export function readRepo(ctx) {
 const tasksOf = (ledgers, pick) => ledgers.flatMap(({ rfc, state }) => Object.values(state.tasks).flatMap((task) => pick(task, state, rfc)));
 
 /** A task that had a dispatch and has not ended holds a place, a blocked one too: its branch still holds changes. */
-export const runningOf = (ledgers) => tasksOf(ledgers, (task, state, rfc) => (task.dispatches.length > 0 && !ended(task) ? [{ rfc, id: task.id, title: task.title, paths: pathsOf(task, state) }] : []));
+export const runningOf = (ledgers) => tasksOf(ledgers, (task, state, rfc) => (task.dispatches.length > 0 && !ended(task) ? [{ rfc, id: task.id, title: task.title, paths: pathsOf(task, state), order: orderOf(task, state, rfc) }] : []));
 
 export const mergedOf = (ledgers) => tasksOf(ledgers, (task, state, rfc) => (task.merged ? [{ rfc, id: task.id, title: task.title, paths: pathsOf(task, state), commit: task.merged.commit }] : []));
-
-export const forcesOf = (ledgers) => ledgers.flatMap(({ state }) => state.forces);
 
 /** The tasks of one RFC that no dispatch has touched and that have not ended, in the order they were registered. */
 export function freeOf({ rfc, state }) {

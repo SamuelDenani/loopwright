@@ -91,15 +91,25 @@ export const matches = (glob, file) => matcher([glob])(file);
 const fold = (text) => text.toUpperCase().toLowerCase();
 
 /**
- * Whether two paths can cover the same file. Conservative: names are compared
- * without regard to case, because a case-insensitive disk would make
- * `src/Auth` and `src/auth` one folder. Folding goes through the capital, so
- * that `\u017f` and `s`, or `\u03c2` and `\u03c3`, are the same letter.
+ * Whether two paths can cover the same file. Conservative: a path without `/**` may name a folder, so
+ * two paths meet when their names are equal or one is inside the other, whatever their form. Names are
+ * compared without regard to case, because a case-insensitive disk would make `src/Auth` and `src/auth`
+ * one folder. Folding goes through the capital, so that `\u017f` and `s`, or `\u03c2` and `\u03c3`, are the same letter.
  */
 export function overlaps(a, b) {
-  const [first, second] = [parse(a), parse(b)].map(({ dir, tree }) => ({ dir: fold(dir), tree }));
-  if (first.tree && second.tree) return first.dir === second.dir || inside(first.dir, second.dir) || inside(second.dir, first.dir);
-  if (first.tree) return inside(second.dir, first.dir);
-  if (second.tree) return inside(first.dir, second.dir);
-  return first.dir === second.dir;
+  const [first, second] = [parse(a), parse(b)].map(({ dir }) => fold(dir));
+  return first === second || inside(first, second) || inside(second, first);
 }
+
+/**
+ * Whether a path covers a file: it is that file, or a folder above it, in the same folding as `overlaps`.
+ * The file is a name and not a path form: a changed file may hold `*` or `{`.
+ */
+export function covers(path, file) {
+  const dir = fold(parse(path).dir);
+  const name = fold(file.normalize('NFC'));
+  return name === dir || inside(name, dir);
+}
+
+/** Whether `inner`, whatever it covers, lies inside `outer`: what a plan may add to the paths it was registered with. */
+export const contains = (outer, inner) => covers(outer, parse(inner).dir);

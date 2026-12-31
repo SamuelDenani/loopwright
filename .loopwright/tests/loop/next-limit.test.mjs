@@ -26,6 +26,13 @@ describe('loop.maxParallel (A2)', () => {
     }
   });
 
+  it('refuses a loop that is not an object, as it refuses a bad maxParallel', async () => {
+    for (const bad of [5, 'x', null, true, [3]]) {
+      const root = shop({ 12: [tasksEvent(SIX)] }, { config: { loop: bad } });
+      expect(await next(root), JSON.stringify(bad)).toEqual({ code: 1, out: `REFUSED config: loop must be an object, and it is ${JSON.stringify(bad)}` });
+    }
+  });
+
   it('is in the default config that a new install starts from', () => {
     const defaults = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../config.default.json'), 'utf8'));
     expect(maxParallel(defaults)).toEqual({ value: 3 });

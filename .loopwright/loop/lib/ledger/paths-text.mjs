@@ -15,6 +15,9 @@ export function planLines(found) {
   ];
 }
 
+/** One line for each task that waits for this one, since this one went first. */
+export const goesLines = (found, own) => found.goes.map(({ with: other, ours, theirs }) => `Goes on: ${nameOf(own)(other)} waits for #${found.task}: its ${theirs} meets ${ours} of #${found.task}`);
+
 /** `[{ rule, what }]` for each clash of the declared paths. */
 export function clashProblems(found, own) {
   const name = nameOf(own);
@@ -31,8 +34,9 @@ export function diffLines(judged, { base, files, own, id }) {
     lines: [
       `Changed against ${base}: ${files} file${files === 1 ? '' : 's'}`,
       ...(judged.outside.length > 0 ? [`Outside what #${id} declared:`, ...judged.outside.map((file) => `  ${file}`)] : []),
-      ...(judged.regenerate.length > 0 ? ['Regenerate after updating, never merge by hand:', ...judged.regenerate.map(({ file, by }) => `  ${file} (changed by ${by.map(name).join(', ')} too)`)] : []),
+      ...(judged.regenerate.length > 0 ? ['Regenerate after updating, never merge by hand:', ...judged.regenerate.map(({ file, by }) => `  ${file} (${by.length > 0 ? `changed by ${by.map(name).join(', ')}` : `changed on ${base}`} too)`)] : []),
     ],
+    goes: judged.waiting.map(({ with: other, files }) => `Goes on: ${name(other)} waits for #${id}, in ${files.join(', ')}`),
     problems: judged.collisions.map((one) => ({
       rule: 'paths',
       what: `#${id} collides with ${name(one.with)}, ${one.status === 'running' ? 'which runs' : 'merged and not in this branch yet'}, in ${one.files.join(', ')}: ${next(one)}`,

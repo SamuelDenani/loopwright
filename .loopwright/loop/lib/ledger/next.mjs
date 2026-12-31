@@ -4,6 +4,7 @@
  * The law is AIPe's: blockers closed, no path of a running task, room under the limit.
  */
 import { overlaps } from '../globs.mjs';
+import { goesBefore } from './order.mjs';
 
 const EVERYTHING = ['**'];
 const ref = ({ rfc, id }) => ({ rfc, id });
@@ -25,19 +26,21 @@ function clash(mine, other, shared) {
 const forceOf = (forces, id, over) => forces.find((one) => one.task === id && one.over === over && one.said.trim() !== '');
 
 /**
- * What a task meets among those that hold a place: `{ clashes, forced }`. A clash that the person forced,
- * for this pair alone, is in `forced` with the words.
+ * What a task meets among those that hold a place: `{ clashes, forced, goes }`. A clash that the person forced,
+ * for this pair alone, is in `forced` with the words. One with a task that went later (`order`, see order.mjs)
+ * is in `goes`: this task goes on and the other waits.
  */
 export function collide(task, held, { shared, forces }) {
   const clashes = [];
   const forced = [];
+  const goes = [];
   for (const other of held) {
     const found = clash(task.paths, other.paths, shared);
     const force = found && forceOf(forces, task.id, other.id);
     if (force) forced.push({ over: other.id, said: force.said });
-    else if (found) clashes.push({ kind: 'overlap', with: ref(other), ...found });
+    else if (found) (goesBefore(task.order, other.order) ? goes : clashes).push({ kind: 'overlap', with: ref(other), ...found });
   }
-  return { clashes, forced };
+  return { clashes, forced, goes };
 }
 
 function reasonsOf(task, held, rest) {
