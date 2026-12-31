@@ -63,7 +63,7 @@ describe('a file to read first', () => {
   });
 
   it('is refused when it is not there, or is written in a way that a path is not', () => {
-    expect(problemsOf(first(['docs/none.md']))).toEqual(['brief.readFirst[0]: docs/none.md does not exist']);
+    expect(problemsOf(first(['docs/none.md']))).toEqual(['brief.readFirst[0]: docs/none.md does not exist in this folder: a brief is made in the worktree of its task']);
     expect(problemsOf(first(['/etc/passwd', '../out.md']))).toHaveLength(2);
   });
 });

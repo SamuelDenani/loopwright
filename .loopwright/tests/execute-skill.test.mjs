@@ -48,7 +48,23 @@ describe('a wave of /execute-issue', () => {
   it('has two levels, and the coordinator plays every lead where the host does not let an agent open agents', () => {
     expect(text).toMatch(/The \*\*coordinator\*\*.*writes and reviews no code/);
     expect(text).toMatch(/With one task, one session plays both/);
-    expect(text).toMatch(/Where the host does not let an agent open agents, the coordinator plays every lead/);
+    expect(text).toMatch(/Where the host does not let an agent open agents, the coordinator plays every lead, and the ledger keeps the tasks apart/);
+  });
+
+  it('keeps a native task per task and step for the person\'s view, and says that `status` is the record', () => {
+    expect(section(3)).toContain('Keep a native task (TaskCreate) per task and step for the person\'s view; `status` is the record.');
+  });
+
+  it('reads the paths of a task from the `Paths:` line or from the Paths field of the form', () => {
+    expect(section(2)).toMatch(/`paths` from the `Paths:` line or the Paths field of the form/);
+  });
+
+  it('says what waits and for what, when it starts to babysit', () => {
+    expect(section(10)).toMatch(/report the PR, the base, the gate and what waits and for what/);
+  });
+
+  it('updates a waiting branch onto the base as the remote has it: fetch, then merge', () => {
+    expect(section(8)).toMatch(/\(`git fetch origin`, then `git merge origin\/<base>`\)/);
   });
 
   it('never asks whether to run in parallel or one after the other', () => {
@@ -57,10 +73,16 @@ describe('a wave of /execute-issue', () => {
 });
 
 describe('a dispatch of /execute-issue', () => {
-  it('goes through `ledger dispatch` and `ledger return`, with the prompt whole, the model and the label', () => {
+  it('goes through `ledger dispatch` and `ledger return`, and tells the agent to read the prompt file, with the model and the label', () => {
     expect(used).toEqual(expect.arrayContaining(['ledger dispatch', 'ledger return']));
-    expect(section(4)).toMatch(/text of the prompt file, whole, as its prompt/);
-    expect(section(4)).toMatch(/that `model`, and that `label` as its description/);
+    expect(section(4)).toMatch(/tell it to read the prompt file and follow it: never paste the text/);
+    expect(section(4)).toMatch(/with that `model` and `label`/);
+  });
+
+  it('makes the worktree in a folder that the session may use, and gives a branch reviewer the range of the base as the remote has it', () => {
+    expect(section(3)).toMatch(/in a folder that this session may use \(`\/add-dir` when it is outside/);
+    expect(section(8)).toMatch(/git fetch origin\s+node .*paths .*--diff/);
+    expect(section(8)).toMatch(/`diff` as `git diff <ref>\.\.\.HEAD`, `<ref>` being the one that `paths --diff` says it changed against/);
   });
 
   it('sends a refusal back to the same agent, twice at most', () => {

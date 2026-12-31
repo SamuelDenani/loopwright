@@ -3,7 +3,7 @@
  * Pure: the map and the list of files come in as data, `{ problems, ... }` goes out, and the
  * prompt is text. Nothing here knows what opens the agent that reads it.
  */
-import { count, line, lineOrLines, lines, listOf, objectOf, oneOf } from './fields.mjs';
+import { count, line, lineOrLines, lines, listOf, objectOf, oneOf, statement } from './fields.mjs';
 import { normalise, overlaps, spells } from './globs.mjs';
 import { REST } from './map.mjs';
 import { whoOwns } from './personas.mjs';
@@ -24,7 +24,7 @@ const BY_ROLE = {
   planner: {},
   coder: {
     step: objectOf({ n: count, of: count, text: lines }), fix: lines,
-    finding: lineOrLines, investigation: line, cause: objectOf({ at: line, what: line }),
+    finding: lineOrLines, investigation: line, cause: objectOf({ at: line, what: statement }),
   },
   reviewer: { reviews: listOf(line, 1), diff: lines, scope: oneOf('step', 'branch') },
   investigator: { symptom: lines },
@@ -65,7 +65,7 @@ const fileIn = (tracked, folders) => {
     const path = checked.value;
     if (path === undefined) return checked;
     if (isTree(path) || folders.has(path.toLowerCase())) return { errors: [`${where}: ${path} is a folder: name a file in it`] };
-    return known.has(path) ? checked : { errors: [`${where}: ${path} does not exist`] };
+    return known.has(path) ? checked : { errors: [`${where}: ${path} does not exist in this folder: a brief is made in the worktree of its task`] };
   };
 };
 

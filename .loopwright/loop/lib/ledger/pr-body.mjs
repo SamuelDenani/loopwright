@@ -2,6 +2,8 @@
 import { oneLine } from '../fields.mjs';
 import { givenBy } from './criteria.mjs';
 import { dispatchOf } from './keys.mjs';
+import { notCheckedOf } from './not-checked.mjs';
+import { fixRoundsOf } from './rounds.mjs';
 
 export const START = '<!-- loop pr-body -->';
 export const END = '<!-- /loop pr-body -->';
@@ -41,26 +43,23 @@ function rulingsPart(state, task, flat) {
   return ['## Rulings', '', ...(own.length > 0 ? own.map(line) : ['None.'])];
 }
 
-/** Each line that a coder or a reviewer said it did not check, once, with the first who said it. */
-function notCheckedPart(dispatches, flat) {
-  const seen = new Set();
-  const said = dispatches.filter((one) => ['coder', 'reviewer'].includes(one.role) && one.returned?.answer.outcome === 'done').flatMap((one) => (
-    one.returned.answer.notChecked.split(/\r?\n/).map((text) => text.trim().replace(/^[-*]\s+/, '')).filter(Boolean).map((text) => ({ text, one }))
-  )).filter(({ text }) => !seen.has(text) && seen.add(text));
+/** What was not checked: once the task is ready (every area that the diff touches has its branch review of this head) the reviews were told what the coders and the step reviews left, so they say what remains; until then, everyone's. */
+function notCheckedPart(dispatches, reviews, ready, flat) {
+  const said = notCheckedOf(ready ? reviews : dispatches);
   return ['## Not checked', '', ...(said.length > 0 ? said.map(({ text, one }) => `- ${flat(`${text} (${one.persona?.name ?? 'someone'}, ${one.role}, ${one.id})`)}`) : ['Nothing was recorded.'])];
 }
 
 /**
  * The PR body of task `task.id`, between two comments that say where it begins and ends, so that
  * a later one takes its place and nothing else of the body. `state` is the state of its ledger,
- * `notes` the lines to say of it in comments, `home` the folder that is written as `~`.
+ * `notes` the lines to say of it in comments, `ready` whether `loop ready` says yes now, `home` the folder that is written as `~`.
  */
-export function prBody(state, task, { home = '', notes = [] } = {}) {
+export function prBody(state, task, { home = '', notes = [], ready = false } = {}) {
   const { flat, cell } = writer(home);
   const dispatches = task.dispatches.map((id) => state.dispatches[id]);
   const reviews = Object.values(task.branch).map(({ dispatch }) => state.dispatches[dispatch]);
   return [
-    START, ...criteriaPart(task, reviews, cell), '', ...rulingsPart(state, task, flat), '', ...notCheckedPart(dispatches, flat), '',
-    `Rounds: ${task.rounds.length}`, ...notes.map((note) => `<!-- ${note} -->`), END,
+    START, ...criteriaPart(task, reviews, cell), '', ...rulingsPart(state, task, flat), '', ...notCheckedPart(dispatches, reviews, ready, flat), '',
+    `Dispatches: ${task.rounds.length}, fix rounds: ${fixRoundsOf(task.rounds)}`, ...notes.map((note) => `<!-- ${note} -->`), END,
   ].join('\n');
 }

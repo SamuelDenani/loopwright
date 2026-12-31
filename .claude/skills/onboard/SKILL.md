@@ -34,8 +34,8 @@ git fetch origin chore/onboarding
   commit of the branch: `chore: install loopwright`.
 - **Otherwise a dirty tree is a stop, not a stash.** Unless you are on the branch
   and every dirty file is one that onboarding writes (`.loopwright/onboarding.yml`,
-  `.loopwright/map.yml`, `.loopwright/personas/`, `CLAUDE.md` or the file it links
-  to): an interrupted phase left them, and its commit takes them.
+  `.loopwright/map.yml`, `.loopwright/personas/`): an interrupted phase left them,
+  and its commit takes them. `CLAUDE.md` is the person's here (section 2).
 - **No remote:** do every phase, then say that the branch has nowhere to go.
 
 ## 2. Status, and the phase it names
@@ -53,8 +53,10 @@ error: report it and stop. The skill does the phase that `next` names, then asks
   the files of the list above that `git status --porcelain` shows changed (for a
   `CLAUDE.md` that is a link, the target), then `git commit -m "chore(onboarding): <phase>"`.
   An interruption can leave two phases in one tree: one commit, naming both.
-  Before the first phase commit, a `CLAUDE.md` that the person changed is a
-  stop. Anything else changed: stop.
+  A `CLAUDE.md` that `git status` shows changed when a phase starts, before you
+  call the CLI in it, is the person's: stop. One that a CLI call changed is the
+  CLI's: it goes in the commit of that phase, and what `onboard add` writes in the
+  first commit after it. Anything else changed: stop.
 - Exit 0 and the person asked for a refresh or an add (`/onboard refresh <area>`,
   `/onboard add <path>`): section 9, which is not a second run of this one. Else, if
   `gh pr list --head chore/onboarding --state open` finds a PR, give its link and

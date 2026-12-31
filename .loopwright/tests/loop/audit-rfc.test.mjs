@@ -35,7 +35,7 @@ describe('audit of an RFC that does not add up', () => {
 describe('audit of an RFC that adds up', () => {
   it('exits 0, whatever the merge changed inside its paths, its spec and the shared files', async () => {
     const root = await onboarded();
-    const { 'src/catalog/y.ts': _outside, ...inside } = MERGE_61;
+    const inside = Object.fromEntries(Object.entries(MERGE_61).filter(([path]) => path !== 'src/catalog/y.ts'));
     const commit = merged(root, inside);
     events(root, [
       { type: 'tasks', at: T(1), base: 'main', tasks: [taskOf(61)] },

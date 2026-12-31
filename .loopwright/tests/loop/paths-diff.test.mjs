@@ -132,3 +132,18 @@ describe('loop paths --diff, after the update and at the edges', () => {
     expect(text).toContain('the base "main" is not a branch of this repo');
   });
 });
+
+describe('the base that loop paths --diff names (A4)', () => {
+  it('is origin/<base> when the local base is behind it, so that a reviewer is not shown the merged tasks', async () => {
+    const root = fixture();
+    git(root, 'update-ref', 'refs/remotes/origin/main', 'main');
+    git(root, 'checkout', '-q', 'main');
+    writeFiles(root, { 'src/b/another.ts': 'a' });
+    const tip = commit(root, 'merged since');
+    git(root, 'update-ref', 'refs/remotes/origin/main', tip);
+    git(root, 'reset', '-q', '--hard', 'HEAD~1');
+    git(root, 'checkout', '-q', 'task/62');
+    expect((await paths(root, '--task', '62', '--diff')).out).toContain('Changed against origin/main: 5 files');
+    expect(JSON.parse((await paths(root, '--task', '62', '--diff', '--json')).out).diff.ref).toBe('origin/main');
+  });
+});

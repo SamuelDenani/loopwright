@@ -35,8 +35,7 @@ seeds the design tree below — its central decision is the root.
 Then create the run's **native task spine** (TaskCreate), in this order:
 `Grill` · `Reverse grill` · `Architect` · `Rewrite RFC body` ·
 `Draft sub-issues` · `Review sub-issues` · `Create sub-issues`. No dependency
-edges — the spine is sequential and reads that way by id. It exists so the
-user can see the shape of the run before the first question.
+edges — the spine is sequential and reads that way by id.
 
 Keep it live for the rest of the session. A phase goes in_progress when it
 starts and completed when its output is **adjudicated**, not when an agent
@@ -353,7 +352,7 @@ Present the final set for approval — titles, one-line goals, dependency edges,
 paths and areas, and any residual findings you parked — as waves: what starts
 now, and what waits and for what. A task waits for its blockers, and for any
 task of the wave with paths that overlap its own; no more than `loop.maxParallel`
-of `.loopwright/config.json` start together. `next` has the last word once the issues
+of `.loopwright/config.json` start together (3, with no such key or no file). `next` has the last word once the issues
 exist: it also counts shared files and other RFCs.
 
 ```
