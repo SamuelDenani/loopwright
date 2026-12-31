@@ -79,15 +79,6 @@ describe('tracker with the board down or on another machine (A6, A7)', () => {
     expect((await board.run('comment', 't-000999', '--body-file', board.file('hi'))).out).toMatch(/wrong machine/);
   });
 
-  it('the commands of the lease and the PR are not there yet, and call nothing', async () => {
-    const board = await boardCtx();
-    for (const args of [['start', 's-1'], ['renew', 't-1'], ['release', 't-1'], ['block', 's-1', '--reason', 'x'], ['finish', 's-1', '--pr', '3']]) {
-      const result = await board.run(...args);
-      expect([result.code, /later version/.test(result.out)], args[0]).toEqual([2, true]);
-    }
-    expect(board.fake.requests).toEqual([]);
-  });
-
   it('the trailer names the piece and calls nothing', async () => {
     const board = await boardCtx();
     expect(await board.run('trailer', 's-abc', '--base', 'main')).toEqual({ code: 0, out: 'Loopwright-Task: agentask:s-abc' });

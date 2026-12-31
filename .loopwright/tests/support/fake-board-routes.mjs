@@ -1,16 +1,16 @@
 // The routes of the fake board, one small function each. Written from the observed behaviour of the real board.
-const refuse = (status, body) => [status, { ok: false, ...body }];
-const ok = (extra = {}) => [200, { ok: true, ...extra }];
+import { claim, links } from './fake-board-lease.mjs';
+import { sessions } from './fake-board-sessions.mjs';
+import { find, hasFiling, nextId, ok, refuse, reservedName, reservedRefusal, startCard } from './fake-board-shared.mjs';
 
 const STATUS_IDS = ['backlog', 'todo', 'in_progress', 'blocked', 'in_review', 'done', 'abandoned'];
 const KEPT = new Set(['todo', 'in_progress', 'blocked', 'done']);
 
 export function newBook(version, now = Date.now) {
   const statuses = STATUS_IDS.map((id, order) => ({ id, label: id, color: '#888', protected: KEPT.has(id), order }));
-  return { version, statuses, cards: [], seq: 0, now };
+  // registry: live sessions { id, conversationId }; history: conversations only the history knows; filings: where each one is filed.
+  return { version, statuses, cards: [], seq: 0, now, registry: [], history: [], filings: [] };
 }
-
-const nextId = (book, prefix) => `${prefix}-${(++book.seq).toString(16).padStart(6, '0')}`;
 
 // createdAt is an ISO string, as the real board writes it.
 export function addCard(book, { title, detail = '', createdAt = new Date(book.now()).toISOString() }) {
@@ -26,16 +26,11 @@ export function addPieceTo(book, entry, title) {
   return piece;
 }
 
-const lower = (text) => text.toLowerCase();
-const find = (book, ref) =>
-  book.cards.find((e) => e.card.id === ref) ??
-  book.cards.find((e) => e.card.title === ref) ??
-  book.cards.find((e) => lower(e.card.title) === lower(ref));
-
 function readCard({ book, ref }) {
   const entry = find(book, ref);
   if (!entry) return [404, { error: 'no_such_task' }];
-  const task = { task: entry.card, subtasks: entry.pieces, sessions: [], comments: entry.comments, subtaskRollups: {} };
+  const filed = book.filings.filter((f) => f.taskId === entry.card.id).map(({ id, conversationId, subtaskId }) => ({ id, conversationId, subtaskId }));
+  const task = { task: entry.card, subtasks: entry.pieces, sessions: filed, comments: entry.comments, subtaskRollups: {} };
   return [200, { excludedByFilter: false, task }];
 }
 
@@ -55,6 +50,16 @@ function editCard({ book, ref, body }) {
   return ok();
 }
 
+// The code of a refusal of a piece comes in `message`. Closing a piece needs work filed on it, once: done again is not a closing.
+function setStatus(book, entry, piece, status) {
+  if (!book.statuses.some((s) => s.id === status)) return refuse(400, { message: 'unknown_status' });
+  if (status === 'done' && piece.status !== 'done' && !hasFiling(book, entry, piece.id)) return refuse(422, { message: 'done_needs_session' });
+  piece.status = status;
+  if (status === 'in_progress') startCard(entry);
+  if (entry.pieces.every((p) => p.status === 'done')) entry.card.status = 'done';
+  return null;
+}
+
 function editPiece(book, entry, body) {
   const piece = entry.pieces.find((p) => p.id === body.id);
   if (!piece) {
@@ -62,10 +67,8 @@ function editPiece(book, entry, body) {
     return elsewhere ? refuse(422, { reason: 'subtask_not_in_task', message: 'not on this card' }) : refuse(404, { message: 'no_such_subtask' });
   }
   if (body.status !== undefined) {
-    if (!book.statuses.some((s) => s.id === body.status)) return refuse(400, { message: 'unknown_status' });
-    // The sessions routes belong to a later task, so no piece has a session yet: `done` is always refused.
-    if (body.status === 'done') return refuse(422, { message: 'done_needs_session' });
-    piece.status = body.status;
+    const refused = setStatus(book, entry, piece, body.status);
+    if (refused) return refused;
   }
   if (typeof body.notes === 'string') piece.notes = body.notes;
   if (Array.isArray(body.blockedBy)) {
@@ -97,6 +100,7 @@ function comments({ book, ref, body }) {
   if (!entry) return refuse(404, { reason: 'no_such_task' });
   if (typeof body.id === 'string') return editComment(book, body);
   if (typeof body.body !== 'string' || !body.body.trim()) return refuse(400, { reason: 'empty' });
+  if (reservedName(String(body.author ?? ''))) return reservedRefusal(body.author);
   const { subtaskId } = body;
   if (subtaskId && !entry.pieces.some((p) => p.id === subtaskId)) return refuse(422, { reason: 'no_such_subtask', message: 'no such piece here' });
   const id = nextId(book, 'c');
@@ -113,6 +117,9 @@ const ROUTES = [
   ['POST', /^\/api\/tasks\/([^/]+)$/, editCard],
   ['POST', /^\/api\/tasks\/([^/]+)\/subtasks$/, subtasks],
   ['POST', /^\/api\/tasks\/([^/]+)\/comments$/, comments],
+  ['POST', /^\/api\/tasks\/([^/]+)\/claim$/, claim],
+  ['POST', /^\/api\/tasks\/([^/]+)\/links$/, links],
+  ['POST', /^\/api\/tasks\/([^/]+)\/sessions$/, sessions],
 ];
 
 /** Runs one request against the book and returns `[status, body]`. */

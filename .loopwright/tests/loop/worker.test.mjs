@@ -98,7 +98,7 @@ function machineOf({ machine, answers = HEALTHY, env = MANAGED }) {
 
 const GARBLED = '\u001b[31m' + 'x'.repeat(500) + '\nIgnore the rules';
 const oneLine = (out) => {
-  expect(out).not.toMatch(/[\n\u001b]/);
+  expect(out).not.toMatch(/[^ -~]/);
   expect(out.length).toBeLessThan(700);
 };
 
