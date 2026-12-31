@@ -5,6 +5,7 @@ import { A1, coderBrief, dispatchOf, eventsOf, ledger, registered, taskOf, textO
 // The tasks need no persona and no map, so a bare repo is enough.
 const bare = () => makeRepo();
 const tasksOf = (root, ...tasks) => ledger(root, 'tasks', { base: 'main', tasks });
+const noBase = (root, ...tasks) => ledger(root, 'tasks', { tasks });
 
 describe('loop ledger tasks', () => {
   it('writes the approved set as one line, and says what it recorded', async () => {
@@ -45,6 +46,11 @@ describe('loop ledger tasks, when it refuses', () => {
       'REFUSED tasks: #1 is blocked by itself',
       'REFUSED tasks: #1 is blocked by #9, which is not in the set or in the ledger',
     ]);
+  });
+
+  it('refuses a criterion id that a task uses twice', async () => {
+    const { out } = await tasksOf(bare(), taskOf(1, { criteria: [A1, A1] }));
+    expect(out).toBe('REFUSED tasks: #1 has the criterion A1 twice');
   });
 
   it('refuses a cycle, naming it, also one that closes through a task that is in the ledger already', async () => {
@@ -109,7 +115,6 @@ describe('the branch that the RFC goes into', () => {
     git(root, 'remote', 'set-head', 'origin', head);
     return root;
   };
-  const noBase = (root, ...tasks) => ledger(root, 'tasks', { tasks });
 
   it('is the default branch of origin when the body gives none, and never assumed to be main', async () => {
     const root = withOrigin('trunk');
@@ -123,6 +128,9 @@ describe('the branch that the RFC goes into', () => {
     expect([code, out]).toEqual([1, 'REFUSED tasks: the branch that the RFC goes into is not known: this repo has no default branch of origin to read. Send "base" in the body.']);
   });
 
+});
+
+describe('the branch that the RFC goes into, once it is known', () => {
   it('is kept when a later body gives none, and is not asked for again', async () => {
     const root = bare();
     await tasksOf(root, taskOf(1));
@@ -137,5 +145,26 @@ describe('the branch that the RFC goes into', () => {
     await dispatchOf(root, coderBrief());
     const { code, out } = await ledger(root, 'tasks', { base: 'main', tasks: [taskOf(61)] });
     expect([code, out]).toEqual([1, 'REFUSED tasks: the base is develop and a task has started: it is not changed to main']);
+  });
+
+  it('is refused when it is not a branch name, or starts with a dash, and goes through when it is one', async () => {
+    const root = bare();
+    for (const base of ['-x', '--help', 'a b', 'a..b', 'a~1', '@{-1}', 'x.lock']) {
+      const { code, out } = await ledger(root, 'tasks', { base, tasks: [taskOf(1)] });
+      expect([code, out], base).toEqual([1, `REFUSED tasks: "${base}" is not the name of a branch`]);
+    }
+    git(root, 'checkout', '-q', '-b', 'other');
+    git(root, 'checkout', '-q', '-');
+    const back = await ledger(root, 'tasks', { base: '@{-1}', tasks: [taskOf(1)] });
+    expect(back.out).toBe('REFUSED tasks: "@{-1}" is not the name of a branch');
+    expect((await ledger(root, 'tasks', { base: 'release/1.x', tasks: [taskOf(1)] })).code).toBe(0);
+  });
+
+  it('counts a task that ended as one that started', async () => {
+    const root = bare();
+    await tasksOf(root, taskOf(1));
+    await ledger(root, 'closed', { task: 1, why: 'Dropped.' });
+    const { out } = await ledger(root, 'tasks', { base: 'develop', tasks: [taskOf(2)] });
+    expect(out).toBe('REFUSED tasks: the base is main and a task has started: it is not changed to develop');
   });
 });

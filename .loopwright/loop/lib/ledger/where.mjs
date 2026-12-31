@@ -10,13 +10,15 @@ import { git } from './git.mjs';
 const PART = /^[a-z0-9._-]+$/;
 const FILE = /^rfc-(\d+)\.jsonl$/;
 
-/** `[owner, repo]` of an origin URL (https, ssh://, or the `git@host:owner/repo` form), or null. */
+/** `[owner, repo]` of an origin URL (https, ssh://, or the `[git@]host:owner/repo` form), or null. */
 export function ownerRepoOf(url) {
-  const path = url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*\//i, '').replace(/^[^/@]+@[^/:]+:/, '');
+  const path = url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*\//i, '').replace(/^(?:[^/@:]+@)?[^/:]+:/, '');
   // shortcut: the last two segments, so two groups that only differ above them share a ledger; upgrade when a host nests owners.
   const parts = path.replace(/\/+$/, '').replace(/\.git$/, '').split('/').filter(Boolean);
   return parts.length < 2 ? null : parts.slice(-2).map((part) => part.toLowerCase());
 }
+
+const NAME = 'it has to be [a-z0-9._-]+ and not "." or ".."';
 
 function localName(root) {
   const first = git(root, ['worktree', 'list', '--porcelain'])?.split('\n').find((line) => line.startsWith('worktree '));
@@ -30,7 +32,8 @@ export function repoKey(root) {
   const found = url === null ? null : ownerRepoOf(url);
   const [owner, repo] = found ?? ['local', localName(root)];
   const bad = [owner, repo].find((part) => !PART.test(part) || part === '.' || part === '..');
-  if (bad !== undefined) return { problems: [{ rule: 'ledger', what: `"${bad}" cannot be the name of a ledger folder: it has to be [a-z0-9._-]+, and not . or ..` }] };
+  const hint = found === null ? 'Add an origin to this repo, or rename its folder.' : 'Fix the origin of this repo.';
+  if (bad !== undefined) return { problems: [{ rule: 'ledger', what: `"${bad}" cannot be the name of a ledger folder: ${NAME}. ${hint}` }] };
   return { owner, repo };
 }
 

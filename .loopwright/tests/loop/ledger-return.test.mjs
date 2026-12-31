@@ -44,6 +44,9 @@ describe('a return that the ledger refuses, and leaves as it was', () => {
     expect(await refusedBy(root, reviewDone('approved', { evidence: [] }), 'd2')).toEqual(refusal('answer.evidence needs at least 1'));
   });
 
+});
+
+describe('a return that the ledger refuses, for a block, a verdict, or a dispatch that is not there', () => {
   it('is refused for a block that does not say what it waits for (A4)', async () => {
     const root = await open();
     expect(await refusedBy(root, { outcome: 'blocked' })).toEqual(refusal('answer.waitsFor is missing'));
@@ -64,6 +67,12 @@ describe('a return that the ledger refuses, and leaves as it was', () => {
     const again = await returns(root, 'd1', CODER_DONE);
     expect(again.code).toBe(1);
     expect(again.out).toBe('REFUSED return: d1 already came back (done, 2026-01-02T03:04:05.000Z): a dispatch returns once; the next work is a new dispatch');
+  });
+
+  it('does not take a name of Object for a dispatch', async () => {
+    const root = await open();
+    const { code, out } = await returns(root, 'constructor', CODER_DONE);
+    expect([code, out]).toEqual([1, 'REFUSED return: there is no dispatch constructor; the ledger has d1']);
   });
 
   it('is usage, and not a refusal, with no --dispatch', async () => {

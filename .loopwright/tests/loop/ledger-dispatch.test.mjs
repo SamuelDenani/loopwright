@@ -2,7 +2,7 @@ import { beforeAll, describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { briefOf } from './brief-support.mjs';
-import { SLOW, warm, CODER_DONE, coderBrief, dispatchOf, eventsOf, ledger, ledgerFile, registered, returns, reviewBrief, reviewDone, reviewed, taskOf, textOf } from './ledger-support.mjs';
+import { SLOW, warm, CODER_DONE, coderBrief, dispatchOf, eventsOf, ledger, ledgerFile, registered, returns, reviewBrief, reviewDone, reviewed, status, taskOf, textOf } from './ledger-support.mjs';
 
 beforeAll(warm, SLOW);
 
@@ -139,5 +139,30 @@ describe('a review that names what it reviews', () => {
     await dispatchOf(root, coderBrief(1));
     await returns(root, 'd1', CODER_DONE);
     expect((await dispatchOf(root, reviewBrief(['d1']))).code).toBe(0);
+  });
+});
+
+describe('the problems of a dispatch', () => {
+  it('are those of the brief and those of the ledger, listed together', async () => {
+    const root = await registered();
+    await ledger(root, 'closed', { task: 61, why: 'Dropped.' });
+    const { code, out } = await dispatchOf(root, coderBrief(1, { paths: ['src/generated/api.ts'], criteria: [{ id: 'A9', action: 'a', effect: 'e', check: 'c' }] }));
+    expect(code).toBe(1);
+    expect(out.split('\n').map((one) => one.split(':')[0])).toEqual(['REFUSED brief', 'REFUSED dispatch']);
+    expect(out).toContain('off limits');
+    expect(out).toContain('task #61 is closed');
+  });
+
+  it('are those of the brief alone when the brief is not even an object', async () => {
+    const root = await registered();
+    const { code, out } = await dispatchOf(root, '[]');
+    expect([code, out]).toEqual([1, 'REFUSED brief: the brief must be a JSON object']);
+  });
+
+  it('do not take a name of Object for a dispatch', async () => {
+    const root = await registered();
+    await dispatchOf(root, coderBrief(1));
+    await returns(root, 'd1', CODER_DONE);
+    expect((await dispatchOf(root, reviewBrief(['constructor']))).out).toBe('REFUSED dispatch: reviews names constructor, and there is no such dispatch');
   });
 });

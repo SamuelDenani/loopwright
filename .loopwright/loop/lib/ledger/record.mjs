@@ -12,8 +12,8 @@ export function readLedger(file) {
 
 /**
  * Runs `decide(state)` with the ledger locked. It gives `{ problems }`, which writes nothing, or
- * `{ event, write? }`: the event is appended, after the file in `write` (`{ path, text }`) is in place.
- * Gives `{ problems, torn }` or `{ event, torn }`.
+ * `{ event, write?, notes? }`: the event is appended, after the file in `write` (`{ path, text }`) is in place.
+ * Gives `{ problems, torn }` or `{ event, notes, torn }`.
  */
 export function record(file, decide) {
   return withLock(`${file}.lock`, () => {
@@ -22,6 +22,6 @@ export function record(file, decide) {
     if (made.problems) return { problems: made.problems, torn };
     if (made.write) writeText(made.write.path, made.write.text);
     append(file, made.event);
-    return { event: made.event, torn };
+    return { event: made.event, notes: made.notes ?? [], torn };
   });
 }

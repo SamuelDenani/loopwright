@@ -2,8 +2,10 @@
 import { assemble, ground } from '../dispatch-prompt.mjs';
 import { line } from '../fields.mjs';
 import { parseJson, readInput } from '../onboard-io.mjs';
-import { checkEvent, problem } from './checks.mjs';
+import { checkDispatch, checkWork } from './check-dispatch.mjs';
+import { problem } from './checks.mjs';
 import { headOf } from './git.mjs';
+import { twinOf } from './keys.mjs';
 import { promptFile } from './where.mjs';
 
 const fail = (problems) => ({ problems });
@@ -16,6 +18,25 @@ function eventOf({ ctx, id, prompt, built, reason, head }) {
   };
 }
 
+const texts = (value) => (Array.isArray(value) ? value.filter((one) => typeof one === 'string') : []);
+
+/** What the ledger can say about a brief that is not whole: its task, its criteria and what it reviews, from what it says. */
+function partial(input, id) {
+  const criteria = Array.isArray(input.criteria) ? input.criteria.map((one) => one?.id) : [];
+  return { type: 'dispatch', id, task: input.task, criteria: texts(criteria), reviews: texts(input.reviews) };
+}
+
+/** The problems of the brief and, beside them, those of the ledger that do not need the rest of the brief. */
+function bothKinds(parsed, problems) {
+  const input = parsed.value;
+  return {
+    decide(state) {
+      const own = input !== null && typeof input === 'object' && Number.isInteger(input.task) ? checkWork(state, partial(input, state.next)) : [];
+      return fail([...problems, ...own]);
+    },
+  };
+}
+
 /** `where` is `{ home, key, rfc }`: where the prompts go. */
 export function makeDispatch(args, ctx, where) {
   const parsed = parseJson(readInput(args.input, ctx));
@@ -25,15 +46,17 @@ export function makeDispatch(args, ctx, where) {
   const { map, error } = ground(ctx.root);
   if (error) return fail([problem('brief', error)]);
   const built = assemble(ctx, map, parsed.value);
-  if (built.problems) return fail(built.problems);
+  if (built.problems) return bothKinds(parsed, built.problems);
   const head = headOf(ctx.root);
   return {
     decide(state) {
       const id = state.next;
       const prompt = promptFile(where.home, where.key, where.rfc, id);
       const event = eventOf({ ctx, id, prompt, built, reason: said.value, head });
-      const found = checkEvent(state, event);
-      return found.length > 0 ? fail(found) : { event, write: { path: prompt, text: built.prompt } };
+      const found = checkDispatch(state, event);
+      if (found.length > 0) return fail(found);
+      const twin = event.reason === undefined ? undefined : twinOf(state, event);
+      return { event: { ...event, replaces: twin?.id }, write: { path: prompt, text: built.prompt } };
     },
   };
 }

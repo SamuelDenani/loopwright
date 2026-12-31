@@ -10,7 +10,12 @@ import { record } from '../lib/ledger/record.mjs';
 
 export const summary = 'Record an event of an RFC: tasks, dispatch, return, ruling, force, merged, closed. It refuses what is not proven. --rfc <N> --input <file|->.';
 
-const USAGE = `loop ledger <${TYPES.join('|')}> --rfc <N> --input <file|->. dispatch also takes --reason <why> and --json; return takes --dispatch <id>, and its input is the message of the agent.`;
+const USAGE = [
+  `loop ledger <${TYPES.join('|')}> --rfc <N> --input <file|->.`,
+  'dispatch also takes --reason <why> and --json. return takes --dispatch <id>, and its input is the message of the agent.',
+  'dispatch and return run in the worktree of the task, because head is the commit of the folder where they run.',
+  'a fix is only for what belongs to no step: the fix of a finding in a step is a new coder dispatch with the same step.',
+].join('\n');
 
 /** The arguments, or null when they are not those of the event. */
 function parse([event, ...argv]) {
@@ -45,5 +50,5 @@ export async function run(argv, ctx) {
   const result = await record(found.file, made.decide);
   const body = result.problems ? refused(result.problems) : { code: 0, out: say(result.event, args.json, result.torn) };
   if (args.json && !result.problems) return body;
-  return { code: body.code, out: [body.out, ...notes(result.torn)].join('\n') };
+  return { code: body.code, out: [body.out, ...(result.notes ?? []), ...notes(result.torn)].join('\n') };
 }

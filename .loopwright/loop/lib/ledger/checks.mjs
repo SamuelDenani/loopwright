@@ -1,6 +1,7 @@
 /** Each check is `(state, event) -> problems`, pure: what the ledger refuses, with the reason. */
 import { checkDispatch } from './check-dispatch.mjs';
 import { checkTasks } from './check-tasks.mjs';
+import { dispatchOf } from './keys.mjs';
 
 export const problem = (rule, what) => ({ rule, what });
 
@@ -9,16 +10,17 @@ const registered = (state, id, say) => (state.tasks[id]?.registered ? [] : [say(
 const ended = (state, id) => (state.tasks[id]?.merged ? 'merged' : state.tasks[id]?.closed ? 'closed' : null);
 
 function checkReturn(state, { dispatch: id }) {
-  const dispatch = state.dispatches[id];
+  const dispatch = dispatchOf(state, id);
   const say = says('return');
   if (dispatch === undefined) return [say(`there is no dispatch ${id}; the ledger has ${state.order.join(', ') || 'none'}`)];
+  if (dispatch.replacedBy) return [say(`${id} was replaced by ${dispatch.replacedBy}: its work is not on record. If it is on the branch, a review has to judge it.`)];
   if (dispatch.returned === null) return [];
   return [say(`${id} already came back (${dispatch.returned.answer.outcome}, ${dispatch.returned.at}): a dispatch returns once; the next work is a new dispatch`)];
 }
 
 function checkRuling(state, { task, dispatch: id }) {
   const say = says('ruling');
-  const dispatch = state.dispatches[id];
+  const dispatch = dispatchOf(state, id);
   return [
     ...(task === undefined ? [] : registered(state, task, say)),
     ...(id !== undefined && dispatch === undefined ? [say(`there is no dispatch ${id}`)] : []),

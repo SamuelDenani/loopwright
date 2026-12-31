@@ -16,3 +16,8 @@ export function headOf(root) {
 
 /** The default branch of origin, without `origin/`, or null when this repo has none to read. */
 export const defaultBranch = (root) => git(root, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])?.replace(/^origin\//, '') ?? null;
+
+/** Whether `name` can be the name of a branch: one that git accepts as it is written, and that no command takes for an option. */
+export function isBranch(root, name) {
+  return !name.startsWith('-') && git(root, ['check-ref-format', '--branch', name]) === name;
+}

@@ -1,10 +1,9 @@
 /** The ledger file: read from the top, and only ever appended to. */
 import { appendFileSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { isEvent } from './valid.mjs';
 
-export const TYPES = ['tasks', 'dispatch', 'return', 'ruling', 'force', 'merged', 'closed'];
-
-const isEvent = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) && TYPES.includes(value.type);
+export { TYPES } from './valid.mjs';
 
 /**
  * `{ events, torn }`: every line that is an event, and `[{ line, text }]` for each one that is

@@ -46,4 +46,26 @@ describe('a torn line', () => {
     writeFileSync(ledgerFile(root), `${readFileSync(ledgerFile(root), 'utf8')}\n12\n{"type":"nonsense"}\n`);
     expect((await status(root)).torn.map(({ line }) => line)).toEqual([3, 4]);
   });
+
+});
+
+describe('a line that is JSON and not an event', () => {
+  it.each([
+    ['tasks with no tasks', '{"type":"tasks","at":"t"}'],
+    ['a task with no id', '{"type":"tasks","at":"t","base":"main","tasks":[{"title":"x","paths":[],"blockedBy":[],"criteria":[],"labels":[]}]}'],
+    ['a return with no answer', '{"type":"return","at":"t","dispatch":"d1","head":"h"}'],
+    ['a dispatch with no task', '{"type":"dispatch","at":"t","id":"d9","role":"coder","area":"a"}'],
+    ['a dispatch with an id that is not one', '{"type":"dispatch","at":"t","id":"constructor","task":1,"role":"coder","area":"a"}'],
+    ['a type that Object has', '{"type":"constructor","at":"t"}'],
+    ['a ruling with no question', '{"type":"ruling","at":"t","decision":"d","by":"author","costIfWrong":"c"}'],
+    ['a merge with no pr', '{"type":"merged","at":"t","task":1,"commit":"abc1234"}'],
+    ['an event with no time', '{"type":"closed","task":1,"why":"w"}'],
+  ])('is also a line that is JSON of a known type and lacks what the type needs: %s', async (_, line) => {
+    const root = makeRepo();
+    await ledger(root, 'tasks', { base: 'main', tasks: [taskOf(1)] });
+    appendFileSync(ledgerFile(root), `${line}\n`);
+    const json = await status(root);
+    expect(json.torn).toEqual([{ line: 2, text: line }]);
+    expect(json.tasks.map(({ id }) => id)).toEqual([1]);
+  });
 });

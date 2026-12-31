@@ -1,6 +1,9 @@
 /** What a dispatch is about, as one string: the same work has the same key, whoever is asked to do it. */
 
-const stepsOf = (dispatch, byId) => (dispatch.step ? [dispatch.step.n] : (dispatch.reviews ?? []).map((id) => byId[id]?.step?.n).filter((n) => n !== undefined));
+/** A dispatch by its id: only one that the state has, and never a name that Object has. */
+export const dispatchOf = (state, id) => (typeof id === 'string' && Object.hasOwn(state.dispatches, id) ? state.dispatches[id] : undefined);
+
+const stepsOf = (dispatch, byId) => (dispatch.step ? [dispatch.step.n] : (dispatch.reviews ?? []).map((id) => (Object.hasOwn(byId, id) ? byId[id].step?.n : undefined)).filter((n) => n !== undefined));
 
 /** `step:2`, `branch`, `fix`, or the role. A review of a step has the key of the step that it reviews. */
 export function keyOf(dispatch, byId) {
@@ -18,5 +21,21 @@ export const sameWork = (a, b, byId) => a.task === b.task && a.role === b.role &
 
 export const outcomeOf = (dispatch) => dispatch.returned?.answer.outcome ?? null;
 
+/** Out, and nobody has taken its place. */
+export const isOpen = (dispatch) => dispatch.returned === null && !dispatch.replacedBy;
+
+/** The dispatch of the same work that is still open, if there is one. */
+export function twinOf(state, event) {
+  return (state.tasks[event.task]?.dispatches ?? []).map((id) => state.dispatches[id]).find((one) => isOpen(one) && sameWork(one, event, state.dispatches));
+}
+
 /** `coder Vera · checkout`: who is on the work, for a person to read. */
 export const labelOf = ({ role, persona, area }) => `${[role, persona?.name].filter(Boolean).join(' ')} · ${area}`;
+
+const PLAIN = { coder: 'a fix', planner: 'the plan', investigator: 'the investigation' };
+
+/** What the dispatch is for, in words. */
+export function workOf(dispatch) {
+  if (dispatch.step) return `step ${dispatch.step.n} of ${dispatch.step.of}`;
+  return dispatch.role === 'reviewer' ? `${dispatch.scope} review` : PLAIN[dispatch.role];
+}

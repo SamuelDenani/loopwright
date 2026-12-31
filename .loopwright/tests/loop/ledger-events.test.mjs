@@ -1,5 +1,5 @@
 import { beforeAll, describe, it, expect } from 'vitest';
-import { SLOW, warm, coderBrief, dispatchOf, eventsOf, ledger, registered, status, taskOf, textOf } from './ledger-support.mjs';
+import { SLOW, warm, coderBrief, dispatchOf, eventsOf, ledger, registered, returns, status, taskOf, textOf } from './ledger-support.mjs';
 
 beforeAll(warm, SLOW);
 
@@ -27,6 +27,30 @@ describe('ruling', () => {
     expect(code).toBe(1);
     expect(out).toContain(what);
     expect(textOf(root)).toBe(before);
+  });
+});
+
+describe('a ruling that names only the task', () => {
+  it('is recorded, with a note that names the dispatch that it would have to carry to end the open question', async () => {
+    const root = await registered();
+    await dispatchOf(root, coderBrief());
+    await returns(root, 'd1', { outcome: 'needs-clarification', question: 'Cents or euros?' });
+    const { code, out } = await ledger(root, 'ruling', RULING);
+    expect(code).toBe(0);
+    expect(out).toBe('recorded ruling\nNOTE ruling: task #61 has an open question at d1, and this ruling names only the task, so it stays open: name "dispatch": "d1" to end it');
+    expect((await status(root)).tasks[0].status).toBe('needs-answer');
+    expect((await ledger(root, 'ruling', { ...RULING, task: undefined, dispatch: 'd1' })).out).toBe('recorded ruling');
+    expect((await status(root)).tasks[0].status).toBe('working');
+  });
+
+  it('has no note when nothing is open, and for a ruling that names the dispatch', async () => {
+    const root = await registered();
+    expect((await ledger(root, 'ruling', RULING)).out).toBe('recorded ruling');
+  });
+
+  it('does not take a name of Object for a dispatch', async () => {
+    const root = await registered();
+    expect((await ledger(root, 'ruling', { ...RULING, task: undefined, dispatch: 'constructor' })).out).toBe('REFUSED ruling: there is no dispatch constructor');
   });
 });
 
@@ -72,6 +96,8 @@ describe('merged and closed', () => {
   it.each([
     ['merged', { task: 99, pr: 70, commit: 'abc1234' }, 'task #99 is not registered'],
     ['merged', { task: 61, pr: 70, commit: 'not a commit' }, 'input.commit must be a commit'],
+    ['merged', { task: 61, pr: 70, commit: 'abc123' }, 'input.commit must be a commit'],
+    ['merged', { task: 61, pr: 70, commit: 'a'.repeat(41) }, 'input.commit must be a commit'],
     ['closed', { task: 61 }, 'input.why is missing'],
   ])('refuse %s for %j', async (event, body, what) => {
     const root = await registered();

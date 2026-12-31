@@ -1,5 +1,5 @@
 /** What a state says of each task, worked out from what happened to it. */
-import { keyOf, labelOf, outcomeOf } from './keys.mjs';
+import { isOpen, keyOf, labelOf, outcomeOf, workOf } from './keys.mjs';
 
 const ASKS = ['needs-clarification', 'outside-scope', 'blocked'];
 const ENDED = (task) => task?.merged || task?.closed;
@@ -22,9 +22,29 @@ function asksOf(dispatches, rulings, byId) {
 const roundOf = (dispatch, byId) => ({
   dispatch: dispatch.id, role: dispatch.role, area: dispatch.area, name: dispatch.persona?.name ?? null, key: keyOf(dispatch, byId), model: dispatch.model, since: dispatch.at,
   outcome: outcomeOf(dispatch), verdict: dispatch.returned?.answer.verdict ?? null, findings: dispatch.returned?.answer.findings ?? [], returnedAt: dispatch.returned?.at ?? null,
+  replacedBy: dispatch.replacedBy,
 });
 
-const approved = ({ branch }) => Object.keys(branch).length > 0 && Object.values(branch).every((verdict) => verdict === 'approved');
+const openOf = (dispatch) => ({
+  dispatch: dispatch.id, role: dispatch.role, name: dispatch.persona?.name ?? null, area: dispatch.area, since: dispatch.at, label: labelOf(dispatch),
+  work: workOf(dispatch), model: dispatch.model, prompt: dispatch.prompt,
+});
+
+/** The areas that the code of the task touched: where a review is needed. */
+const touchedBy = (dispatches) => [...new Set(dispatches.filter((one) => one.role === 'coder' && outcomeOf(one) === 'done').flatMap(({ area, others }) => [area, ...(others ?? [])]))];
+
+/** Which areas are approved, which are still to review, and what changes the reviews asked for. */
+function reviewOf(task, touched) {
+  const changes = [
+    ...Object.entries(task.branch).map(([area, one]) => [`branch review of ${area}`, one]),
+    ...Object.entries(task.steps).map(([key, one]) => [key.replace(':', ' '), one]),
+  ].filter(([, one]) => one.verdict === 'changes').map(([of, one]) => ({ dispatch: one.dispatch, of, findings: one.findings }));
+  return {
+    approved: touched.filter((area) => task.branch[area]?.verdict === 'approved'),
+    toReview: touched.filter((area) => task.branch[area] === undefined),
+    changes,
+  };
+}
 
 function statusOf(task, open, asks) {
   if (task.merged) return 'merged';
@@ -32,21 +52,19 @@ function statusOf(task, open, asks) {
   if (open.length > 0) return 'running';
   if (asks.some(({ outcome }) => outcome !== 'blocked')) return 'needs-answer';
   if (asks.length > 0) return 'blocked';
-  if (approved(task)) return 'approved';
+  if (task.review.toReview.length === 0 && task.review.changes.length === 0 && task.review.approved.length > 0) return 'approved';
   return task.dispatches.length > 0 ? 'working' : 'waiting';
 }
 
-/** Adds to each task `status`, `open` (the dispatches that have not come back), `asks`, `waitsOn` and `rounds`; and `next`, the id of the next dispatch. */
+/** Adds to each task `status`, `open` (the dispatches that have not come back and were not replaced), `asks`, `waitsOn`, `rounds` and `review`; and `next`, the id of the next dispatch. */
 export function settle(state) {
   for (const task of Object.values(state.tasks)) {
     const dispatches = task.dispatches.map((id) => state.dispatches[id]);
-    task.open = dispatches.filter(({ returned }) => returned === null).map((dispatch) => ({
-      dispatch: dispatch.id, role: dispatch.role, name: dispatch.persona?.name ?? null, area: dispatch.area, since: dispatch.at,
-      label: labelOf(dispatch),
-    }));
+    task.open = dispatches.filter(isOpen).map(openOf);
     task.asks = asksOf(dispatches, state.rulings, state.dispatches);
     task.waitsOn = task.blockedBy.filter((id) => !ENDED(state.tasks[id]));
     task.rounds = dispatches.map((dispatch) => roundOf(dispatch, state.dispatches));
+    task.review = reviewOf(task, touchedBy(dispatches));
     task.status = statusOf(task, task.open, task.asks);
   }
   state.next = `d${Math.max(0, ...state.order.map((id) => Number(id.slice(1)))) + 1}`;

@@ -6,7 +6,8 @@
 import { parseJson, readInput } from '../onboard-io.mjs';
 import { checkEvent, problem } from './checks.mjs';
 import { BODIES, taskOf } from './events.mjs';
-import { defaultBranch, headOf } from './git.mjs';
+import { defaultBranch, headOf, isBranch } from './git.mjs';
+import { dispatchOf } from './keys.mjs';
 import { readReturn } from './answer.mjs';
 
 const problemsOf = (rule, errors) => ({ problems: errors.map((what) => problem(rule, what)) });
@@ -24,6 +25,16 @@ function withBody(type, args, ctx, build) {
   return { decide: (state) => build(state, value) };
 }
 
+/** A ruling that names only a task does not end a question of it: it is recorded, and the note says which dispatch it would have to name. */
+function ruling(args, ctx) {
+  return withBody('ruling', args, ctx, (state, value) => {
+    const made = checked(state, { type: 'ruling', at: ctx.now.toISOString(), ...value });
+    const open = made.event && value.dispatch === undefined && value.task !== undefined ? state.tasks[value.task].asks.map(({ dispatch }) => dispatch) : [];
+    if (open.length === 0) return made;
+    return { ...made, notes: [`NOTE ruling: task #${value.task} has an open question at ${open.join(', ')}, and this ruling names only the task, so it stays open: name "dispatch": "${open[0]}" to end it`] };
+  });
+}
+
 const plain = (type, ctx) => (state, value) => checked(state, { type, at: ctx.now.toISOString(), ...value });
 
 /** `base`: the one that the body gives, else the one that the ledger has, else the default branch of origin. */
@@ -31,6 +42,7 @@ function tasks(args, ctx) {
   return withBody('tasks', args, ctx, (state, value) => {
     const base = value.base ?? state.base ?? defaultBranch(ctx.root);
     if (base === null) return problemsOf('tasks', ['the branch that the RFC goes into is not known: this repo has no default branch of origin to read. Send "base" in the body.']);
+    if (!isBranch(ctx.root, base)) return problemsOf('tasks', [`"${base}" is not the name of a branch`]);
     return checked(state, { type: 'tasks', at: ctx.now.toISOString(), base, tasks: value.tasks.map(taskOf) });
   });
 }
@@ -40,7 +52,7 @@ function giveBack(args, ctx) {
   const head = headOf(ctx.root);
   return {
     decide(state) {
-      const dispatch = state.dispatches[args.dispatch];
+      const dispatch = dispatchOf(state, args.dispatch);
       const event = { type: 'return', at: ctx.now.toISOString(), dispatch: args.dispatch, head };
       if (dispatch === undefined) return checked(state, event);
       const read = readReturn(message, dispatch.role, dispatch.id);
@@ -53,7 +65,7 @@ function giveBack(args, ctx) {
 export const make = {
   tasks,
   return: giveBack,
-  ruling: (args, ctx) => withBody('ruling', args, ctx, plain('ruling', ctx)),
+  ruling,
   force: (args, ctx) => withBody('force', args, ctx, plain('force', ctx)),
   merged: (args, ctx) => withBody('merged', args, ctx, plain('merged', ctx)),
   closed: (args, ctx) => withBody('closed', args, ctx, plain('closed', ctx)),

@@ -15,7 +15,7 @@ function listing(ctx, key, json) {
     const file = ledgerFile(ctx.home, key, rfc);
     return viewOf(readLedger(file), { rfc, file });
   });
-  if (json) return { code: 0, out: JSON.stringify({ ledgers: views.map((view) => ({ rfc: view.rfc, tasks: counts(view), torn: view.torn.length })) }) };
+  if (json) return { code: 0, out: JSON.stringify({ ledgers: views.map((view) => ({ rfc: view.rfc, tasks: counts(view), torn: view.torn })) }) };
   return { code: 0, out: views.length === 0 ? 'There is no ledger in this repo.' : views.map(summaryOf).join('\n') };
 }
 
@@ -24,7 +24,7 @@ function one(ctx, key, rfc, json) {
   const read = readLedger(file);
   if (!existsSync(file)) return { code: 0, out: json ? JSON.stringify({ rfc, ledger: null }) : `There is no ledger for RFC ${rfc} in this repo.` };
   const view = viewOf(read, { rfc, file });
-  return { code: 0, out: json ? JSON.stringify(view) : render(view) };
+  return { code: 0, out: json ? JSON.stringify(view) : render(view, ctx.now) };
 }
 
 export function run(argv, ctx) {
