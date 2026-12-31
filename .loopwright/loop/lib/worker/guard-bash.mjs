@@ -3,7 +3,8 @@
  * It stops drift, not intent. It reads what is written, so a command built from a variable, a brace expansion, a
  * script file, a pipe into `sh`, `node -e`, `source` or a name in capitals gets through, and nothing here claims
  * otherwise. After a wrapper (`env`, `sudo`, `xargs`...) the command is the first word that is not an option, a
- * number or an assignment, so `sudo -u me agentop ...` is not seen: `me` is taken for the command.
+ * number or an assignment, so `sudo -u me agentop ...` is not seen: `me` is taken for the command. `git push`, `gh api`
+ * and HTTP calls to the board are not looked at either.
  */
 import { posix } from 'node:path';
 import { refusal, shown } from './guard-reason.mjs';
@@ -60,7 +61,15 @@ function cliReason(path, args) {
   return refusal(`${shown([tracker ? 'tracker' : 'loop', ...args.slice(0, 2)])} is not one of the commands of the ${tracker ? 'tracker' : 'loop'} CLI that a worker may run, and the leader does the rest.`, allowed);
 }
 
-function ghReason([family, sub]) {
+// `gh -R o/r pr create`: the repo comes before the family, as a flag with its value or as `--repo=o/r`.
+function afterRepo(args) {
+  let at = 0;
+  while (args[at] === '-R' || args[at] === '--repo' || args[at]?.startsWith('--repo=')) at += args[at].includes('=') ? 1 : 2;
+  return args.slice(at);
+}
+
+function ghReason(args) {
+  const [family, sub] = afterRepo(args);
   const reads = GH_READS.get(family);
   if (!reads || sub === undefined || sub.startsWith('-') || reads.includes(sub)) return null;
   return refusal(`${shown(['gh', family, sub])} writes to an issue or a pull request, and a worker writes to neither: the leader does it.`, '`gh issue view|list|status` and `gh pr view|list|diff|checks|status|checkout`');
