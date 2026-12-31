@@ -9,12 +9,12 @@ import { configuredCollectors, gateIsPresent, readConfig } from './gate.mjs';
 import { matcher } from './globs.mjs';
 import { LOCKFILES, isTest, isVendored, languageOf, languageOfExtension } from './languages.mjs';
 import { trackedFiles } from './tracked.mjs';
+import { sourceRules } from './sources.mjs';
 import { packageDirs } from './workspaces.mjs';
 import { posix } from 'node:path';
 
 const WHOLE_REPO = { id: 'main', dir: '', paths: ['**'], origin: 'repo' };
 const NO_GATE = 'No gate was found, so the commands of this repo are unknown (null) and the person will be asked for them.';
-const isLoopwrightOrClaude = (path) => path.startsWith('.loopwright/') || path.startsWith('.claude/');
 const AGENT = /(?:^|\/)\.claude\/agents\/[^/]+\.md$/;
 
 /** Languages, most used first. */
@@ -44,12 +44,11 @@ function packagesOf(root, files, sources) {
   return { dirs: [], notes: [...notes, `Found ${dirs.length} manifests (${dirs.join(', ')}), but they hold ${inside} of ${sources.length} source files, so they are not taken for the areas.`] };
 }
 
-function proposeAreas(root, files) {
-  const code = files.filter((file) => languageOf(file));
-  const sources = code.filter((file) => !isTest(file));
+/** `view` is what is worth reading: `files`, and in them the `code`, the `sources` that the rules count, and the `roots` of the gate. */
+function proposeAreas(root, { files, sources, roots }) {
   const { dirs, notes } = packagesOf(root, files, sources);
   if (dirs.length >= 2) return { areas: areasFromDirs(dirs, 'workspace', files), notes };
-  const units = sources.length < MIN_REPO ? [] : folderUnits(sources);
+  const units = sources.length < MIN_REPO ? [] : folderUnits(sources, roots);
   if (units.length > 0) return { areas: areasFromDirs(units, 'folder', files), notes };
   const why = sources.length < MIN_REPO ? `Fewer than ${MIN_REPO} source files` : `No folder holds ${MIN_FOLDER} source files`;
   return { areas: [{ ...WHOLE_REPO, paths: [...WHOLE_REPO.paths] }], notes: [...notes, `${why}: one area covers the repo.`] };
@@ -65,12 +64,15 @@ function describeArea({ id, paths, origin }, sources) {
 /** `{ gate, commands, languages, areas, unplaced, unplacedTests, shared, claudeMd, agents, notes }` for the repo at `root`. */
 export function survey(root) {
   const tracked = trackedFiles(root);
-  const files = tracked.filter((file) => !isLoopwrightOrClaude(file) && !isVendored(file));
-  const code = files.filter((file) => languageOf(file));
-  const sources = code.filter((file) => !isTest(file));
   const config = readConfig(root);
   const gate = gateIsPresent(config);
-  const { areas, notes } = proposeAreas(root, files);
+  const rules = sourceRules(config, gate);
+  const files = tracked.filter(rules.kept);
+  const code = files.filter((file) => languageOf(file));
+  const everySource = code.filter((file) => !isTest(file));
+  // Source that the roots do not name still shows, as unplaced, when no area covers it.
+  const sources = rules.configured ? everySource.filter(rules.configured) : everySource;
+  const { areas, notes } = proposeAreas(root, { files, sources, roots: rules.roots });
   const placed = matcher(areas.flatMap(({ paths }) => paths));
   const commands = gate ? Object.fromEntries(configuredCollectors(config).map(([name, entry]) => [name, resolveCollector(name, entry, root).command])) : null;
   return {
@@ -78,7 +80,7 @@ export function survey(root) {
     commands,
     languages: languagesOf(config, gate, code),
     areas: areas.map((area) => describeArea(area, sources)).sort((a, b) => (a.id < b.id ? -1 : 1)),
-    unplaced: sources.filter((file) => !placed(file)).sort(),
+    unplaced: everySource.filter((file) => !placed(file)).sort(),
     unplacedTests: code.filter((file) => isTest(file) && !placed(file)).sort(),
     shared: files.filter((file) => LOCKFILES.includes(posix.basename(file))).sort(),
     claudeMd: files.filter((file) => posix.basename(file) === 'CLAUDE.md').sort(),

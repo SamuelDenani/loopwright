@@ -25,11 +25,15 @@ function unitsUnder(sources, base) {
   return [...counts].filter(([, count]) => count >= MIN_FOLDER).map(([dir]) => dir).sort();
 }
 
-/** The folders of a plain repo. One folder that holds everything is a root of its own, so it is opened. */
-export function folderUnits(sources) {
-  const containers = CONTAINERS.filter((name) => sources.some((path) => path.startsWith(`${name}/`)));
-  const top = unitsUnder(sources, '').filter((dir) => !CONTAINERS.includes(dir));
-  let units = [...containers.flatMap((name) => unitsUnder(sources, name)), ...top].sort();
+/**
+ * The folders of a repo. Under the roots that the gate names, or, with none, under
+ * the usual ones and the top-level folders. One folder that holds everything is a
+ * root of its own, so it is opened.
+ */
+export function folderUnits(sources, roots = []) {
+  const found = roots.length > 0 ? roots : CONTAINERS.filter((name) => sources.some((path) => path.startsWith(`${name}/`)));
+  const top = roots.length > 0 ? [] : unitsUnder(sources, '').filter((dir) => !CONTAINERS.includes(dir));
+  let units = [...found.flatMap((name) => unitsUnder(sources, name)), ...top].sort();
   for (let depth = 0; depth < MAX_DESCENT && units.length === 1; depth += 1) {
     const deeper = unitsUnder(sources, units[0]);
     if (deeper.length === 0) break;

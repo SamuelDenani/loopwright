@@ -46,7 +46,9 @@ export async function runLoop([name, ...argv], ctx, dir = COMMANDS_DIR) {
   if (!names.includes(name)) return { code: 2, out: `loop: no command "${name}".\n\n${await commandList(dir, names)}` };
   try {
     const command = await load(dir, name);
-    return await command.run(argv, ctx);
+    const result = await command.run(argv, ctx);
+    if (!Number.isInteger(result?.code) || typeof result.out !== 'string') throw new Error('it returned no { code, out }');
+    return result;
   } catch (error) {
     return { code: 2, out: `loop ${name} could not run: ${error.message}` };
   }

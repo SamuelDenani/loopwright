@@ -49,6 +49,14 @@ describe('a command file', () => {
     expect(await runLoop(['broken'], {}, dir)).toEqual({ code: 2, out: 'loop broken could not run: no such file' });
   });
 
+  it.each([['nothing', ''], ['a string', '"done"'], ['a result with no code', '{ out: "x" }'], ['a result with no out', '{ code: 0 }']])(
+    'that returns %s could not run, which is 2 and not a refusal',
+    async (_, value) => {
+      const dir = folderWith('vague', `export const summary = "Vague.";\nexport const run = () => ${value === '' ? 'undefined' : value};\n`);
+      expect(await runLoop(['vague'], {}, dir)).toEqual({ code: 2, out: 'loop vague could not run: it returned no { code, out }' });
+    },
+  );
+
   it('that does not load is named in the list, which is still printed', async () => {
     const dir = folderWith('greet', 'export const summary = "Say hello.";\nexport const run = () => ({ code: 0, out: "" });\n');
     writeFileSync(join(dir, 'broken.mjs'), 'export const summary = ;\n');
