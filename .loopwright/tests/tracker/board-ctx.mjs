@@ -30,7 +30,7 @@ export async function boardCtx({ version, gh = {}, remote = 'https://github.com/
   if (remote) ctx.exec('git', ['remote', 'add', 'origin', remote]);
   const run = (...args) => main(args, ctx);
   const file = (text, name) => bodyFile(ctx, text, name);
-  return { ctx, fake, calls, run, file, tick: () => { clock.at += 1000; } };
+  return { ctx, fake, calls, run, file, tick: () => { clock.at += 1000; }, advance: (ms) => { clock.at += ms; } };
 }
 
 // An RFC on the board with its text in the repo: the ref of the card.
@@ -47,3 +47,14 @@ export const addTask = (board, rfc, title, ...more) => board.run('add-task', rfc
 export const pieces = (board) => board.fake.book.cards[0].pieces;
 export const named = (board, title) => pieces(board).filter((piece) => piece.title === title);
 export const rfcIndex = (board) => JSON.parse(readFileSync(join(board.ctx.root, 'docs', 'rfcs', 'my-rfc', 'index.json'), 'utf8'));
+
+// An RFC with tasks on the board: the card, the refs of the tasks in order, and the landing piece.
+export async function rfcWithTasks(board, ...titles) {
+  const rfc = await makeRfc(board);
+  const tasks = [];
+  for (const title of titles) tasks.push((await addTask(board, rfc, title)).out.split('\n')[0]);
+  return { rfc, tasks, landing: rfcIndex(board).landing };
+}
+
+export const piece = (board, id) => pieces(board).find((p) => p.id === id);
+export const posts = (board) => board.fake.requests.filter((request) => request.method === 'POST');

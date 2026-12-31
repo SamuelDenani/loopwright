@@ -50,6 +50,16 @@ function editCard({ book, ref, body }) {
   return ok();
 }
 
+// The code of a refusal of a piece comes in `message`. Closing a piece needs work filed on it, once: done again is not a closing.
+function setStatus(book, entry, piece, status) {
+  if (!book.statuses.some((s) => s.id === status)) return refuse(400, { message: 'unknown_status' });
+  if (status === 'done' && piece.status !== 'done' && !hasFiling(book, entry, piece.id)) return refuse(422, { message: 'done_needs_session' });
+  piece.status = status;
+  if (status === 'in_progress') startCard(entry);
+  if (entry.pieces.every((p) => p.status === 'done')) entry.card.status = 'done';
+  return null;
+}
+
 function editPiece(book, entry, body) {
   const piece = entry.pieces.find((p) => p.id === body.id);
   if (!piece) {
@@ -57,12 +67,8 @@ function editPiece(book, entry, body) {
     return elsewhere ? refuse(422, { reason: 'subtask_not_in_task', message: 'not on this card' }) : refuse(404, { message: 'no_such_subtask' });
   }
   if (body.status !== undefined) {
-    if (!book.statuses.some((s) => s.id === body.status)) return refuse(400, { message: 'unknown_status' });
-    // The code of a refusal of a piece comes in `message`. Closing a piece needs work filed on it, once: done again is not a closing.
-    if (body.status === 'done' && piece.status !== 'done' && !hasFiling(book, entry, piece.id)) return refuse(422, { message: 'done_needs_session' });
-    piece.status = body.status;
-    if (body.status === 'in_progress') startCard(entry);
-    if (entry.pieces.every((p) => p.status === 'done')) entry.card.status = 'done';
+    const refused = setStatus(book, entry, piece, body.status);
+    if (refused) return refused;
   }
   if (typeof body.notes === 'string') piece.notes = body.notes;
   if (Array.isArray(body.blockedBy)) {

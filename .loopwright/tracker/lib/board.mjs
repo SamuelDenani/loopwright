@@ -1,4 +1,5 @@
 import { TrackerError } from './errors.mjs';
+import { leaseRoutes } from './board-lease.mjs';
 import { parseRef } from './refs.mjs';
 import { safe } from './safe.mjs';
 import { versionVerdict } from './agentistics-version.mjs';
@@ -154,5 +155,6 @@ export function createBoard({ url: address, fetch: doFetch, timeoutMs = 10_000 }
       return need(isText(id), id);
     },
     editComment: async (ref, id, body) => void (await post(`${card(ref)}/comments`, { id, body })),
+    ...leaseRoutes({ post, card, need }),
   };
 }

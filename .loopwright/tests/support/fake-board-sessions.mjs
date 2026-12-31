@@ -27,20 +27,23 @@ function whoIs(book, { sessionId, conversationId }) {
 
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
-export function sessions({ book, ref, body }) {
-  const entry = find(book, ref);
-  if (!entry) return refuse(404, { reason: 'no_such_task' });
-  const [sessionId, conversationId] = [text(body.sessionId), text(body.conversationId)];
-  if (conversationId && body.sessionId) return refuse(400, { reason: 'session_or_conversation' });
-  const who = whoIs(book, conversationId ? { conversationId } : { sessionId });
-  if (who.refusal) return who.refusal;
-  const where = target(book, entry, text(body.subtaskId) || undefined);
-  if (where.refusal) return where.refusal;
-  const filing = { id: who.id, conversationId: who.conversationId, taskId: entry.card.id, subtaskId: where.piece?.id ?? null };
+// Filing again is a move: the old filing goes, and the answer says from where.
+function file(book, entry, who, piece) {
+  const filing = { id: who.id, conversationId: who.conversationId, taskId: entry.card.id, subtaskId: piece?.id ?? null };
   const before = book.filings.find((f) => f.id === who.id);
   book.filings = [...book.filings.filter((f) => f !== before), filing];
-  if (where.piece && unstarted(where.piece.status)) where.piece.status = 'in_progress';
+  if (piece && unstarted(piece.status)) piece.status = 'in_progress';
   startCard(entry);
   const moved = before && (before.taskId !== filing.taskId || before.subtaskId !== filing.subtaskId);
   return ok(moved ? { movedFrom: { taskId: before.taskId, subtaskId: before.subtaskId } } : {});
+}
+
+export function sessions({ book, ref, body }) {
+  const entry = find(book, ref);
+  if (!entry) return refuse(404, { reason: 'no_such_task' });
+  const conversationId = text(body.conversationId);
+  if (conversationId && body.sessionId) return refuse(400, { reason: 'session_or_conversation' });
+  const who = whoIs(book, conversationId ? { conversationId } : { sessionId: text(body.sessionId) });
+  const where = who.refusal ? who : target(book, entry, text(body.subtaskId) || undefined);
+  return where.refusal ?? file(book, entry, who, where.piece);
 }
