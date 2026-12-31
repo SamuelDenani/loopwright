@@ -1,11 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { boardCtx, makeRfc, addTask } from './board-ctx.mjs';
-
-const pieces = (board) => board.fake.book.cards[0].pieces;
-const named = (board, title) => pieces(board).filter((piece) => piece.title === title);
-const index = (board) => JSON.parse(readFileSync(join(board.ctx.root, 'docs', 'rfcs', 'my-rfc', 'index.json'), 'utf8'));
+import { boardCtx, makeRfc, addTask, pieces, named, rfcIndex as index } from './board-ctx.mjs';
 
 describe('add-task on the board (A4)', () => {
   it('adds three tasks with an edge between two: three files, three pieces, the landing blocked by all', async () => {
@@ -32,25 +28,6 @@ describe('add-task on the board (A4)', () => {
     await addTask(board, rfc, 'Only step');
     expect(pieces(board).map((piece) => piece.title)).toEqual(['Land on main', 'Only step']);
   });
-
-  it('is safe to repeat: the same title rewrites the text and keeps one piece', async () => {
-    const board = await boardCtx();
-    const rfc = await makeRfc(board);
-    await addTask(board, rfc, 'Step');
-    await board.run('add-task', rfc, '--title', 'Step', '--body-file', board.file('A better text'));
-    expect(pieces(board)).toHaveLength(2);
-    expect(readFileSync(join(board.ctx.root, 'docs', 'rfcs', 'my-rfc', 'tasks', '01-step.md'), 'utf8')).toBe('A better text');
-  });
-
-  it('adopts a piece with the same title that the index does not know yet', async () => {
-    const board = await boardCtx();
-    const rfc = await makeRfc(board);
-    const loose = board.fake.addPiece(board.fake.book.cards[0], 'Step');
-    await addTask(board, rfc, 'Step');
-    expect(named(board, 'Step').map((piece) => piece.id)).toEqual([loose.id]);
-    expect(index(board).tasks[0].ref).toBe(loose.id);
-  });
-
 });
 
 describe('add-task on the board, refusals', () => {

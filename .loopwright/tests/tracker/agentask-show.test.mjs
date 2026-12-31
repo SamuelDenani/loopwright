@@ -85,22 +85,3 @@ describe('show on the board, other states', () => {
     expect([result.code, result.out.includes(rfc)]).toEqual([1, true]);
   });
 });
-
-describe('comment on the board', () => {
-  it('comments on a card, and on a piece through the card that holds it, as loopwright', async () => {
-    const board = await boardCtx();
-    const { rfc, first } = await twoTasks(board);
-    expect((await board.run('comment', rfc, '--body-file', board.file('on card'))).out).toBe(`commented on ${rfc}`);
-    await board.run('comment', first, '--body-file', board.file('on piece'));
-    expect(board.fake.book.cards[0].comments).toMatchObject([
-      { author: 'loopwright', body: 'on card', subtaskId: null },
-      { author: 'loopwright', body: 'on piece', subtaskId: first },
-    ]);
-  });
-
-  it('refuses a piece that no folder holds, with the advice to check out the branch', async () => {
-    const board = await boardCtx();
-    const result = await board.run('comment', 's-000042', '--body-file', board.file('hi'));
-    expect([result.code, /branch/.test(result.out)]).toEqual([1, true]);
-  });
-});

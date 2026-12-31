@@ -33,6 +33,30 @@ describe('tracker check against the board (A1)', () => {
   });
 });
 
+describe('tracker check against something that is not the board', () => {
+  const answered = (status, body) => async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  it.each([[404, { error: 'not_found' }], [401, { error: 'login' }], [403, { message: 'no' }], [400, { ok: false }]])(
+    'a %i from the version route is code 3, "not an Agentistics board", with the address',
+    async (status, body) => {
+      const board = await boardCtx();
+      board.ctx.fetch = answered(status, body);
+      const result = await board.run('check', '--tracker', 'agentask');
+      expect(result.code).toBe(3);
+      expect(result.out).toContain('not an Agentistics board that Loopwright can use');
+      expect(result.out).toContain(board.fake.url);
+      expect(result.out).not.toMatch(/not on the board|wrong machine/);
+    },
+  );
+
+  it('a refusal from the statuses route is the same', async () => {
+    const board = await boardCtx();
+    const real = board.ctx.fetch;
+    board.ctx.fetch = (url, init) => (url.endsWith('/statuses') ? answered(404, { error: 'not_found' })() : real(url, init));
+    const result = await board.run('check', '--tracker', 'agentask');
+    expect([result.code, /not an Agentistics board/.test(result.out)]).toEqual([3, true]);
+  });
+});
+
 describe('tracker with the board down or on another machine (A6, A7)', () => {
   it('A6: text of a piece comes from the repo while show stops with 3', async () => {
     const board = await boardCtx();

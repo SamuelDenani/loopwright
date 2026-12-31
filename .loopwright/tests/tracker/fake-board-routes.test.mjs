@@ -64,12 +64,16 @@ describe('fake board pieces and comments', () => {
     const id = (await send(board, 'POST', `/api/tasks/${one.id}/subtasks`, { title: 'x' })).body.id;
     const at = (card, body) => send(board, 'POST', `/api/tasks/${card.id}/subtasks`, body);
     expect((await at(two, { id, notes: 'x' })).body.reason).toBe('subtask_not_in_task');
-    expect((await at(one, { id: 's-nope' })).status).toBe(404);
+    const gone = await at(one, { id: 's-nope' });
+    expect([gone.status, gone.body.message, gone.body.reason]).toEqual([404, 'no_such_subtask', undefined]);
     expect((await at(one, { id, status: 'weird' })).body.message).toBe('unknown_status');
     expect((await at(one, { id, status: 'done' })).body.message).toBe('done_needs_session');
     expect((await at(one, { title: ' ' })).status).toBe(400);
   });
 
+});
+
+describe('fake board comments', () => {
   it('stores comments on a card or on one of its pieces, and refuses the rest', async () => {
     const card = await makeCard('C');
     const id = (await send(board, 'POST', `/api/tasks/${card.id}/subtasks`, { title: 'x' })).body.id;
@@ -79,6 +83,20 @@ describe('fake board pieces and comments', () => {
     expect((await say(card.id, { author: 'l', body: 'x', subtaskId: 's-no' })).body.reason).toBe('no_such_subtask');
     expect((await say('t-nope', { author: 'l', body: 'x' })).status).toBe(404);
     expect(board.book.cards[0].comments).toHaveLength(1);
+  });
+
+  it('lists comments with the piece only when there is one, and edits a comment by its id', async () => {
+    const card = await makeCard('E');
+    const piece = (await send(board, 'POST', `/api/tasks/${card.id}/subtasks`, { title: 'x' })).body.id;
+    const say = (body) => send(board, 'POST', `/api/tasks/${card.id}/comments`, body);
+    const one = (await say({ author: 'l', body: 'one' })).body.id;
+    await say({ author: 'l', body: 'two', subtaskId: piece });
+    const { comments } = (await send(board, 'GET', `/api/tasks/${card.id}`)).body.task;
+    expect(comments).toMatchObject([{ id: one, taskId: card.id, body: 'one' }, { subtaskId: piece, body: 'two' }]);
+    expect('subtaskId' in comments[0]).toBe(false);
+    expect(await say({ id: one, body: ' edited ' })).toEqual({ status: 200, body: { ok: true } });
+    expect(board.book.cards[0].comments[0].body).toBe('edited');
+    expect([(await say({ id: 'c-nope', body: 'x' })).status, (await say({ id: one, body: ' ' })).status]).toEqual([400, 400]);
   });
 
   it('answers 404 for a route it does not model', async () => {

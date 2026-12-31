@@ -24,7 +24,7 @@ describe('board methods against the fake', () => {
     await board.editCard(card.id, { detail: 'second', labels: ['rfc'] });
     const read = await board.card(card.id);
     expect(read.card).toMatchObject({ id: card.id, title: 'o/r: RFC', detail: 'second', labels: ['rfc'] });
-    expect([read.pieces, read.sessions]).toEqual([[], []]);
+    expect([read.pieces, read.sessions, read.comments]).toEqual([[], [], []]);
   });
 
   it('adds pieces, edits them and comments on the card and on a piece', async () => {
@@ -43,6 +43,19 @@ describe('board methods against the fake', () => {
     await board.editPiece('t-1', 's-1', { notes: 'n', remove: true, force: true }).catch(() => {});
     expect(fake.requests[0].path).toBe('/api/tasks/..%2Fx%20y');
     expect(fake.requests[1].body).toEqual({ id: 's-1', notes: 'n' });
+    expect(fake.requests[1].body.remove).toBeUndefined();
+  });
+});
+
+describe('board comments', () => {
+  it('reads the comments of a card and edits one by its id', async () => {
+    const card = await board.createCard({ title: 'T', detail: '' });
+    const id = await board.comment(card.id, { author: 'loopwright', body: 'first' });
+    expect((await board.card(card.id)).comments).toMatchObject([{ id, body: 'first' }]);
+    await board.editComment(card.id, id, 'second');
+    expect(fake.book.cards[0].comments[0].body).toBe('second');
+    const error = await board.editComment(card.id, 'c-nope', 'x').catch((e) => e);
+    expect(error.status).toBe(400);
   });
 });
 

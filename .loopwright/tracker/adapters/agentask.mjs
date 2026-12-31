@@ -10,9 +10,16 @@ const NEEDED = ['todo', 'in_progress', 'in_review', 'blocked', 'done'];
 const LATER = ['start', 'renew', 'release', 'pr', 'block', 'finish'];
 
 async function check({ board, url }) {
-  const version = await board.version();
-  checkVersion(version);
-  const have = (await board.statuses()).map((status) => status.id);
+  let version;
+  let have;
+  try {
+    version = await board.version();
+    checkVersion(version);
+    have = (await board.statuses()).map((status) => status.id);
+  } catch (error) {
+    if (!(error instanceof BoardRefusal)) throw error;
+    throw new TrackerError(`${url} answered, but it is not an Agentistics board that Loopwright can use (HTTP ${error.status}: ${error.reason}). Check tracker.agentask.url in ~/.loopwright/config.yml, or use --tracker github.`, 3);
+  }
   const gone = NEEDED.find((id) => !have.includes(id));
   if (gone) throw new TrackerError(`The board at ${url} has no status "${gone}", which Loopwright uses. Add it on the board (Settings), or use --tracker github.`);
   return `agentask: ${url} answers, Agentistics ${version}`;

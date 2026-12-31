@@ -69,6 +69,17 @@ describe('writeRfc', () => {
     expect(readIndex('my-rfc').title).toBe('A completely new title');
   });
 
+});
+
+describe('writeRfc refusals', () => {
+  it('refuses a --slug that is not the folder the card already has, naming that folder', () => {
+    writeRfc(root, rfc());
+    const error = failure(() => writeRfc(root, rfc({ slug: 'other' })));
+    expect([error.code, error.message.includes('docs/rfcs/my-rfc')]).toEqual([1, true]);
+    expect(readdirSync(join(root, 'docs', 'rfcs'))).toEqual(['my-rfc']);
+    expect(writeRfc(root, rfc({ slug: 'my-rfc' })).slug).toBe('my-rfc');
+  });
+
   it('refuses a folder that belongs to another card and asks for --slug', () => {
     writeRfc(root, rfc());
     const error = failure(() => writeRfc(root, rfc({ card: 't-2' })));

@@ -1,5 +1,7 @@
 // A whole tracker run against the fake board: a real git repository as root, the board's address in the user file,
 // and `gh` faked. The clock is the test's, shared by the context and the fake board.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach } from 'vitest';
 import { main } from '../../tracker/cli.mjs';
 import { realContext } from '../../tracker/lib/context.mjs';
@@ -10,7 +12,7 @@ import { ghCtx, ok, bodyFile } from './fake-gh.mjs';
 const open = [];
 afterEach(async () => {
   cleanup();
-  for (const fake of open.splice(0)) await fake.close().catch(() => {});
+  for (const fake of open.splice(0)) await fake.close(); // rejects on a forbidden request, which fails the test
 });
 
 export async function boardCtx({ version, gh = {}, remote = 'https://github.com/o/r.git' } = {}) {
@@ -40,3 +42,8 @@ export async function makeRfc(board, title = 'My RFC') {
 }
 
 export const addTask = (board, rfc, title, ...more) => board.run('add-task', rfc, '--title', title, '--body-file', board.file(`Text of ${title}`), ...more);
+
+// What the board and the repo hold for the first card, for the assertions.
+export const pieces = (board) => board.fake.book.cards[0].pieces;
+export const named = (board, title) => pieces(board).filter((piece) => piece.title === title);
+export const rfcIndex = (board) => JSON.parse(readFileSync(join(board.ctx.root, 'docs', 'rfcs', 'my-rfc', 'index.json'), 'utf8'));

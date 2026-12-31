@@ -83,12 +83,56 @@ describe('board answers that are looser than the fake', () => {
   });
 });
 
+describe('board ids', () => {
+  const card = { id: 't-1', title: 'x', status: 'todo' };
+  const cases = [
+    ['a card id with a newline', (b) => b.createCard({ title: 'x' }), { task: { ...card, id: 't-1\nrm -rf' } }],
+    ['a card id that is a piece id', (b) => b.createCard({ title: 'x' }), { task: { ...card, id: 's-1' } }],
+    ['a card id with no prefix', (b) => b.card('t-1'), { task: { task: { ...card, id: '1' }, subtasks: [] } }],
+    ['a piece id that is a card id', (b) => b.card('t-1'), { task: { task: card, subtasks: [{ ...card, id: 't-2' }] } }],
+    ['a new piece id with spaces', (b) => b.addPiece('t-1', 'x'), { ok: true, id: 's-1 2' }],
+    ['a blocker id that is odd', (b) => b.card('t-1'), { task: { task: card, subtasks: [{ ...card, id: 's-1', blockedBy: ['s-1;ls'] }] } }],
+  ];
+  it.each(cases)('%s is the unexpected-answer error, code 3', async (_name, call, body) => {
+    const error = await call(stubbed(answer(200, body))).catch((e) => e);
+    expect([error.code, /shape/.test(error.message)]).toEqual([3, true]);
+  });
+});
+
+describe('board writes that got no answer', () => {
+  const lost = (code) => async () => Promise.reject(new TypeError('fetch failed', { cause: { code } }));
+  it.each(['UND_ERR_SOCKET', 'ECONNRESET', undefined])('a write that is cut off (%s) may have gone through, and never mentions GitHub', async (code) => {
+    const error = await stubbed(lost(code)).addPiece('t-1', 'x').catch((e) => e);
+    expect(error.code).toBe(3);
+    expect(error.message).toMatch(/may have gone through/);
+    expect(error.message).toMatch(/look at the board.*same command again/is);
+    expect(error.message).not.toMatch(/github/i);
+    expect(error.message).toContain('http://board.test');
+  });
+
+  it('a write that times out says the same', async () => {
+    const hang = (_url, init) => new Promise((_resolve, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason)));
+    const error = await createBoard({ url: 'http://board.test', fetch: hang, timeoutMs: 20 }).addPiece('t-1', 'x').catch((e) => e);
+    expect([error.code, /no answer/.test(error.message), /may have gone through/.test(error.message)]).toEqual([3, true, true]);
+  });
+
+  it('a write that never connected, and any read, keep the way out', async () => {
+    const refused = await stubbed(lost('ECONNREFUSED')).addPiece('t-1', 'x').catch((e) => e);
+    const read = await stubbed(lost('UND_ERR_SOCKET')).card('t-1').catch((e) => e);
+    for (const error of [refused, read]) {
+      expect(error.message).not.toMatch(/may have gone through/);
+      expect(error.message).toContain('--tracker github');
+    }
+  });
+});
+
 describe('board request', () => {
   it('sends no credentials and no redirect following', async () => {
     const seen = [];
     const spy = async (url, init) => (seen.push(init), answer(200, { current: '2.275.0' })());
     await stubbed(spy).version();
-    expect(seen[0]).toMatchObject({ method: 'GET', redirect: 'manual', credentials: 'omit' });
+    expect(seen[0]).toMatchObject({ method: 'GET', redirect: 'manual' });
+    expect(seen[0]).not.toHaveProperty('credentials');
     expect(seen[0].headers.authorization).toBeUndefined();
     expect(seen[0].signal).toBeInstanceOf(AbortSignal);
   });

@@ -1,18 +1,33 @@
 // The other writes of the board adapter: the card of an RFC, its text in the repo, and comments.
+import { BoardRefusal, checkVersion } from '../lib/board.mjs';
 import { TrackerError } from '../lib/errors.mjs';
 import { repoName } from '../lib/repo.mjs';
-import { findByPiece, missing, writeRfc } from '../lib/rfc-folder.mjs';
+import { findByCard, findByPiece, missing, writeRfc } from '../lib/rfc-folder.mjs';
 
 const SUMMARY_MAX = 300;
-const OWN_PREFIX = /^[\w.-]+\/[\w.-]+: /;
+const OWN_PREFIX = /^([\w.-]+\/[\w.-]+): /;
+
+const taken = (card) =>
+  new TrackerError(`The board already has a card with this title: ${card.id}. It was not created by this command, so nothing was changed. If it is the card of a run that failed half way, \`tracker write ${card.id} --body-file <file>\` continues from it. Otherwise pick another title.`, 1);
+
+// The board answers an old card for a title it already has, so a card is looked up before a title is used.
+async function cardTitled(board, title) {
+  try {
+    return (await board.card(title)).card;
+  } catch (error) {
+    if (error instanceof BoardRefusal && error.status === 404) return null;
+    throw error;
+  }
+}
 
 export async function createRfc({ ctx, board, url }, { title, body }) {
-  const started = ctx.now().getTime();
-  const card = await board.createCard({ title: `${repoName(ctx)}: ${title}`, detail: body });
-  // The board answers an old card for a title it already has. Taking it over would write over somebody else's work.
-  if (!(Date.parse(card.createdAt) >= started)) {
-    throw new TrackerError(`The board already has a card with this title: ${card.id} (created ${card.createdAt}). It was not created by this command, so nothing was changed. If it is the card of a run that failed half way, \`tracker write ${card.id} --body-file <file>\` continues from it. Otherwise pick another title.`, 1);
-  }
+  checkVersion(await board.version());
+  const full = `${repoName(ctx)}: ${title.trim()}`;
+  const old = await cardTitled(board, full);
+  if (old) throw taken(old);
+  const card = await board.createCard({ title: full, detail: body });
+  // Somebody may have taken the title between the look and the write: the board then answers their card, with their text.
+  if (card.detail !== body.trim()) throw taken(card);
   try {
     await board.editCard(card.id, { labels: ['rfc'] });
   } catch (error) {
@@ -27,20 +42,47 @@ const summaryOf = (text) => {
   return paragraph.length > SUMMARY_MAX ? `${paragraph.slice(0, SUMMARY_MAX - 1)}…` : paragraph;
 };
 
+// A card of another repository, or one that points at text this checkout does not have, is not ours to write over.
+function ownCard(ctx, card) {
+  const prefix = OWN_PREFIX.exec(card.title)?.[1];
+  if (prefix && prefix.toLowerCase() !== repoName(ctx).toLowerCase()) {
+    throw new TrackerError(`The card ${card.id} belongs to ${prefix}, not to this repository. Run this command from a clone of ${prefix}.`, 1);
+  }
+  if (!findByCard(ctx.root, card.id) && /Approved text: docs\/rfcs\//.test(card.detail ?? '')) {
+    throw new TrackerError(`The card ${card.id} says its approved text is in the repo, but this checkout has no folder for it, and writing now would start a second one. The text lives on the branch that carries the RFC: check that branch out, then try again.`, 1);
+  }
+}
+
 // The files are written before the card is edited: the card's own text is the only copy of the original until original.md exists.
 export async function write({ ctx, board }, ref, { body, slug }) {
   const { card } = await board.card(ref);
+  ownCard(ctx, card);
   const bare = card.title.replace(OWN_PREFIX, '');
   const { slug: name } = writeRfc(ctx.root, { card: card.id, title: bare, slug, original: card.detail ?? '', text: body });
   const dir = `docs/rfcs/${name}`;
-  await board.editCard(ref, { detail: [summaryOf(body), `Approved text: ${dir}/rfc.md`].filter(Boolean).join('\n\n') });
+  const labels = [...new Set([...(Array.isArray(card.labels) ? card.labels : []), 'rfc'])];
+  await board.editCard(ref, { detail: [summaryOf(body), `Approved text: ${dir}/rfc.md`].filter(Boolean).join('\n\n'), labels });
   return [`${dir}/original.md`, `${dir}/rfc.md`, `${dir}/index.json`].join('\n');
 }
 
-export async function comment({ ctx, board }, ref, { body }) {
+// A comment id is the board's, and the board does not tie it to a card: check that it is this ref's own before overwriting it.
+async function own(board, cardRef, ref, id) {
+  const found = (await board.card(cardRef)).comments.find((c) => c.id === id);
+  if (found && (found.subtaskId ?? null) === (ref === cardRef ? null : ref)) return;
+  throw new TrackerError(`${JSON.stringify(id)} is not a comment of ${ref} on the board, so nothing was edited. Check the id: it is the first line printed when the comment was posted.`, 1);
+}
+
+// Line one is the comment's id, to hand back as --replace; line two the address of the card.
+export async function comment({ ctx, board, url }, ref, { body, replace }) {
   const piece = ref.startsWith('s-');
   const hit = piece ? findByPiece(ctx.root, ref) : null;
   if (piece && !hit) throw missing(ref);
-  await board.comment(hit ? hit.index.card : ref, { author: 'loopwright', body, subtaskId: piece ? ref : undefined });
-  return `commented on ${ref}`;
+  const cardRef = hit ? hit.index.card : ref;
+  let id = replace;
+  if (replace === undefined) id = await board.comment(cardRef, { author: 'loopwright', body, subtaskId: piece ? ref : undefined });
+  else {
+    await own(board, cardRef, ref, replace);
+    await board.editComment(cardRef, replace, body);
+  }
+  return `${id}\n${url}/tasks/${cardRef}`;
 }

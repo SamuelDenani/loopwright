@@ -59,7 +59,7 @@ function editPiece(book, entry, body) {
   const piece = entry.pieces.find((p) => p.id === body.id);
   if (!piece) {
     const elsewhere = book.cards.some((e) => e.pieces.some((p) => p.id === body.id));
-    return elsewhere ? refuse(422, { reason: 'subtask_not_in_task', message: 'not on this card' }) : refuse(404, { reason: 'no_such_task' });
+    return elsewhere ? refuse(422, { reason: 'subtask_not_in_task', message: 'not on this card' }) : refuse(404, { message: 'no_such_subtask' });
   }
   if (body.status !== undefined) {
     if (!book.statuses.some((s) => s.id === body.status)) return refuse(400, { message: 'unknown_status' });
@@ -83,14 +83,25 @@ function subtasks({ book, ref, body }) {
   return ok({ id: addPieceTo(book, entry, title).id });
 }
 
+// An id in the body means an edit of that comment, wherever it is: the board does not scope it to the card.
+function editComment(book, { id, body }) {
+  const found = book.cards.flatMap((e) => e.comments).find((c) => c.id === id);
+  const text = String(body ?? '').trim();
+  if (!found || !text) return refuse(400, {});
+  found.body = text;
+  return ok();
+}
+
 function comments({ book, ref, body }) {
   const entry = find(book, ref);
   if (!entry) return refuse(404, { reason: 'no_such_task' });
+  if (typeof body.id === 'string') return editComment(book, body);
   if (typeof body.body !== 'string' || !body.body.trim()) return refuse(400, { reason: 'empty' });
   const { subtaskId } = body;
   if (subtaskId && !entry.pieces.some((p) => p.id === subtaskId)) return refuse(422, { reason: 'no_such_subtask', message: 'no such piece here' });
   const id = nextId(book, 'c');
-  entry.comments.push({ id, author: body.author, body: body.body, subtaskId: subtaskId ?? null });
+  const at = new Date(book.now()).toISOString();
+  entry.comments.push({ id, taskId: entry.card.id, ...(subtaskId ? { subtaskId } : {}), author: body.author, body: body.body, createdAt: at });
   return ok({ id });
 }
 

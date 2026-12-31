@@ -80,6 +80,9 @@ function open(root, slug) {
 /** Writes the folder of an RFC. The folder of the card wins over the title and over `slug`. */
 export function writeRfc(root, { card, title, slug, original, text }) {
   const known = findByCard(root, card);
+  if (known && slug !== undefined && slug !== known.slug) {
+    throw new TrackerError(`${card} already has the folder docs/rfcs/${known.slug}, and --slug ${JSON.stringify(slug)} would make a second one. Leave --slug out, or move that folder by hand first.`, 1);
+  }
   const name = known?.slug ?? (slug === undefined ? slugOf(title) : checkSlug(slug));
   const dir = join(rfcsDir(root), name);
   if (!known && existsSync(dir)) {
