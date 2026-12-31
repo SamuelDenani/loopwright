@@ -4,7 +4,12 @@
 #   bash .loopwright/tests/installer.test.sh
 set -euo pipefail
 SOURCE=$(pwd)
-work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+# A working clone keeps other worktrees under .claude/worktrees, and the installer must not copy them.
+marker="$SOURCE/.claude/worktrees/installer-test"
+# A test run writes reports under loop/, which no host gets either.
+reports="$SOURCE/.loopwright/loop/reports"
+work=$(mktemp -d); trap 'rm -rf "$work" "$marker" "$reports"; rmdir "$SOURCE/.claude/worktrees" 2>/dev/null || true' EXIT
+mkdir -p "$marker" "$reports" && echo x > "$marker/file" && echo x > "$reports/test-results.json"
 cd "$work"
 git init -q .
 mkdir -p app
@@ -21,7 +26,15 @@ echo 'export const answer: number = 42;' > app/answer.ts
 # concatenate its appended lines onto the last existing line.
 printf 'node_modules/' > .gitignore
 
-LOOPWRIGHT_SOURCE="$SOURCE" bash "$SOURCE/install.sh"
+LOOPWRIGHT_SOURCE="$SOURCE" bash "$SOURCE/install.sh" | tee install.out
+tail -n 4 install.out | grep -q '/onboard' || { echo "FAIL: the last lines do not name /onboard"; exit 1; }
+rm install.out
+[ -f .loopwright/claude-md-section.no-gate.md ] || { echo "FAIL: the no-gate section file was not vendored"; exit 1; }
+[ ! -e .loopwright/loop/reports ] || { echo "FAIL: loop/reports was copied into the host"; exit 1; }
+[ ! -e .claude/worktrees ] || { echo "FAIL: .claude/worktrees was copied into the host"; exit 1; }
+for f in .claude/skills/onboard/SKILL.md .claude/agents/area-mapper.md .claude/agents/persona-writer.md; do
+  [ -f "$f" ] || { echo "FAIL: $f was not vendored"; exit 1; }
+done
 
 [ -f .loopwright/config.json ] || { echo "FAIL: no config.json generated"; exit 1; }
 grep -q '"adapter": "unconfigured"' .loopwright/config.json || { echo "FAIL: tests should be unconfigured"; exit 1; }
@@ -33,6 +46,7 @@ grep -q 'loopwright:start' CLAUDE.md || { echo "FAIL: CLAUDE.md section missing"
 # when it lints the host.
 [ ! -d .loopwright/tests ] || { echo "FAIL: .loopwright/tests was vendored into the host"; exit 1; }
 grep -q -- "--ignore-pattern '.loopwright/\*\*'" .loopwright/scripts/adapters/eslint.mjs || { echo "FAIL: eslint adapter default command missing --ignore-pattern '.loopwright/**'"; exit 1; }
+node .loopwright/loop/cli.mjs commands | grep -q '^- lint: eslint' || { echo "FAIL: the loop CLI does not run in the host"; exit 1; }
 # The release workflow tags and publishes. A host that never opted in must not
 # receive it (P8), nor this repo's own release notes.
 [ ! -e .github/workflows/release.yml ] || { echo "FAIL: the release workflow was vendored into the host"; exit 1; }
@@ -56,8 +70,37 @@ git clone -q . clone
 [ "$(git -C clone config core.hooksPath)" = .githooks ] || { echo "FAIL: npm ci in a clone left the hooks off"; exit 1; }
 rm -rf clone
 
-# Idempotency: second run must not duplicate the CLAUDE.md section or gitignore lines
+# Onboarding, with CLI calls only, then a reinstall over it: what it wrote stays, so `status` still exits 0
+# and CLAUDE.md still lists the areas, outside the markers that the installer owns.
+loop() { node .loopwright/loop/cli.mjs "$@"; }
+loop onboard start >/dev/null
+printf '%s' '{"areas":[{"id":"app","paths":["app/**"]}],"rest":true}' | loop onboard answer areas --input - >/dev/null
+printf '%s' '"An app."' | loop onboard answer product --input - >/dev/null
+for key in never offLimits replacing; do printf '[]' | loop onboard answer "$key" --input - >/dev/null; done
+printf '%s' '{"coordinator":"Nora","areas":{"app":{"builder":"Vera","reviewer":"Otto"},"rest":{"builder":"Ines","reviewer":"Luca"}}}' | loop onboard answer names --input - >/dev/null
+for area in app rest; do printf '{"area":"%s","does":"It is %s.","test":null}' "$area" "$area" | loop onboard map --input - >/dev/null; done
+for who in app:Vera:builder app:Otto:reviewer rest:Ines:builder rest:Luca:reviewer; do
+  IFS=: read -r area name role <<<"$who"
+  direct=''; [ "$role" = builder ] && direct=$'\n<!-- direct session -->\nPair with the person.'
+  printf '{"area":"%s","role":"%s","body":%s}' "$area" "$role" "$(node -e 'process.stdout.write(JSON.stringify(process.argv[1]))' "You are $name. It starts in app/answer.ts:1.$direct")" | loop onboard personas --input - >/dev/null
+done
+loop onboard check >/dev/null
+loop onboard status >/dev/null || { echo "FAIL: onboarding is not complete before the reinstall"; exit 1; }
+grep -q 'loopwright:areas:start' CLAUDE.md || { echo "FAIL: CLAUDE.md has no list of areas"; exit 1; }
+cp CLAUDE.md before.md
+LOOPWRIGHT_SOURCE="$SOURCE" bash "$SOURCE/install.sh" >/dev/null
+loop onboard status >/dev/null || { echo "FAIL: status does not exit 0 after the reinstall"; exit 1; }
+areas() { sed -n '/loopwright:areas:start/,/loopwright:areas:end/p' "$1"; }
+[ -n "$(areas CLAUDE.md)" ] && [ "$(areas CLAUDE.md)" = "$(areas before.md)" ] || { echo "FAIL: the reinstall changed the list of areas in CLAUDE.md"; exit 1; }
+grep -q 'Builder: Vera' CLAUDE.md || { echo "FAIL: CLAUDE.md lost the builder of app"; exit 1; }
+rm before.md
+
+# Idempotency: second run must not duplicate the CLAUDE.md section or gitignore
+# lines, and what a new version no longer ships must go.
+touch .loopwright/loop/commands/gone.mjs .loopwright/scripts/gone.mjs
 LOOPWRIGHT_SOURCE="$SOURCE" bash "$SOURCE/install.sh"
 [ "$(grep -c 'loopwright:start' CLAUDE.md)" = "1" ] || { echo "FAIL: CLAUDE.md section duplicated"; exit 1; }
 [ "$(grep -cx '\.loopwright/reports/' .gitignore)" = "1" ] || { echo "FAIL: gitignore duplicated"; exit 1; }
+[ -z "$(find .loopwright/loop .loopwright/scripts -name gone.mjs)" ] || { echo "FAIL: a file deleted upstream survived a reinstall"; exit 1; }
+[ -f .loopwright/loop/cli.mjs ] || { echo "FAIL: the reinstall lost the loop CLI"; exit 1; }
 echo "installer smoke test: PASS"

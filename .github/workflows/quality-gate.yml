@@ -123,6 +123,10 @@ jobs:
         if: github.repository == 'SamuelDenani/loopwright'
         run: bash .loopwright/tests/installer.test.sh
 
+      - name: Installer smoke test, no package.json
+        if: github.repository == 'SamuelDenani/loopwright'
+        run: bash .loopwright/tests/installer-no-gate.test.sh
+
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4

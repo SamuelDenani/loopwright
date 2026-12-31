@@ -1,243 +1,279 @@
 ---
 name: execute-issue
-description: Execute a task sub-issue or a whole RFC. For a task - plan (planner agent), implement step by step with TDD (coder agents), review each step and the whole branch (reviewer agent), open a draft PR. For an RFC - resolve its sub-issues, set up a feature branch when needed, and run its tasks. You act as the orchestrator; agents do the work. Usage - /execute-issue <issue-number>.
+description: Execute a task sub-issue or a whole RFC, wave after wave, on the ledger - plan, build step by step with TDD, have each area reviewed, open a draft PR. You are the coordinator. Usage - /execute-issue <issue-number>.
 ---
 
 # Execute an issue
 
-The argument is an issue number — either a `task` sub-issue or an `rfc`
-issue. You are the orchestrator: you gather context, dispatch the `planner`,
-`coder`, and `reviewer` agents, verify their work, and open draft PRs. You
-never write implementation code yourself — orchestrator fixes skip review
-and pollute your context.
+The argument is a `task` sub-issue or an `rfc` issue. Two levels run it:
 
-**Continuous execution.** Once a plan is accepted, run all its steps without
-pausing to check in. Ambiguities and small plan defects are yours to rule on:
-decide, record the ruling in the ledger, keep going. Stop only for: a
-destructive/irreversible action, a security-sensitive action, or a plan so
-broken that every path forward is a guess. The one sanctioned question is the
-parallelize-or-sequential choice in RFC mode below.
+- The **coordinator** is the session that runs `/execute-issue <RFC>`: it
+  registers tasks, starts waves, answers questions, records, and talks to the
+  person. It writes and reviews no code.
+- A **task lead** runs sections 4 to 10 for one task, in a worktree of its own,
+  and answers only to the coordinator. It writes no product code either: every
+  change is a coder dispatch. A question it cannot settle is its last message,
+  and the coordinator takes it from there.
 
-## 1. Resolve the argument
+With one task, one session plays both. Where the host does not let an agent
+open agents, the coordinator plays every lead, and the ledger keeps the tasks apart.
 
-Fetch the issue with its relationships (write the query to a temp file, use
-`-F query=@file` — inline quoting breaks in fish):
+Every command exits 0 (fine), 1 (refused: the `REFUSED` lines say what to fix,
+nothing was written) or 2 (could not run: report and stop). A wave runs without
+asking the person anything. Stop for a destructive, irreversible or
+security-sensitive action, and for a product change that the RFC, the map and the
+code do not settle.
+
+## 0. Onboarding
+
+Before any work, ask whether this repo was onboarded:
 
 ```bash
-gh api graphql -F query='query { repository(owner:"<owner>", name:"<repo>") { issue(number:<N>) {
-  title body url labels(first:10){nodes{name}}
-  parent { number title }
-  blockedBy(first:10) { nodes { number title state } }
-  subIssues(first:30) { nodes { number title state
-    blockedBy(first:10) { nodes { number state } } } }
-} } }'
+node .loopwright/loop/cli.mjs onboard status
 ```
 
-- **`task` label** → run the Task flow (section 3 onward) for this issue.
-- **`rfc` label** → RFC mode, section 2.
-- Neither label, or a `task` with no parent RFC → stop and report.
+- Exit 0: go on.
+- Exit 1: say what `status` lists as missing, and start `/onboard`. Do nothing
+  of this skill until it is complete.
 
-**Then check this clone, before anything is pushed.** When `verdict.local` is
-true in `.loopwright/config.json`, `git config core.hooksPath` has to print
-`.githooks`. Git does not clone that setting, and a push without it leaves with
-no verdict and no warning.
+## 1. Resolve the argument, then read the ledger
 
-- It prints nothing → run `npm ci --prefix .loopwright` and check again.
-- It prints another folder → the project has hooks of its own. If its pre-push
-  does not call `.githooks/pre-push`, run
-  `node .loopwright/scripts/local-gate.mjs` after each push instead. Do not
-  change the project's hooks, and say so in the PR body.
+Put the query in a temp file, `-F query=@file`: inline quoting breaks in fish.
 
-## 2. RFC mode
+```bash
+gh api graphql -F query='query{repository(owner:"<owner>",name:"<repo>"){issue(number:<N>){
+  title body url labels(first:10){nodes{name}} parent{number title}
+  blockedBy(first:10){nodes{number state}}
+  subIssues(first:30){nodes{number title state body labels(first:10){nodes{name}}
+    blockedBy(first:10){nodes{number state}}}}
+}}}'
+```
 
-Map the open sub-issues and their dependency edges.
+`rfc` label: the RFC is `<N>`. `task` label: the RFC is its `parent`, and this run
+is that one task. Neither, or a `task` with no parent: stop and report.
 
-**Single open sub-issue and no dependency edges** → run the Task flow on it
-directly: branch from `origin/main`, PR targets `main` with `Closes #<task>`.
+With `verdict.local` true in `.loopwright/config.json`, `git config core.hooksPath`
+has to print `.githooks` before any push (nothing printed: run
+`npm ci --prefix .loopwright`). Another folder whose pre-push does not call `.githooks/pre-push`:
+run `node .loopwright/scripts/local-gate.mjs` after each push, and say so in the PR.
 
-**More than one sub-issue OR any `blockedBy` edge in scope** → feature-branch
-mode:
+```bash
+node .loopwright/loop/cli.mjs status --rfc <RFC>
+```
 
-1. **Feature branch**: ensure `feat/rfc-<N>-<slug>` exists — create it from
-   `origin/main` and push it if not. Every task PR targets this branch; the
-   branch itself becomes one PR to `main` at the end.
-2. **Ask the user** (the only pause): run the currently-unblocked tasks
-   **in parallel** (one background orchestrator per task, each in its own
-   worktree, each following the Task flow) or **sequentially** (next
-   unblocked task, one at a time, in this session)?
-3. **Execute** accordingly, creating one **native task** (TaskCreate) per
-   sub-issue first — `#<n>: <title>` — and updating it (in_progress →
-   completed) as each one runs. The task list is the user's live view of
-   where the RFC stands. In feature-branch mode the Task flow changes in
-   exactly three ways:
-   - Task branches are cut from the **feature branch**, and task PRs target
-     the **feature branch**.
-   - Task PR bodies say `Part of #<task>` — never `Closes`. GitHub's closing
-     keywords only fire on merges to the default branch, so a `Closes` here
-     would silently never close the issue. Instead, the issue is closed
-     **explicitly** when its PR merges into the feature branch — `/babysit-pr`
-     does it (`gh issue close <task> -c "done in #<pr>, merged into
-     feat/rfc-<N>-<slug>"`). The sub-issue tracks the unit of work; the RFC
-     staying open is what says "not on main yet".
-   - "Unblocked" therefore means the same thing everywhere: **all blocker
-     issues closed.** If a blocker's PR merged but its issue is still open
-     (a babysit tick was missed), close it now and proceed.
-4. **Feature→main PR**: as soon as the first task PR merges into the feature
-   branch (a PR needs commits to exist), open it as a **draft** — title from
-   the RFC, body carrying `Closes #<RFC>` and linking the sub-issues (they
-   close individually as their PRs merge). It stays draft until every
-   sub-issue's PR is merged; it is babysat like any other PR.
-5. **Babysit and report**: start babysitting the open PRs yourself — invoke
-   the `loop` skill with `/babysit-pr <n> [<n2> ...]` (one loop covers them
-   all). Then report: which tasks ran (PR links), which are still blocked
-   and on what, and that more `/execute-issue <RFC>` runs unlock after
-   merges.
+A task that `status`
+shows as anything but `waiting`, `merged` or `closed` may have merged or closed
+while nobody watched: ask, for each,
+`gh pr list --head <its branch> --state all --json number,state,mergeCommit` (`[]`
+is no PR yet) and, before `next`, record `ledger merged` (`files` as /babysit-pr rule 1), or
+`node .loopwright/loop/cli.mjs ledger closed --rfc <RFC> --input <file>`
+(`{ "task", "why" }`), tell the person which tasks waited for it, and close its issue as `/babysit-pr` does.
 
-## 3. Task flow — guard
+Resuming, in a fresh session or after a compaction:
 
-Stop and report (do not proceed) if any of these fail:
+- A task's worktree is the one `git worktree list` shows on its branch
+  `task/<N>-...`.
+- A dispatch open from a session that ended is made again with `--reason`
+  (section 4); a question that waits is answered (section 5); a `blocked` task
+  goes on with a ruling once what it waited for is there.
+- A task with nothing open goes on from where `status` says it stopped: after the
+  plan, section 6 (stopped at `paths`: run it again); after a step, 7; after the
+  last, 8.
+- Uncommitted edits of an agent that is gone are never thrown away: the next coder
+  is told in `step.text` to read them with `git diff` and keep or undo them.
 
-- The issue lacks the `task` label, or has no parent RFC.
-- The task is not unblocked — any `blockedBy` issue still OPEN (in
-  feature-branch mode, close a blocker whose PR already merged, then
-  proceed).
-- The working tree is not clean (`git status`).
+## 2. Register the tasks
 
-## 4. Choose the base branch
+Skip when `status` lists every open sub-issue. Otherwise record the approved set
+that `/grill-rfc` wrote: `paths` from the `Paths:` line or the Paths field of the form (each path
+in backticks, which come off), `criteria` from the `**A<n>**` lines, `blockedBy`
+from the native edges.
+
+```json
+{ "base": "<branch>", "tasks": [{ "id": 61, "title": "...", "paths": ["dir/**"], "blockedBy": [60],
+  "criteria": [{ "id": "A1", "action": "...", "effect": "...", "check": "..." }] }] }
+```
+
+`base` is the branch that task PRs go into: the feature branch
+`feat/rfc-<RFC>-<slug>` with several tasks or an edge (made from the default
+branch and pushed, if absent), else the default branch, read with
+`git symbolic-ref --short refs/remotes/origin/HEAD` (without `origin/`), which
+the ledger reads too when `base` is left out; with no `origin/HEAD`,
+`gh repo view --json defaultBranchRef`; with no remote: ask the person. Never
+assume `main`.
+
+```bash
+node .loopwright/loop/cli.mjs ledger tasks --rfc <RFC> --input <file>
+```
+
+A task with no `Paths:` line is registered with `paths: []`, and so runs alone.
+A sub-issue that is already closed (a blocker too) is registered, then recorded
+with `node .loopwright/loop/cli.mjs ledger merged --rfc <RFC> --input <file>`
+(`{ "task", "pr", "commit", "files" }`, found with
+`gh pr list --state merged --search "#<N>" --json number,mergeCommit`; `commit` is
+`mergeCommit.oid`, `files` as /babysit-pr rule 1), to free what it blocks. `/execute-issue <task>` with no
+ledger registers that task alone, under its RFC; if a blocker of it is open,
+stop and report; never leave an edge out to get past a refusal.
+
+## 3. A wave
+
+```bash
+node .loopwright/loop/cli.mjs next --rfc <RFC>
+```
+
+The person is asked nothing: show them the wave, what starts and what waits and
+for what. A task that waits starts only with the person's own words, recorded
+with `node .loopwright/loop/cli.mjs ledger force --rfc <RFC> --input <file>`
+(`{ "task", "over", "said" }`); never write them for them.
+
+For each task that starts, make its worktree, in a folder that this session may
+use (`/add-dir` when it is outside, or the coders come back `blocked`), and start its
+lead with the task, RFC and base. Keep a native task (TaskCreate) per task and step
+for the person's view; `status` is the record.
 
 ```bash
 git fetch origin
+git worktree add <folder outside the checkout> -b task/<N>-<slug> origin/<base>
+npm ci --prefix .loopwright    # in the worktree, once
 ```
 
-- **Feature-branch mode** (or the parent RFC already has an active
-  `feat/rfc-<N>-*` branch): cut from the feature branch, PR targets it.
-- **Otherwise, default: branch from `origin/main`**, PR targets `main`. A
-  task with no dependencies always starts from main.
+With no remote, branch from `<base>`. A lead stops and reports if `next` lists its
+task under `Waits` or, for a task that starts, its worktree is not clean. Once a
+task has merged into a feature branch with no PR out of it, open one as a draft
+with `Closes #<RFC>`, a draft until every sub-issue is merged.
 
-Create the branch: `task/<N>-<short-slug>` from the chosen base.
+## 4. A dispatch
 
-## 5. Plan, then start the ledger
+Every agent is opened so, in the task's worktree. The brief is JSON (a
+coder has `step` or `fix`, a reviewer `reviews`, `diff` and `scope`, an
+investigator `symptom`):
 
-Dispatch the **planner** agent with the issue number, body, parent RFC, and
-chosen base branch. It writes `docs/specs/issue-<N>.md`.
-
-Before accepting the plan, scan it once for conflicts: steps that contradict
-each other or the acceptance criteria, steps that mandate something the
-quality gate treats as a defect, later steps that touch files earlier steps
-create. Push back to the planner on what you find.
-
-Then create the execution ledger at
-`~/.claude/loop-ledgers/<owner>/<repo>/issue-<N>.md` (`mkdir -p` the
-directory). It is orchestrator-internal scratch — never committed, never
-inside the repo: it would pollute the spec folder and interleave bookkeeping
-commits with step commits. Being user-level and keyed by repo, it survives
-compaction, session crashes, and worktree deletion. Session memory does not
-survive compaction; the ledger is the recovery map. It gets one line per
-event, appended as they happen:
-
+```json
+{ "role": "coder", "task": 61, "title": "...", "step": { "n": 1, "of": 3, "text": "..." },
+  "paths": ["dir/**"], "readFirst": ["docs/specs/issue-<N>.md"],
+  "criteria": [{ "id": "A1", "action": "...", "effect": "...", "check": "..." }],
+  "outside": ["..."], "done": "..." }
 ```
-# Ledger — issue #<N>, branch task/<N>-<slug>, base <base>
-Step 1: complete (commits <a7>..<b7>, review clean)
-Step 2: fix round 1/5 (1 addressed, 1 open — <one-liner>; commits <c7>..<d7>)
-Ruling: <what you decided> — <why> — <what it costs if wrong>
-Step 2: complete (commits <c7>..<e7>, 1 minor deferred)
-```
-
-On resume (fresh session, post-compaction): check for this ledger before
-planning — if it exists and names your issue, trust it and `git log` over
-your recollection: steps with a `complete` line are DONE, never re-dispatch
-them.
-
-Commit the spec (`docs: add spec for #<N>`) and link it on the issue with
-`gh issue comment`. Everything a human needs still reaches durable ground:
-rulings land in the PR body, milestones in commits and the PR conversation.
-Delete the ledger when the task's PR merges — the git history is the record
-then.
-
-**Mirror the accepted plan into native tasks** (TaskCreate): one task per
-plan step (`Step <n>: <goal>`) plus one each for `Quality gate`,
-`Final review`, and `Open draft PR`. The ledger is the durable record; the
-task list is the user's live view of where you are — keep them in sync for
-the rest of the run (in_progress when a step's coder is dispatched,
-completed when its ledger line is written). On resume, rebuild the task
-list from the ledger before continuing.
-
-## 6. Implement — the step loop
-
-For each plan step, in order:
-
-1. **Record BASE** (`git rev-parse HEAD`), mark the step's native task
-   in_progress, then dispatch a **fresh coder agent** with: the spec path,
-   the step number, and the step text — not the session's history, not prior
-   steps' summaries. One step per agent, except several tiny same-shape
-   edits, which batch into one dispatch.
-2. When it returns, **verify independently**: run the step's verification
-   command yourself. Never mark a step done on the agent's word alone.
-3. **Review the step**: dispatch the **reviewer** agent scoped to this
-   step's diff (`git diff BASE..HEAD` written to a file, plus the spec path
-   and step text). For a small mechanical diff, override the reviewer's
-   model down to sonnet; keep opus for anything with judgment in it.
-4. **Fix loop** — triggered by a failed verification or any blocker/major
-   finding. One round = one fix dispatch + re-verify + scoped re-review of
-   the fix diff. Five rounds max per step: rounds 1–3 go back to the same
-   coder with the findings verbatim; rounds 4–5 dispatch a fresh coder on a
-   more capable model ("a prior attempt failed N times; you own it now").
-   At the cap, adjudicate each open finding yourself — park it with a ruling
-   or, if it reveals a plan defect, rule on the correction and carry it into
-   the next step's dispatch. Every ruling is a ledger line; silent discards
-   are forbidden. Minor findings never enter the loop — ledger them as
-   deferred and let the final review triage.
-5. Append the step's completion line to the ledger, mark its native task
-   completed, and move on.
-
-## 7. Gate locally, then final review
-
-Run `node .loopwright/scripts/run-report.mjs --all && node .loopwright/scripts/quality-gate.mjs`.
-Iterate with coder agents until the gate is green —
-`.loopwright/reports/quality-gate.json` lists every blocker with `file:line`
-evidence.
-
-Then dispatch the **reviewer** agent (fresh, opus) on the whole branch:
-`git diff <base>...<branch>` as a file, the spec path, the issue number, and
-the ledger's deferred-minor and parked lines so it can triage which of those
-must be fixed before the PR. If it returns findings: ONE fix dispatch with
-the complete list (not one fixer per finding), one scoped re-review,
-adjudicate residuals. Re-run
-`node .loopwright/scripts/run-report.mjs --all && node .loopwright/scripts/quality-gate.mjs`
-after fixes.
-
-## 8. Open the draft PR
-
-When `verdict.local` is true in `.loopwright/config.json`, the push runs the
-whole gate before it leaves and publishes the verdict on the commit. Commit
-everything first (it refuses a tree with loose files), give the command a
-timeout as long as the gate takes, and do not background it. A push refused
-for having no verdict is fixed by removing the cause it names, never with
-`--no-verify`.
 
 ```bash
-git push -u origin task/<N>-<slug>
-gh pr create --draft --base <target-branch> \
-  --title "<type>: <task title> (#<N>)" \
-  --body-file pr-body.md
+node .loopwright/loop/cli.mjs ledger dispatch --rfc <RFC> --input <brief file>
 ```
 
-PR body: what and why (from the spec), the issue link — `Closes #<N>` when
-targeting `main`, `Part of #<N>` when targeting a feature branch — link to
-the spec file, plan recap with per-step commits, **"Rulings I made"** — every
-`Ruling:` line from the ledger, in order, each with what it costs if wrong
-(this is the only place your decisions reach the human) — and any deferred
-minors consciously left.
+- Exit 0: it prints `id`, `prompt`, `model` and `label`. Open the generic agent of
+  the role (`planner`, `coder`, `investigator` or `reviewer`) with that `model` and `label`,
+  and tell it to read the prompt file and follow it: never paste the text.
+- A coder's cause goes in `investigation`, the id of an investigation of this task
+  that came back `done` (the prompt carries what it found), or, when plain, in
+  `cause`, never both. `finding` is defined in section 7 step 4.
+- Work that is open or finished is refused until `--reason <why>`: give one only
+  when its agent is gone, or a review or the person asks for it again.
 
-The PR **stays draft** — promotion to ready happens in `/babysit-pr` once the
-gate is green. Never merge anything yourself.
+When the agent ends, put its last message, whole, in a file:
 
-## 9. Start babysitting
+```bash
+node .loopwright/loop/cli.mjs ledger return --rfc <RFC> --dispatch <id> --input <message file>
+```
 
-Opening the PR is not the end of the job — the loop is. Start it yourself:
-invoke the `loop` skill with `/babysit-pr <pr-number>` (no interval — let it
-self-pace against how long the checks take). Do not hand the command back to the user.
+Exit 1: the `REFUSED` lines go back to the same agent, at most twice; then the task
+stops and the person is told which dispatch and lines.
 
-Then the final message: PR URL(s), branch, base, gate status, the rulings
-list, and a note that babysitting is now running and will report as the PR
-progresses.
+## 5. The four ways back
+
+- `done`: go on.
+- `needs-clarification`: answer what the RFC, the map or the code settles. Record
+  it with `node .loopwright/loop/cli.mjs ledger ruling --rfc <RFC> --input <file>`
+  (`{ "task", "dispatch", "question", "decision", "by", "costIfWrong" }`, `by`
+  `coordinator`), then dispatch again with the answer in the brief. A product
+  change goes to the person, recorded with `by` as `author`.
+- `outside-scope`: the work goes to the task that owns it, never into this one in
+  silence. Record a ruling on this task that says where, and comment on the
+  issue of the owner (`gh issue comment`); with no owner, tell the person.
+- `blocked`: the task stops until what it waits for is on the ledger and a ruling
+  says so.
+
+## 6. Plan
+
+Dispatch the **planner**: it writes `docs/specs/issue-<N>.md` and returns `spec`
+and `paths`. Send the plan back if steps contradict each other or the criteria,
+mandate what the gate treats as a defect, or touch files that an earlier step creates.
+
+```bash
+node .loopwright/loop/cli.mjs paths --rfc <RFC> --task <N>
+```
+
+Exit 1: the task waits for what the line names: stop, and run `paths` again when
+that one has merged. Exit 0: commit the spec (`docs: add spec for #<N>`) and link
+it on the issue with `gh issue comment`.
+
+## 7. Implement, step by step
+
+For each step of the plan, in order:
+
+1. Note `git rev-parse HEAD`, then dispatch a fresh **coder** with the `step`. A
+   fix of a finding in a step is the same `step` again, and its prompt already
+   carries the findings of the last review; `fix` is for what belongs to no step.
+2. Check it yourself: the step's verification command, then those of
+   `node .loopwright/loop/cli.mjs commands`.
+3. Dispatch the **reviewer** with `scope: step`, `reviews` the coder's id and
+   `diff` the range (`git diff <noted commit>..HEAD`).
+4. A failed check, or a blocker or major finding, is a round. Dispatch a coder with the same `step`,
+   whose `text` has your failed check, and then a review of the fix. A round that
+   fixes a finding names it in `finding`, in a `step` as in a `fix`: one line per finding:
+   `<file>: <what breaks>` with no line number, or the test's name, or the gate's
+   metric and file. When a finding comes back, copy its line from `status --rfc`.
+   If the cause is unknown, an **investigator** goes first, and always before a second
+   fix of the same finding; a failure that names its own cause (an error with its
+   line) goes straight on. A repeated finding goes with its investigation; the others
+   go in the same dispatch only when that cause is theirs too, else in another. Five at most; from the fourth the coder
+   is fresh and more capable (`model` with `modelReason`). At the cap, rule on each
+   open finding: park it, or, if it shows a defect in the plan, rule on the
+   correction and carry it into the next step. A minor finding is ruled deferred.
+
+## 8. Gate, paths, and the review of the branch
+
+With a gate, run
+`node .loopwright/scripts/run-report.mjs --all && node .loopwright/scripts/quality-gate.mjs`
+and fix with a `fix` coder as in section 7 until it is green. With none, `commands` says so.
+
+```bash
+git fetch origin
+node .loopwright/loop/cli.mjs paths --rfc <RFC> --task <N> --diff
+node .loopwright/loop/cli.mjs ready --rfc <RFC> --task <N>
+```
+
+- `paths --diff` exit 1: the branch collides with a task. It waits, updates onto
+  the merged base (`git fetch origin`, then `git merge origin/<base>`), regenerates what
+  the lines say to regenerate, and is reviewed again.
+- `ready` names each area that the diff touches and has no review of this commit,
+  `rest` too. The task's own spec (`docs/specs/issue-<N>.md`) is no area's file:
+  nobody reviews it, and each reviewer reads it (`readFirst`). Dispatch one
+  **reviewer** per area at once, each with `scope: branch`, `area`,
+  `diff` as `git diff <ref>...HEAD`, `<ref>` being the one that `paths --diff` says it changed against, `reviews` the ids of the task's coder
+  dispatches that came back done, and the paths of that area in the diff.
+  Together they answer every criterion: give each its part.
+- Findings: ONE coder dispatch for the whole list, a `finding` for each as in
+  section 7 step 4, the
+  gate again, the reviews again. Five rounds at most, as in section 7: at the cap
+  the PR stays a draft and the person gets the open findings. `ready` at exit 0
+  ends this section.
+
+## 9. The draft PR
+
+The push runs the whole gate when `verdict.local` is true: commit everything
+first, give it a timeout as long as the gate, never background it. A push refused
+for having no verdict is fixed by removing its cause, never with `--no-verify`.
+
+```bash
+node .loopwright/loop/cli.mjs pr-body --rfc <RFC> --task <N>
+git push -u origin task/<N>-<slug>
+gh pr create --draft --base <base> --title "<type>: <task title> (#<N>)" --body-file <body file>
+```
+
+The body file holds what and why (from the spec), the plan, the issue link
+(`Closes #<N>` when `<base>` is the default branch, `Part of #<N>` for a feature
+branch) and the block that `pr-body` prints, markers included. Nothing merges here.
+
+## 10. Start babysitting
+
+Invoke the `loop` skill with `/babysit-pr <pr-number>`, with no interval, and
+report the PR, the base, the gate and what waits and for what.

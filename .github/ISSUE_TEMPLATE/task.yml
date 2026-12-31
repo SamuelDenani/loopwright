@@ -16,16 +16,31 @@ body:
       label: "Intent"
       description: "What should be true after this task completes"
       required: true
-  - type: textarea
-    id: path
+  - type: input
+    id: paths
     attributes:
-      label: "Path"
+      label: "Paths"
+      description: "The paths it expects to touch, each `dir/**` or an exact file in backticks, separated by commas. The loop reads them to tell which tasks can run together."
+      placeholder: "`src/checkout/**`, `docs/checkout.md`"
+  - type: input
+    id: areas
+    attributes:
+      label: "Areas"
+      description: "The areas of .loopwright/map.yml that those paths belong to, `rest` for what none covers"
+      placeholder: "checkout"
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps"
       description: "Suggested steps the agent should take"
   - type: textarea
     id: acceptance
     attributes:
       label: "Acceptance criteria"
       description: "What must be true to consider this task done"
+      placeholder: |-
+        - [ ] **A1** action → effect
+              Check: how someone verifies it
       required: true
   - type: textarea
     id: out_of_scope

@@ -19,7 +19,7 @@ esac
 let out;
 
 function setup(config, extraEnv = {}) {
-  writeFileSync(join(out, '.loopwright/config.json'), JSON.stringify(config));
+  if (config) writeFileSync(join(out, '.loopwright/config.json'), JSON.stringify(config));
   const env = { ...process.env, OUT: out, PATH: [join(out, 'bin'), process.env.PATH].join(delimiter), ...extraEnv };
   return spawnSync('bash', [SETUP], { cwd: out, env, encoding: 'utf8' });
 }
@@ -90,5 +90,20 @@ describe('setup.sh', () => {
     expect(result.stdout).toMatch(/protection MISSING/);
     expect(result.stdout).toMatch(/Done\./);
     expect(existsSync(join(out, 'protection'))).toBe(false);
+  });
+});
+
+describe('setup.sh in a repo with no gate', () => {
+  it('with no config creates the labels and stops, saying that there is no gate', () => {
+    const result = setup(null);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toMatch(/no gate/);
+    const labels = readFileSync(join(out, 'labels'), 'utf8');
+    expect(labels).toContain('rfc');
+    expect(labels).toContain('task');
+    expect(labels).not.toContain('run-gate');
+    expect(existsSync(join(out, 'protection'))).toBe(false);
+    expect(spawnSync('git', ['-C', out, 'config', '--local', 'core.hooksPath'], { encoding: 'utf8' }).stdout).toBe('');
+    expect(result.stdout).not.toMatch(/review|baseline/);
   });
 });
