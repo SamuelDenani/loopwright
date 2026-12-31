@@ -43,6 +43,21 @@ describe('the trailers of a PR body', () => {
   });
 });
 
+describe('trailers inside a fenced code block', () => {
+  const none = { agentask: [], github: [] };
+  it.each([
+    ['```\nCloses #12\n```', none],
+    ['~~~\nLoopwright-Task: agentask:s-1\n~~~', none],
+    ['   ```md\nCloses #12\n```\nCloses #13', { agentask: [], github: ['13'] }],
+    ['````\n```\nCloses #12\n```\nCloses #14\n````\nCloses #15', { agentask: [], github: ['15'] }],
+    ['~~~\n```\nCloses #12\n```\nCloses #16\n~~~\nCloses #17', { agentask: [], github: ['17'] }],
+    ['Why\n```\nCloses #12\nnever closed', none],
+    ['    ```\nCloses #12', { agentask: [], github: ['12'] }],
+  ])('reads %j', (body, found) => {
+    expect(trailersOf(body)).toEqual(found);
+  });
+});
+
 describe('what the tracker writes is what it reads', () => {
   const trailer = async (ref, base, gh) => {
     const { ctx } = ghCtx({ 'GET repo': ok({ default_branch: 'main' }), ...gh });

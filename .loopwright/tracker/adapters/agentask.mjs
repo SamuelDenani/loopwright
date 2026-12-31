@@ -51,7 +51,6 @@ export function agentaskAdapter(ctx) {
   const env = { ctx, url, board: createBoard({ url, fetch: ctx.fetch }) };
   const resolve = async (command, ref, input) => ({ at: ctx.now().toISOString(), command, ref, ...(await QUEUED[command][0](env, ref, input)) });
   const apply = (entry, options) => QUEUED[entry.command][1](env, entry, options);
-  const whole = Object.fromEntries(Object.keys(QUEUED).map((name) => [name, async (ref, input) => apply(await resolve(name, ref, input))]));
   const methods = {
     check: () => check(env),
     show: (ref) => (ref.startsWith('s-') ? showPiece : showCard)(env.board, ctx, url, ref),
@@ -63,7 +62,8 @@ export function agentaskAdapter(ctx) {
     start: (ref) => start(env, ref),
     renew: (ref) => renew(env, ref),
     release: (ref) => release(env, ref),
-    ...whole,
+    // The other three commands that wait are always run in two halves, by `resolve` and `apply`.
+    finish: async (ref, input) => apply(await resolve('finish', ref, input)),
   };
   const wrapped = Object.fromEntries(Object.entries(methods).map(([name, run]) => [name, told(url, run, () => name === 'finish')]));
   const applied = told(url, apply, (entry) => entry.command === 'finish');

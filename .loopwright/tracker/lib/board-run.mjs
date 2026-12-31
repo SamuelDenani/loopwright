@@ -3,7 +3,7 @@ import { BoardDown } from './errors.mjs';
 import { what } from './queue.mjs';
 
 const queuedLines = (entry, down) => [
-  `queued: ${what(entry)}, the board at ${down.url} is not answering (${down.why})`,
+  `queued: ${what(entry)}, the board at ${down.url} cannot be used (${down.why})`,
   'It is replayed, in order, by the next command that writes to the board.',
   ...(entry.command === 'comment' && entry.args.replace === undefined ? ['The comment has no id to print yet: it gets one when it is posted.'] : []),
 ];

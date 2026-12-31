@@ -47,7 +47,7 @@ export async function resolveFinish({ ctx }, ref, { pr, session }) {
   const own = landing ? [card, landingRef] : [piece];
   // A wrong PR number would close the wrong task.
   if (carried.length && !carried.some((found) => own.includes(found))) {
-    throw new TrackerError(`PR #${pr} carries the trailer for ${carried.map(shown).join(', ')}, and none of them is ${landing ? `${card} or ${landingRef}` : piece}. Finishing it would close the wrong task, so nothing was written to the board. Check --pr: it may be the number of another PR.`, 1);
+    throw new TrackerError(`PR #${pr} carries the trailer for ${carried.map(shown).join(', ')}, and none of them is ${landing ? `${card} or ${landingRef}` : piece}. Finishing it would close the wrong task, so nothing was written to the board. Check --pr: it may be the number of another PR. If it is the right one, add the line \`Loopwright-Task: agentask:${landing ? card : piece}\` to the body of the PR.`, 1);
   }
   return { card, piece, landing: landingRef ?? null, args: { pr, base: pull.base, session: sessionToFile(session, ctx.env) } };
 }

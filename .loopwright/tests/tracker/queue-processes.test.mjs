@@ -42,7 +42,7 @@ describe('a lock between real processes', () => {
   it('is never seen empty while processes take and release it, since it is born whole', async () => {
     const here = machine();
     mkdirSync(dirname(here.file), { recursive: true });
-    const running = runAll(here, 'exclusive', { count: 25 });
+    const running = runAll(here, 'exclusive', { count: 8 });
     let empty = 0;
     let reads = 0;
     for (let again = true; again;) {

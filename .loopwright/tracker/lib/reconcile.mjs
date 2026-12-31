@@ -11,6 +11,7 @@ const opened = (task, merged, open) => {
 
 // `landing`: the one task that an RFC lands through, which only a PR into `branch` can finish.
 const merged = (task, pulls, branch) => {
+  if (task.held) return { say: `PR #${pulls[0].number} is merged, but ${task.held}` };
   const fit = task.landing ? pulls.find((pull) => pull.base === branch) : pulls[0];
   return fit ? { finish: fit } : { say: `PR #${pulls[0].number} merged into ${safe(pulls[0].base, 100)}, but an RFC lands only when its PR reaches ${branch}` };
 };
@@ -25,7 +26,7 @@ function verdict(task, mine, branch) {
 }
 
 /**
- * `tasks`: `{ ref, shown, state, landing, names }`, `names` being what a trailer calls the task; `names(pull)` is what a trailer of a PR calls.
+ * `tasks`: `{ ref, shown, state, landing, names, held }`, `names` being what a trailer calls the task and `held` why a person's own setting keeps it from being finished; `names(pull)` is what a trailer of a PR calls.
  * Finishes a task whose PR merged and says what else disagrees; a refusal of one task does not stop the others and makes the exit code 1.
  * Everything that is not said is in order.
  */
@@ -40,7 +41,11 @@ export async function reconcileTasks({ rfc, tasks, pulls, names, branch, finish 
       await finish(task, found.finish);
       lines.push(`${task.shown}: finished, PR #${found.finish.number} merged into ${safe(found.finish.base, 100)}`);
     } catch (error) {
-      if (!(error instanceof TrackerError) || error.code !== 1) throw error;
+      if (!(error instanceof TrackerError) || error.code !== 1) {
+        // What was done stays in front of the person, whatever stopped the rest.
+        if (lines.length) error.message = `${lines.join('\n')}\n\n${error.message}`;
+        throw error;
+      }
       refused = true;
       lines.push(`${task.shown}: not finished: ${error.message}`);
     }

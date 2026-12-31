@@ -2,9 +2,11 @@
 import { TrackerError } from '../lib/errors.mjs';
 import { withReport } from '../lib/board-run.mjs';
 import { defaultBranch, pullsSince } from '../lib/pulls.mjs';
+import { safe } from '../lib/safe.mjs';
 import { reconcileTasks } from '../lib/reconcile.mjs';
 import { findByCard } from '../lib/rfc-folder.mjs';
 import { trailersOf } from '../lib/trailers.mjs';
+import { OPEN } from './agentask-where.mjs';
 
 // What is asked, in this order, so that a failure changes nothing: the card and GitHub, then the queue, then the card again.
 // `replay` and `finish` are the adapter's own, so a PR is finished by the same code as `tracker finish`.
@@ -19,8 +21,10 @@ export async function reconcile({ ctx, board }, rfc, { replay, finish }) {
     if (stopped) throw stopped;
     const landing = folder.index.landing;
     const known = [landing, ...folder.index.tasks.map((task) => task.ref)];
+    // A status that a person added is not one to finish from. The board has no sign that a person reopened a piece, so that case cannot be told.
+    const own = (status) => ([...OPEN, 'done', 'abandoned'].includes(status) ? undefined : `its status is "${safe(status)}", which a person gave it`);
     const tasks = (await board.card(rfc)).pieces.filter((piece) => known.includes(piece.id)).map((piece) => ({
-      ref: piece.id, shown: piece.id, state: piece.status, landing: piece.id === landing, names: piece.id === landing ? [piece.id, rfc] : [piece.id],
+      ref: piece.id, shown: piece.id, state: piece.status, held: own(piece.status), landing: piece.id === landing, names: piece.id === landing ? [piece.id, rfc] : [piece.id],
     }));
     return reconcileTasks({
       rfc, tasks, pulls, branch, names: (pull) => trailersOf(pull.body).agentask,

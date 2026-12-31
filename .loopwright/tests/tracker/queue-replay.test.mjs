@@ -30,7 +30,7 @@ describe('a board that is down in the middle of a task (A1)', () => {
     expect(results.map((result) => result.code)).toEqual([0, 0, 0, 0]);
     const said = [`comment ${tasks[0]}`, `block ${tasks[0]}`, `finish ${tasks[0]} (PR #9)`, `pr ${tasks[1]}`];
     results.forEach((result, at) => {
-      expect(firstLine(result).startsWith(`queued: ${said[at]}, the board at ${board.fake.url} is not answering (`)).toBe(true);
+      expect(firstLine(result).startsWith(`queued: ${said[at]}, the board at ${board.fake.url} cannot be used (`)).toBe(true);
       expect(firstLine(result).endsWith(')')).toBe(true);
     });
     expect(results[0].out).toMatch(/no id to print/i);

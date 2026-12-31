@@ -22,6 +22,7 @@ describe('finish and the trailers of the PR', () => {
     expect(result.out).toContain('s-0000fe');
     expect(result.out).toMatch(/PR #9.*not this task|none of them is/i);
     expect(result.out).toMatch(/check --pr/i);
+    expect(result.out).toContain(`add the line \`Loopwright-Task: agentask:${tasks[0]}\` to the body of the PR`);
   });
 
   it.each([
