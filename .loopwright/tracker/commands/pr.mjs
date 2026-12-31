@@ -8,5 +8,5 @@ const problem = ({ url, state }) => {
 export const { summary, run } = defineCommand({
   name: 'pr', summary: 'Tell the tracker which PR carries a task, and whether it is ready',
   positionals: ['ref'], options: { url: { required: true }, state: { required: true } },
-  check: problem, act: (adapter, input) => adapter.pr(input.ref, input),
+  check: problem, writes: true, queued: true, act: (adapter, input) => adapter.pr(input.ref, input),
 });

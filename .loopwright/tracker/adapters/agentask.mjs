@@ -1,5 +1,6 @@
 import { BoardRefusal, checkVersion, createBoard } from '../lib/board.mjs';
 import { BoardDown, TrackerError } from '../lib/errors.mjs';
+import { appendEntry, replayQueue } from '../lib/queue.mjs';
 import { explain } from '../lib/refusals.mjs';
 import { readText } from '../lib/rfc-folder.mjs';
 import { readSettings, resolveSettings } from '../lib/settings.mjs';
@@ -64,5 +65,6 @@ export function agentaskAdapter(ctx) {
     ...whole,
   };
   const wrapped = Object.fromEntries(Object.entries(methods).map(([name, run]) => [name, told(url, run, () => name === 'finish')]));
-  return { ...wrapped, resolve, apply: told(url, apply, (entry) => entry.command === 'finish') };
+  const applied = told(url, apply, (entry) => entry.command === 'finish');
+  return { ...wrapped, resolve, apply: applied, replay: () => replayQueue(ctx, applied), append: (entry) => appendEntry(ctx, entry) };
 }

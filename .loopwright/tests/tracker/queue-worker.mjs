@@ -1,12 +1,14 @@
 // A process of its own for the tests of the queue: the lock only means something between real processes.
-// argv[2] is JSON: { mode, root, home, worker, count, size }. `append` queues entries; `exclusive` enters the lock and records any other process found inside.
+// argv[2] is JSON: { mode, root, home, worker, count, size, ref }. `append` queues entries; `exclusive` enters the lock and records any other process found inside;
+// `cli` runs `tracker comment <ref>` for real, so with the board down it queues.
 import { appendFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { main } from '../../tracker/cli.mjs';
 import { exec } from '../../tracker/lib/context.mjs';
 import { appendEntry, locked, queueFile } from '../../tracker/lib/queue.mjs';
 
-const { mode, root, home, worker, count, size = 0 } = JSON.parse(process.argv[2]);
-const ctx = { root, home, exec, env: {} };
+const { mode, root, home, worker, count, size = 0, ref } = JSON.parse(process.argv[2]);
+const ctx = { root, home, exec, env: {}, now: () => new Date(), fetch: (...args) => globalThis.fetch(...args) };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const marker = `${queueFile(ctx)}.inside`;
 
@@ -14,6 +16,11 @@ for (let i = 0; i < count; i += 1) {
   if (mode === 'append') {
     const body = `${'x'.repeat(size)} ${worker}-${i}`;
     await appendEntry(ctx, { at: 'now', command: 'comment', ref: `s-${worker}`, card: 't-1', piece: null, landing: null, args: { body, i } });
+  } else if (mode === 'cli') {
+    const file = join(root, `w${worker}-${i}.md`);
+    writeFileSync(file, `${'y'.repeat(size)} ${worker}-${i}`);
+    const { code, out } = await main(['comment', ref, '--body-file', file], ctx);
+    if (code !== 0 || !out.startsWith('queued: ')) throw new Error(`exit ${code}: ${out}`);
   } else {
     await locked(ctx, queueFile(ctx), async () => {
       try {

@@ -93,13 +93,14 @@ describe('a second run of finish', () => {
     expect([again.code, again.out, posts(board).length]).toEqual([0, `${tasks[0]} is already done, nothing to do`, before]);
   });
 
-  it('after a lost answer on the filing files nothing twice, and closes the piece', async () => {
+  it('after a lost answer on the filing, the change is queued, and the second run replays it, files nothing twice and closes the piece', async () => {
     const board = await withPull(true);
     const { tasks } = await rfcWithTasks(board, 'One');
     board.fake.addSession('sess-1');
     board.ctx.env.AGENTOP_MANAGED_ID = 'sess-1';
     board.fake.dropNext();
-    expect((await finish(board, tasks[0])).code).toBe(3);
+    const lost = await finish(board, tasks[0]);
+    expect([lost.code, lost.out.startsWith(`queued: finish ${tasks[0]}`)]).toEqual([0, true]);
     expect((await finish(board, tasks[0])).code).toBe(0);
     expect([filings(board).length, sessionPosts(board).length, piece(board, tasks[0]).status]).toEqual([1, 1, 'done']);
   });

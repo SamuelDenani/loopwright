@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { queueFile } from '../../tracker/lib/queue.mjs';
 import { exec } from '../../tracker/lib/context.mjs';
+import { boardCtx, rfcWithTasks } from './board-ctx.mjs';
 import { cleanup, makeCtx } from './ctx.mjs';
 
 afterEach(cleanup);
@@ -40,6 +41,21 @@ describe('the queue between real processes (A4)', () => {
       expect(entries.filter((one) => one.ref === `s-${worker}`).map((one) => one.args.i)).toEqual([0, 1, 2, 3, 4, 5]);
     }
     expect(existsSync(`${here.file}.lock`)).toBe(false);
+  });
+
+  it('several tracker commands run for real, with the board down, queue every comment, whole, in the order each process gave them', async () => {
+    const board = await boardCtx();
+    const { tasks } = await rfcWithTasks(board, 'One');
+    await board.fake.stop();
+    const here = { root: board.ctx.root, home: board.ctx.home };
+    const done = await runAll(here, 'cli', { count: 4, size: 3000, ref: tasks[0] });
+    expect(done.map((one) => [one.code, one.stderr])).toEqual(Array(PROCESSES).fill([0, '']));
+    const entries = linesOf(queueFile(board.ctx)).map((line) => JSON.parse(line));
+    expect(entries.length).toBe(PROCESSES * 4);
+    for (let worker = 0; worker < PROCESSES; worker += 1) {
+      const mine = entries.filter((one) => one.args.body.endsWith(` ${worker}-${one.args.body.split('-').at(-1)}`));
+      expect(mine.map((one) => one.args.body.split(' ').at(-1))).toEqual([0, 1, 2, 3].map((i) => `${worker}-${i}`));
+    }
   });
 
   it('never has two processes inside the lock at once, also when the lock was left behind by a dead process that all of them try to take over', async () => {
