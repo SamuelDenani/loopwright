@@ -41,3 +41,16 @@ describe('the reviewer and the gaps of a persona', () => {
     expect(text).toMatch(/persona lacked a fact that would have changed what you found.*`personaGaps`.*`\{ "area", "what" \}`.*audit lists that persona for a refresh/);
   });
 });
+
+describe('the rules of #54 that the skills still say, and no command does', () => {
+  it('/babysit-pr: a hash that a comment names gets no second one, the next round after a commit that is not the head, and the baseline is justified', () => {
+    expect(flat(BABYSIT)).toContain('(a hash that a comment names gets no second one)');
+    expect(flat(BABYSIT)).toContain('the next round starts after that commit, and there is none while it is the head.');
+    expect(flat(BABYSIT)).toMatch(/A PR that regenerates it \w+ justify it in the description/);
+  });
+
+  it('/execute-issue: a wave runs without asking the person, and no PR for a branch is `[]`', () => {
+    expect(flat(EXECUTE)).toContain('A wave runs without asking the person anything.');
+    expect(flat(EXECUTE)).toContain('(`[]` is no PR yet)');
+  });
+});
