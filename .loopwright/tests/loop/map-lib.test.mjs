@@ -27,6 +27,7 @@ describe('readMap', () => {
     ['shortcuts: { acts: [a] }', /shortcuts\.acts/],
     ['areas: { id: a }', /areas/],
     ['areas: [{ id: a, paths: a/** }]', /areas\[0\]\.paths/],
+    ['areas: [{ id: a, paths: [a/**] }, { id: a, paths: [b/**] }]', /areas\[1\]\.id.*"a".*twice/],
     ['- just a list', /map\.yml/],
   ])('throws with the file and the key for %s', (text, key) => {
     mapWith(text);

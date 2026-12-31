@@ -25,7 +25,13 @@ export function openMap(root) {
   return doc;
 }
 
-export const writeMap = (root, doc) => writeText(mapPath(root), doc.toString({ lineWidth: 0 }));
+/** A file keeps the line ending that it has, so that a PR shows no line that nobody changed. */
+function withLineEnding(path, text) {
+  const crlf = existsSync(path) && readFileSync(path, 'utf8').includes('\r\n');
+  return crlf ? text.replace(/\n/g, '\r\n') : text;
+}
+
+export const writeMap = (root, doc) => writeText(mapPath(root), withLineEnding(mapPath(root), doc.toString({ lineWidth: 0, flowCollectionPadding: false })));
 
 const areasOf = (doc) => {
   if (!doc.get('areas', true)?.items) doc.set('areas', doc.createNode([]));
@@ -56,6 +62,7 @@ function setAreas(doc, confirmed, { shared }) {
     const node = old.get(id);
     if (!node) return doc.createNode({ id, paths });
     if (!sameList(node.get('paths')?.toJSON() ?? [], paths)) {
+      notes.push(`Changed the paths of ${id}.`);
       dropReport(node, 'its paths changed', notes);
       node.set('paths', doc.createNode(paths));
     }
@@ -73,10 +80,19 @@ function setAreas(doc, confirmed, { shared }) {
   return notes;
 }
 
+/** The map says what the answer says: an area that the answer leaves out loses its names, and that is printed. */
 function setNames(doc, { coordinator, areas }) {
   doc.set('coordinator', coordinator);
-  for (const [id, names] of Object.entries(areas)) put(doc, areaNode(doc, id), 'names', names);
-  return [];
+  const notes = [];
+  for (const node of areasOf(doc).items) {
+    const id = node.get('id');
+    if (id in areas) put(doc, node, 'names', areas[id]);
+    else if (node.has('names')) {
+      node.delete('names');
+      notes.push(`Dropped the names of ${id}: they are not in the answer.`);
+    }
+  }
+  return notes;
 }
 
 const whole = (key) => (doc, value) => {

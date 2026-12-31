@@ -32,6 +32,7 @@ function checkAreas(path, areas) {
   areas.forEach((area, index) => {
     must(path, `areas[${index}]`, isObject(area) && typeof area.id === 'string', 'a mapping with an `id`');
     must(path, `areas[${index}].paths`, isTexts(area.paths), 'a list of paths');
+    must(path, `areas[${index}].id`, areas.findIndex((other) => other.id === area.id) === index, `used once, and "${area.id}" is used twice`);
   });
 }
 
