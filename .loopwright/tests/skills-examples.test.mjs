@@ -46,7 +46,7 @@ describe('the lists of keys of the skills', () => {
     const text = flat(file);
     return [...text.matchAll(/\{ ((?:"\w+"(?:, )?)+) \}/g)].map((hit) => ({
       file, keys: [...hit[1].matchAll(/"(\w+)"/g)].map(([, key]) => key),
-      event: [...text.slice(0, hit.index).matchAll(/ledger (tasks|ruling|force|merged|closed)\b/g)].at(-1)?.[1],
+      event: [...text.slice(0, hit.index).matchAll(/ledger (tasks|approval|ruling|force|merged|closed)\b/g)].at(-1)?.[1],
     }));
   });
 
