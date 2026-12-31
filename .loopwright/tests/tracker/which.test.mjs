@@ -78,5 +78,6 @@ describe('the Agentistics hint', () => {
     const result = await which(ctx);
     expect(result.code).toBe(0);
     expect(result.out).toContain('provider: agentask');
+    expect(result.out).toContain('could not be remembered');
   });
 });

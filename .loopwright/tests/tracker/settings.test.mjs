@@ -1,17 +1,20 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect, afterEach } from 'vitest';
 import { resolveSettings, readSettings } from '../../tracker/lib/settings.mjs';
 import { TrackerError } from '../../tracker/lib/errors.mjs';
 import { makeCtx, cleanup } from './ctx.mjs';
 
 const prov = (provider) => (provider ? { tracker: { provider } } : undefined);
-const failure = (args) => {
+const failureOf = (fn) => {
   try {
-    resolveSettings(args);
+    fn();
   } catch (error) {
     return error;
   }
   return null;
 };
+const failure = (args) => failureOf(() => resolveSettings(args));
 
 describe('resolveSettings precedence', () => {
   const table = [
@@ -43,32 +46,46 @@ describe('resolveSettings precedence', () => {
   });
 });
 
+const YML = '~/.loopwright/config.yml';
+const JSN = '.loopwright/config.json';
+const INVALID = [
+  ['gate in the user file', { user: { gate: 1 } }, [YML, '"gate"']],
+  ['verdict under tracker', { user: { tracker: { verdict: 'x' } } }, [YML, '"tracker.verdict"']],
+  ['limits in the user file', { user: { limits: { params: { block: 9 } } } }, [YML, 'unknown key "limits"']],
+  ['gate under tracker in the project', { project: { tracker: { gate: 1 } } }, [JSN, '"tracker.gate"']],
+  ['url in the project file', { project: { tracker: { agentask: { url: 'http://a' } } } }, [JSN, '"tracker.agentask"', YML, 'tracker.agentask.url']],
+  ['plain url in the project file', { project: { tracker: { url: 'http://a' } } }, [JSN, '"tracker.url"', YML]],
+  ['unknown provider, user', { user: prov('jira') }, [YML, '"tracker.provider"', 'jira']],
+  ['unknown provider, project', { project: prov('jira') }, [JSN, '"tracker.provider"', 'jira']],
+  ['unknown provider, flag', { flag: 'jira' }, ['--tracker', 'jira', 'github']],
+  ['url that is not http', { user: { tracker: { agentask: { url: 'ftp://x' } } } }, [YML, '"tracker.agentask.url"']],
+  ['url that is not a url', { user: { tracker: { agentask: { url: 'nope' } } } }, [YML, '"tracker.agentask.url"']],
+  ['tracker is not a mapping', { user: { tracker: 'github' } }, [YML, '"tracker"', 'mapping']],
+  ['agentask is not a mapping', { user: { tracker: { agentask: 5 } } }, [YML, '"tracker.agentask"', 'mapping']],
+  ['project tracker is a list', { project: { tracker: [] } }, [JSN, '"tracker"', 'mapping']],
+  ['user file is a list', { user: ['a'] }, [YML, 'mapping']],
+  ['project file is a list', { project: ['a'] }, [JSN, 'mapping']],
+  ['dotted key in the user file', { user: { 'tracker.provider': 'agentask' } }, [YML, '"tracker.provider"', 'tracker: { provider: ... }']],
+  ['dotted key under tracker', { user: { tracker: { 'agentask.url': 'http://a' } } }, [YML, '"tracker.agentask.url"', 'tracker: { agentask: { url: ... } }']],
+  ['dotted key in the project file', { project: { 'tracker.provider': 'agentask' } }, [JSN, '"tracker.provider"', 'tracker: { provider: ... }']],
+  ['dotted key under project tracker', { project: { tracker: { 'agentask.url': 'http://a' } } }, [JSN, '"tracker.agentask.url"']],
+  ['unknown key holding an empty mapping', { user: { gate: {} } }, [YML, 'unknown key "gate"']],
+  ['unknown empty mapping under tracker', { user: { tracker: { foo: {} } } }, [YML, 'unknown key "tracker.foo"']],
+  ['unknown empty mapping under agentask', { user: { tracker: { agentask: { foo: {} } } } }, [YML, 'unknown key "tracker.agentask.foo"']],
+  ['unknown empty mapping in the project', { project: { tracker: { foo: {} } } }, [JSN, 'unknown key "tracker.foo"']],
+  ['url in a list', { user: { tracker: { agentask: { url: ['http://a'] } } } }, [YML, '"tracker.agentask.url"']],
+];
+
 describe('resolveSettings validation', () => {
-  const YML = '~/.loopwright/config.yml';
-  const JSN = '.loopwright/config.json';
-  const table = [
-    ['gate in the user file', { user: { gate: 1 } }, [YML, '"gate"']],
-    ['verdict under tracker', { user: { tracker: { verdict: 'x' } } }, [YML, '"tracker.verdict"']],
-    ['limits in the user file', { user: { limits: { params: { block: 9 } } } }, [YML, '"limits.params.block"']],
-    ['gate under tracker in the project', { project: { tracker: { gate: 1 } } }, [JSN, '"tracker.gate"']],
-    ['url in the project file', { project: { tracker: { agentask: { url: 'http://a' } } } }, [JSN, '"tracker.agentask.url"', YML]],
-    ['plain url in the project file', { project: { tracker: { url: 'http://a' } } }, [JSN, '"tracker.url"', YML]],
-    ['unknown provider, user', { user: prov('jira') }, [YML, '"tracker.provider"', 'jira']],
-    ['unknown provider, project', { project: prov('jira') }, [JSN, '"tracker.provider"', 'jira']],
-    ['unknown provider, flag', { flag: 'jira' }, ['--tracker', 'jira', 'github']],
-    ['url that is not http', { user: { tracker: { agentask: { url: 'ftp://x' } } } }, [YML, '"tracker.agentask.url"']],
-    ['url that is not a url', { user: { tracker: { agentask: { url: 'nope' } } } }, [YML, '"tracker.agentask.url"']],
-    ['tracker is not a mapping', { user: { tracker: 'github' } }, [YML, '"tracker"', 'mapping']],
-    ['agentask is not a mapping', { user: { tracker: { agentask: 5 } } }, [YML, '"tracker.agentask"', 'mapping']],
-    ['project tracker is a list', { project: { tracker: [] } }, [JSN, '"tracker"', 'mapping']],
-    ['user file is a list', { user: ['a'] }, [YML, 'mapping']],
-    ['project file is a list', { project: ['a'] }, [JSN, 'mapping']],
-  ];
-  it.each(table)('%s: exit 2 naming the file and the key', (_name, args, parts) => {
+  it.each(INVALID)('%s: exit 2 naming the file and the key', (_name, args, parts) => {
     const error = failure(args);
     expect(error).toBeInstanceOf(TrackerError);
     expect(error.code).toBe(2);
     parts.forEach((part) => expect(error.message).toContain(part));
+  });
+
+  it.each([[{ tracker: {} }], [{ tracker: { agentask: {} } }]])('accepts %j as nothing set', (user) => {
+    expect(resolveSettings({ user })).toMatchObject({ provider: 'github', source: 'default' });
   });
 
   it('reports every problem at once, and checks both files even when the flag decides', () => {
@@ -83,6 +100,15 @@ describe('readSettings', () => {
     const ctx = makeCtx({ user: 'tracker:\n  provider: agentask\n', project: { tracker: { provider: 'github' } } });
     expect(readSettings(ctx)).toEqual({ user: { tracker: { provider: 'agentask' } }, project: { tracker: { provider: 'github' } } });
     expect(readSettings(makeCtx({ user: '' }))).toEqual({ user: null, project: undefined });
+  });
+
+  it('refuses a file it cannot read, naming it', () => {
+    const ctx = makeCtx();
+    mkdirSync(join(ctx.home, '.loopwright', 'config.yml'), { recursive: true });
+    const error = failureOf(() => readSettings(ctx));
+    expect(error).toBeInstanceOf(TrackerError);
+    expect(error.code).toBe(2);
+    expect(error.message).toContain('~/.loopwright/config.yml');
   });
 
   it('refuses a file that does not parse, naming it', () => {

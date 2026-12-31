@@ -23,15 +23,15 @@ function parseFlag(argv) {
   }
 }
 
-// Remembered per machine. A mark that cannot be written only means the hint may show again.
+// Remembered per machine. A mark that cannot be written only means the hint may show again, and says so.
 function remember(path, now) {
   try {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, `${now.toISOString()}\n`);
   } catch {
-    return false;
+    return `\n(${path} could not be remembered, so this note may show again.)`;
   }
-  return true;
+  return '';
 }
 
 export function run(argv, ctx) {
@@ -39,6 +39,5 @@ export function run(argv, ctx) {
   const line = `tracker: ${provider} (${WHY[source]})`;
   const mark = join(ctx.home, '.loopwright', 'tracker', 'hint-shown');
   if (source !== 'default' || existsSync(mark) || !findAgentistics(ctx)) return { code: 0, out: line };
-  remember(mark, ctx.now());
-  return { code: 0, out: `${line}\n\n${HINT}` };
+  return { code: 0, out: `${line}\n\n${HINT}${remember(mark, ctx.now())}` };
 }

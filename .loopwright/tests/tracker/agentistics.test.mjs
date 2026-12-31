@@ -34,6 +34,11 @@ describe('findAgentistics', () => {
     expect(findAgentistics(ctx, { systemBins: [bin] })).toBe(true);
   });
 
+});
+
+describe('findAgentistics, the data folder', () => {
+  afterEach(cleanup);
+
   it('honours AGENTISTICS_DIR for the data folder', () => {
     const ctx = makeCtx();
     installCommand(join(ctx.home, '.local', 'bin'));
@@ -41,6 +46,14 @@ describe('findAgentistics', () => {
     mkdirSync(dir);
     expect(find({ ...ctx, env: { ...ctx.env, AGENTISTICS_DIR: dir } })).toBe(true);
     expect(find({ ...ctx, env: { ...ctx.env, AGENTISTICS_DIR: join(ctx.home, 'missing') } })).toBe(false);
+  });
+
+  it('falls back to ~/.agentistics when AGENTISTICS_DIR is empty', () => {
+    const ctx = makeCtx({ env: { AGENTISTICS_DIR: '' } });
+    installCommand(join(ctx.home, '.local', 'bin'));
+    expect(find(ctx)).toBe(false);
+    installDataFolder(ctx.home);
+    expect(find(ctx)).toBe(true);
   });
 
   it('ignores a command that is not executable, or a data path that is a file', () => {
