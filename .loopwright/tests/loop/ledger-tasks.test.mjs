@@ -30,9 +30,6 @@ describe('loop ledger tasks, when it refuses', () => {
     ['a task with no criteria', taskOf(7, { criteria: [] }), 'input.tasks[0].criteria needs at least 1'],
     ['a path that is not a file or dir/**', taskOf(7, { paths: ['src/*.ts'] }), 'src/*.ts'],
     ['a field that nobody asked for', taskOf(7, { wave: 1 }), 'unknown field "wave"'],
-    ['an id that is not whole', taskOf(1.5), 'input.tasks[0].id must be a whole number above zero'],
-    ['an id that is text', taskOf('61'), 'input.tasks[0].id must be a whole number above zero'],
-    ['an id of zero', taskOf(0), 'input.tasks[0].id must be a whole number above zero'],
   ])('refuses %s', async (_, task, what) => {
     const root = bare();
     const { code, out } = await tasksOf(root, task);

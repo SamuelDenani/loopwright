@@ -42,7 +42,9 @@ describe('loop pr-body', () => {
       'Rounds: 2',
     ]);
   });
+});
 
+describe('loop pr-body, for a task with nothing on record', () => {
   it('writes what is missing as missing, and refuses nothing', async () => {
     const root = await taskShop();
     const { code, out } = await prBody(root);
@@ -66,7 +68,9 @@ describe('loop pr-body', () => {
       'Rounds: 0',
     ]);
   });
+});
 
+describe('loop pr-body, for what the reviews said', () => {
   it('reads the last review of each area, and says a criterion that a review did not meet', async () => {
     const root = await taskShop();
     commit(root, { 'src/checkout/place.ts': 'export const fee = 1;\n' });
@@ -75,7 +79,9 @@ describe('loop pr-body', () => {
     const rows = (await prBody(root)).out.split('\n').filter((row) => row.startsWith('| **A'));
     expect(rows[1]).toBe('| **A2** Pay with an empty card → The order is refused | npm test -- A2 | NOT MET: FAIL: negative total | Otto, branch review of checkout (d2) |');
   });
+});
 
+describe('loop pr-body, for a criterion that two reviews answer', () => {
   it('shows a criterion that two reviews answer once for each of them', async () => {
     const root = await taskShop();
     commit(root, { 'src/checkout/place.ts': 'export const fee = 1;\n', 'src/catalog/price.ts': 'export const price = 2;\n' });
@@ -85,7 +91,9 @@ describe('loop pr-body', () => {
     const rows = (await prBody(root)).out.split('\n').filter((row) => row.startsWith('| **A1'));
     expect(rows.map((row) => row.split(' | ').at(-1))).toEqual(['Otto, branch review of checkout (d2) |', 'Inês, branch review of catalog (d3) |']);
   });
+});
 
+describe('loop pr-body, for text that could break it', () => {
   it('keeps a pipe or a line break of any text inside its cell, so that the table stays one', async () => {
     const root = await twoRounds(taskOf(61, { criteria: [{ ...A1, action: 'Pay | with a card' }, A2] }));
     const answers = [MET('A1', { ran: 'echo a | grep a\nthen more', showed: 'x|y\r\nz' }), MET('A2')];

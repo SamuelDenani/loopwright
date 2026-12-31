@@ -54,7 +54,9 @@ describe('a review comes back with an answer for each criterion of its own brief
       'REFUSED return: criterion A9 is answered, and it is not in the brief of d2, which has A1, A2',
     ]);
   });
+});
 
+describe('a review that answers what it was not asked, or twice', () => {
   it('is refused for a criterion that is answered twice', async () => {
     const root = await asked();
     const { out, untouched } = await refusedBy(root, reviewDone('approved', { criteria: [MET('A1'), MET('A2'), MET('A1')] }));

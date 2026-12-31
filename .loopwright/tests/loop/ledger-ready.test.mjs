@@ -44,7 +44,9 @@ describe('loop ready', () => {
     await reviewed(root, coder, { ...CATALOG, criteria: [A2] });
     expect((await ready(root)).code).toBe(0);
   });
+});
 
+describe('loop ready, for what changed since the review', () => {
   it('refuses a commit made after the review, naming the old commit and the new one (A4)', async () => {
     const { root } = await done();
     const old = head(root);
@@ -69,7 +71,9 @@ describe('loop ready', () => {
     await reviewed(root, await coded(root), { criteria: [A1] });
     expect((await ready(root)).out).toBe('REFUSED ready: criterion A2 is not answered as met by the branch reviews of the areas that the diff touches');
   });
+});
 
+describe('loop ready, for the areas that the diff touches', () => {
   it('ignores a review of an area that the diff does not touch, and does not count its criteria', async () => {
     const root = await taskShop();
     commit(root, CHECKOUT);
@@ -91,13 +95,17 @@ describe('loop ready', () => {
     commit(again, { 'README.md': '# shop, changed\n' }, 'docs');
     expect((await ready(again)).out).toContain('area rest has no branch review, and the diff touches it (README.md)');
   });
+});
 
+describe('loop ready, for what is not finished', () => {
   it('refuses a tree that is not clean, a file that is not committed or one that git does not know', async () => {
     const { root } = await done();
     writeFiles(root, { 'src/checkout/place.ts': 'edited\n', 'src/checkout/new.ts': 'x\n' });
     expect((await ready(root)).out).toBe('REFUSED ready: the tree is not clean: src/checkout/place.ts, src/checkout/new.ts');
   });
+});
 
+describe('loop ready, for what is still open', () => {
   it('refuses a dispatch that is still open', async () => {
     const { root } = await done();
     await dispatchOf(root, coderBrief(2));

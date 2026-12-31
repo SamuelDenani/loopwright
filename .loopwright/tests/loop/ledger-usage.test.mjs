@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { callLoop, makeRepo } from './support.mjs';
+import { taskOf } from './ledger-support.mjs';
 
 const call = (argv, stdin = '{}') => callLoop(argv, { root: makeRepo(), stdin });
 
@@ -21,5 +22,12 @@ describe('the arguments of loop ledger', () => {
     const { out } = await call(['ledger']);
     expect(out).toContain('dispatch and return run in the worktree of the task, because head is the commit of the folder where they run');
     expect(out).toContain('a fix is only for what belongs to no step: the fix of a finding in a step is a new coder dispatch with the same step');
+  });
+});
+
+describe('the id of a task', () => {
+  it.each([[1.5], ['61'], [0]])('is refused, and is not a usage error, when it is %j', async (id) => {
+    const { code, out } = await call(['ledger', 'tasks', '--rfc', '1', '--input', '-'], JSON.stringify({ base: 'main', tasks: [taskOf(id)] }));
+    expect([code, out]).toEqual([1, 'REFUSED tasks: input.tasks[0].id must be a whole number above zero']);
   });
 });
