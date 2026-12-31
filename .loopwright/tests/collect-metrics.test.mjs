@@ -123,17 +123,26 @@ describe('collectMetrics — typecheck/lint success paths', () => {
 
 describe('collectMetrics — tests + coverage', () => {
   it('collects test and coverage metrics together when tests ran successfully', () => {
-    write('test-summary.json', { ranSuccessfully: true, failed: 1, suitesFailed: 1, failures: [{ file: 'a.test.mjs', title: 't', message: 'boom\nmore' }] });
+    write('test-summary.json', { ranSuccessfully: true, failed: 0, suitesFailed: 0, failures: [] });
     write('coverage/coverage-summary.json', {
       total: { lines: { pct: 90 }, branches: { pct: 80 }, functions: { pct: 85 }, statements: { pct: 88 } },
       [join(root, 'src/a.mjs')]: { lines: { pct: 50 } },
     });
     const { metrics, evidence } = collectMetrics(root, baseConfig());
-    expect(metrics['tests.failed']).toBe(1);
+    expect(metrics['tests.failed']).toBe(0);
     expect(metrics['coverage.lines']).toBe(90);
     expect(metrics['coverage.branches']).toBe(80);
-    expect(evidence['tests.failed'][0].snippet).toMatch(/t — boom/);
     expect(evidence['coverage.lines'][0].snippet).toMatch(/^50% line coverage$/);
+  });
+
+  it('leaves coverage out while a test fails: a test that stopped early covers less', () => {
+    write('test-summary.json', { ranSuccessfully: true, failed: 1, suitesFailed: 1, failures: [{ file: 'a.test.mjs', title: 't', message: 'boom\nmore' }] });
+    write('coverage/coverage-summary.json', { total: { lines: { pct: 90 } } });
+    const { metrics, evidence, failed } = collectMetrics(root, baseConfig());
+    expect(metrics['tests.failed']).toBe(1);
+    expect(metrics['coverage.lines']).toBeUndefined();
+    expect(failed.filter((entry) => entry.collector === 'tests')).toEqual([]);
+    expect(evidence['tests.failed'][0].snippet).toBe('t — boom');
   });
 
   it('treats tests as failed (not just coverage) when test-summary reports ranSuccessfully:false', () => {

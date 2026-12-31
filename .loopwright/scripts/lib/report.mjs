@@ -212,6 +212,9 @@ export function renderConsole(result) {
   const symbol = { block: 'BLOCK', warn: ' WARN', pass: ' pass', improved: ' impr', new: '  new' };
   for (const entry of result.metrics) {
     lines.push(`[${symbol[entry.status]}] ${entry.label.padEnd(38)} ${format(entry.current, entry.unit).padStart(8)}  ${entry.reason}`);
+    // The local gate has no PR comment to look at, so the terminal names them.
+    if (entry.status !== STATUS.BLOCK || !entry.id.startsWith('tests.')) continue;
+    for (const item of result.evidence?.[entry.id] ?? []) lines.push(`          ${item.file} — ${item.snippet}`);
   }
   for (const violation of result.violations) {
     lines.push(`[${symbol[violation.status]}] ${violation.subject} — ${violation.reason}`);

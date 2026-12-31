@@ -165,6 +165,31 @@ export function collectorRegressions(baselineCollectors, unconfigured) {
   return violations;
 }
 
+/** "1 test(s) and 2 test suite(s) failed", or null when none did. */
+export function describeFailingTests(metrics) {
+  const tests = metrics['tests.failed'] ?? 0;
+  const suites = metrics['tests.suitesFailed'] ?? 0;
+  return tests + suites > 0 ? `${tests} test(s) and ${suites} test suite(s) failed` : null;
+}
+
+/**
+ * Coverage is not scored while a test fails, so the test itself has to block.
+ * It does through the default policies; this covers a config that dropped or
+ * loosened them, which would otherwise turn a failing run green.
+ */
+export function failingTestsViolation(metrics, metricResults) {
+  const failing = describeFailingTests(metrics);
+  const alreadyBlocked = metricResults.some((entry) => entry.id.startsWith('tests.') && entry.status === STATUS.BLOCK);
+  if (!failing || alreadyBlocked) return [];
+  return [{
+    status: STATUS.BLOCK,
+    file: '.loopwright/config.json',
+    line: 0,
+    subject: 'tests',
+    reason: `${failing}, and no policy in \`metrics\` blocks on it — a failing test never passes the gate`,
+  }];
+}
+
 // --- shape limits ------------------------------------------------------------
 
 /** The per-file dimensions that carry a baseline value for grandfathering. */

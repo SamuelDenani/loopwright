@@ -56,14 +56,33 @@ export function extractFailures(raw, root) {
   return failures;
 }
 
+/** The first line that says something: jest opens with a heading of its own. */
+function firstReason(message = '') {
+  const lines = message.split('\n').map((line) => line.trim());
+  return lines.find((line) => line && !line.includes('● Test suite failed to run')) ?? 'failed, and the runner gave no reason';
+}
+
+/**
+ * Files that failed with no failing test inside: an import that does not
+ * resolve, a syntax error, a hook that threw. The reason is on the file, so
+ * `extractFailures` cannot see them.
+ */
+export function extractFileFailures(raw, root) {
+  return (raw?.testResults ?? [])
+    .filter((file) => file.status === 'failed')
+    .filter((file) => !(file.assertionResults ?? []).some((assertion) => assertion.status === 'failed'))
+    .map((file) => ({ file: relativizeName(file.name, root), message: firstReason(file.message) }));
+}
+
 /**
  * Summarises a parsed vitest JSON reporter payload (`raw`, or `null` when no
  * JSON was produced) plus the process exit outcome (`ok`) into the
  * test-summary.json shape. `root` is optional and, when given, relativizes
- * `failures[].file` against it (see relativizeName above).
+ * `failures[].file` and `fileFailures[].file` against it (see relativizeName above).
  */
 export function summarizeTestResults(raw, ok, root) {
   const failures = extractFailures(raw, root);
+  const fileFailures = extractFileFailures(raw, root);
   const count = (key, fallback = 0) => raw?.[key] ?? fallback;
   return {
     ok,
@@ -72,8 +91,9 @@ export function summarizeTestResults(raw, ok, root) {
     passed: count('numPassedTests'),
     failed: count('numFailedTests', failures.length),
     skipped: count('numPendingTests') + count('numTodoTests'),
-    suitesFailed: count('numFailedTestSuites'),
+    suitesFailed: count('numFailedTestSuites', fileFailures.length),
     failures: failures.slice(0, 50),
+    fileFailures: fileFailures.slice(0, 50),
   };
 }
 
@@ -96,6 +116,6 @@ export default {
 
     const summary = summarizeTestResults(raw, result.status === 0, hostRoot);
     writeReport(reportsDir, 'test-summary.json', summary);
-    console.log(`tests: exit ${result.status}, ${summary.failures.length} failing assertion(s)`);
+    console.log(`tests: exit ${result.status}, ${summary.failures.length} failing assertion(s), ${summary.fileFailures.length} broken file(s)`);
   },
 };
