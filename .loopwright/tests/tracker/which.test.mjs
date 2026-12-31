@@ -53,6 +53,7 @@ describe('the Agentistics hint', () => {
     expect(first.out.split('\n')[0]).toBe('tracker: github (base default)');
     expect(first.out).toContain('~/.loopwright/config.yml');
     expect(first.out).toContain('tracker:\n  provider: agentask');
+    expect(first.out).toContain('workers:\n  provider: agentistics');
     expect(existsSync(MARK(ctx))).toBe(true);
     expect((await which(ctx)).out).toBe('tracker: github (base default)');
   });

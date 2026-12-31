@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { runLoop } from '../../loop/cli.mjs';
+import { exec as realExec } from '../../tracker/lib/context.mjs';
 
 export function git(root, ...args) {
   const { status, stdout, stderr } = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
@@ -32,7 +33,10 @@ export function makeRepo(files = {}) {
   return root;
 }
 
-/** `loop <argv>` in `root`. Every other part of the ctx has a default that touches nothing real. */
-export function callLoop(argv, { root, home = join(root, '.home'), now = new Date('2026-01-02T03:04:05Z'), stdin = '' }) {
-  return runLoop(argv, { root, home, now, stdin: () => stdin });
+/**
+ * `loop <argv>` in `root`. Every other part of the ctx has a default that touches nothing real: the PATH is a
+ * folder that does not exist, so a real `agentop` or `gh` on this machine can never be found.
+ */
+export function callLoop(argv, { root, home = join(root, '.home'), env = { PATH: join(root, '.no-bin') }, exec = realExec, now = new Date('2026-01-02T03:04:05Z'), stdin = '' }) {
+  return runLoop(argv, { root, home, env, exec, now, stdin: () => stdin });
 }
