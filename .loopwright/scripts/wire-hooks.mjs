@@ -10,6 +10,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { HOST_ROOT } from './lib/paths.mjs';
 
 const HOOKS = '.githooks';
@@ -34,7 +35,7 @@ function callsOurs(folder) {
   return candidates.some((path) => existsSync(path) && readFileSync(path, 'utf8').includes(`${HOOKS}/pre-push`));
 }
 
-function wire() {
+export function wireHooks() {
   const root = git('rev-parse', '--show-toplevel');
   if (!root || realpathSync(root) !== realpathSync(HOST_ROOT) || !existsSync(resolve(HOST_ROOT, HOOKS))) return;
 
@@ -52,4 +53,4 @@ function wire() {
   console.log(`loopwright: hooks are on (core.hooksPath -> ${HOOKS}).`);
 }
 
-wire();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) wireHooks();
