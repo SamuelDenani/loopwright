@@ -5,9 +5,10 @@ import { givenBy } from '../ledger/criteria.mjs';
 import { lackOf, mergeFiles } from '../ledger/merge-files.mjs';
 import { pathsOf, sharedOf } from '../ledger/repo.mjs';
 import { isSpecOf } from '../ledger/spec.mjs';
+import { shown } from '../ledger/ids.mjs';
 
-const item = (kind, task, rfc, what, fix) => ({ label: 'RFC', kind, area: `#${task}`, what, fix: fix ?? `a person settles it with loop ledger ruling --rfc ${rfc}` });
-const note = (kind, task, what) => ({ note: true, label: 'RFC', kind, area: `#${task}`, what });
+const item = (kind, task, rfc, what, fix) => ({ label: 'RFC', kind, area: shown(task), what, fix: fix ?? `a person settles it with loop ledger ruling --rfc ${rfc}` });
+const note = (kind, task, what) => ({ note: true, label: 'RFC', kind, area: shown(task), what });
 
 /** The body of a ruling that would settle `settles` of `task`, for a person to fill in. */
 const ruling = (rfc, task, question, settles) => `a person records it with loop ledger ruling --rfc ${rfc} --input - and the body ${JSON.stringify({
@@ -17,7 +18,7 @@ const ruling = (rfc, task, question, settles) => `a person records it with loop 
 /** What the author settled for a task, in a ruling that names it. */
 const settledBy = (state, id) => new Set(state.rulings.filter(({ task, by }) => task === id && by === 'author').flatMap(({ settles = [] }) => settles));
 
-const unfinished = ({ id, title, status, waitsOn }, rfc) => item('open-task', id, rfc, `"${title ?? '(no tasks line has it)'}" is ${status}${waitsOn.length > 0 ? ` on ${waitsOn.map((one) => `#${one}`).join(', ')}` : ''}`, `loop status --rfc ${rfc}`);
+const unfinished = ({ id, title, status, waitsOn }, rfc) => item('open-task', id, rfc, `"${title ?? '(no tasks line has it)'}" is ${status}${waitsOn.length > 0 ? ` on ${waitsOn.map(shown).join(', ')}` : ''}`, `loop status --rfc ${rfc}`);
 
 const outOfDispatch = (task, rfc) => task.open.map((one) => item('open-dispatch', task.id, rfc, `${one.dispatch} (${one.label}) is still out: ${one.work}, since ${one.since}`, `loop ledger return --rfc ${rfc} --dispatch ${one.dispatch}`));
 
@@ -67,6 +68,6 @@ export function rfcItems({ state, torn }, rfc, root) {
 export function addsUp({ state }, rfc) {
   const tasks = Object.values(state.tasks);
   const closed = tasks.filter((task) => task.closed && !task.merged);
-  const ended = closed.length > 0 ? `, ${closed.length} closed without a merge (${closed.map(({ id }) => `#${id}`).join(', ')})` : '';
+  const ended = closed.length > 0 ? `, ${closed.length} closed without a merge (${closed.map(({ id }) => shown(id)).join(', ')})` : '';
   return `RFC ${rfc} adds up: ${tasks.filter((task) => task.merged).length} merged${ended}, nothing is open, every merged task met its criteria, and no merge touched a file outside its task.`;
 }

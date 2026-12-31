@@ -1,4 +1,5 @@
 /** What `loop next` says: the view as data, and the same in words. */
+import { shown } from './ids.mjs';
 
 /** `{ rfc, limit, finished, running, start, wait, torn }`, from what the law said. */
 export function viewOf({ rfc, limit, finished, running, law, torn }) {
@@ -15,24 +16,24 @@ export function viewOf({ rfc, limit, finished, running, law, torn }) {
 const where = (paths) => (paths.length === 0 ? 'no paths, so everything' : paths.join(', '));
 
 /** A task of another RFC says which one: the ids of tasks are the repo's, and the RFC is where it is tracked. */
-const nameOf = (own) => ({ rfc, id }) => (rfc === own ? `#${id}` : `RFC ${rfc} #${id}`);
+const nameOf = (own) => ({ rfc, id }) => (rfc === own ? shown(id) : `RFC ${rfc} ${shown(id)}`);
 
 const REASON = {
-  blocked: ({ by }) => `waits for ${by.map((id) => `#${id}`).join(', ')}`,
-  closed: ({ by }) => by.map((id) => `#${id} was closed without a merge`).join(', '),
+  blocked: ({ by }) => `waits for ${by.map(shown).join(', ')}`,
+  closed: ({ by }) => by.map((id) => `${shown(id)} was closed without a merge`).join(', '),
   overlap: ({ ours, theirs, with: other }, name) => `its ${ours} meets ${theirs} of ${name(other)}`,
   limit: ({ limit, held }, name) => `the limit is ${limit} and ${held.map(name).join(', ')} fill${held.length === 1 ? 's' : ''} it`,
   ops: () => 'ops: it never starts',
 };
 
-const forcedText = ({ over, said }) => `, forced over #${over}: "${said}"`;
-const startLine = ({ id, title, paths, forced }) => `  #${id} ${title}: ${where(paths)}${forced.map(forcedText).join('')}`;
+const forcedText = ({ over, said }) => `, forced over ${shown(over)}: "${said}"`;
+const startLine = ({ id, title, paths, forced }) => `  ${shown(id)} ${title}: ${where(paths)}${forced.map(forcedText).join('')}`;
 
 export function render(view) {
   const name = nameOf(view.rfc);
   const running = view.running.map((task) => `  ${name(task)} ${task.title}: ${where(task.paths)}`);
   const start = view.start.length === 0 ? ['', 'Nothing may start now.'] : ['', 'Start now:', ...view.start.map(startLine)];
-  const wait = view.wait.flatMap((task) => [`  #${task.id} ${task.title}: ${where(task.paths)}`, ...task.reasons.map((reason) => `    ${REASON[reason.kind](reason, name)}`)]);
+  const wait = view.wait.flatMap((task) => [`  ${shown(task.id)} ${task.title}: ${where(task.paths)}`, ...task.reasons.map((reason) => `    ${REASON[reason.kind](reason, name)}`)]);
   return [
     `RFC ${view.rfc} · limit ${view.limit} · ${view.running.length} running`,
     ...(running.length > 0 ? ['', 'Running:', ...running] : []),

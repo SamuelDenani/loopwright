@@ -5,6 +5,7 @@ import { quiet } from '../ledger/pr-body.mjs';
 import { PERSONA } from '../ledger/settles.mjs';
 import { readMap } from '../map.mjs';
 import { ROLES, personaFile } from '../persona-files.mjs';
+import { shown } from '../ledger/ids.mjs';
 
 /** `{ last, dirty }` for the personas of an area: when one was last committed (ms), and whether one differs from its commit; or `{ unknown }` when this clone cannot tell. */
 function personasOf(root, area) {
@@ -36,7 +37,7 @@ export function gapItems(state, rfc, root) {
   const settled = settledAt(state);
   return gapsOf(state).filter(({ task, area, at }) => !(settled.get(`${task}/${area}`) >= Date.parse(at))).flatMap(({ area, what, dispatch, task, at }) => {
     const text = quiet(what.replace(/\s+/g, ' ').replace(/\.$/, ''));
-    const where = `${dispatch} of #${task}`;
+    const where = `${dispatch} of ${shown(task)}`;
     if (!known.includes(area)) return [{ note: true, kind: 'persona-gap', area: quiet(area), what: `a review named a gap in the persona of an area that the map does not have (${text})` }];
     const own = personasOf(root, area);
     if (own.unknown) return [{ note: true, kind: 'persona-gap', area, what: `a review (${where}) named a gap in the persona (${text}), and this clone, a shallow clone or not a git repo, cannot tell whether the persona was committed since` }];

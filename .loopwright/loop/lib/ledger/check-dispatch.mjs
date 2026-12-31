@@ -2,6 +2,7 @@
 import { problem } from './checks.mjs';
 import { checkCause } from './cause.mjs';
 import { dispatchOf, keyOf, notDone, twinOf } from './keys.mjs';
+import { shown } from './ids.mjs';
 
 const says = (what) => problem('dispatch', what);
 
@@ -10,7 +11,7 @@ function reviewsOf(state, event) {
     const named = dispatchOf(state, id);
     if (id === event.id) return [`reviews names ${id}, which is this very dispatch`];
     if (named === undefined) return [`reviews names ${id}, and there is no such dispatch`];
-    if (named.task !== event.task) return [`reviews names ${id}, which is a dispatch of task #${named.task}, and this is a review of task #${event.task}`];
+    if (named.task !== event.task) return [`reviews names ${id}, which is a dispatch of task ${shown(named.task)}, and this is a review of task ${shown(event.task)}`];
     if (named.role === 'reviewer') return [`reviews names ${id}, which is a review: a review is of work, and not of a review`];
     const why = notDone(named);
     return why === null ? [] : [`reviews names ${id}, which has not come back done (${why})`];
@@ -22,11 +23,11 @@ const approved = (review) => review?.verdict === 'approved';
 
 /** The work is done already: a step that is approved, an area whose review is approved with no code since, or a plan for an approved task. */
 function finished(task, event, key) {
-  const step = `step ${key.slice(5)} of task #${task.id} is approved: ${AGAIN}`;
-  const area = `the review of ${event.area} for task #${task.id} is approved and no code came since: say why it is reviewed again with --reason`;
+  const step = `step ${key.slice(5)} of task ${shown(task.id)} is approved: ${AGAIN}`;
+  const area = `the review of ${event.area} for task ${shown(task.id)} is approved and no code came since: say why it is reviewed again with --reason`;
   const found = {
     coder: event.step && approved(task.steps[key]) ? step : null,
-    planner: task.status === 'approved' ? `task #${task.id} is approved: ${AGAIN}` : null,
+    planner: task.status === 'approved' ? `task ${shown(task.id)} is approved: ${AGAIN}` : null,
     reviewer: approved(event.scope === 'branch' ? task.branch[event.area] : task.steps[key]) ? (event.scope === 'branch' ? area : step) : null,
   }[event.role];
   return found ? [found] : [];
@@ -35,11 +36,11 @@ function finished(task, event, key) {
 /** What is wrong with the work itself: its task, its criteria and what it reviews. Needs nothing of the brief but what it says. */
 export function checkWork(state, event) {
   const task = state.tasks[event.task];
-  if (!task?.registered) return [says(`task #${event.task} is not registered: record the approved set with loop ledger tasks first`)];
+  if (!task?.registered) return [says(`task ${shown(event.task)} is not registered: record the approved set with loop ledger tasks first`)];
   const ended = task.merged ? 'merged' : task.closed ? 'closed' : null;
-  if (ended) return [says(`task #${task.id} is ${ended}: nothing is dispatched on it`)];
+  if (ended) return [says(`task ${shown(task.id)} is ${ended}: nothing is dispatched on it`)];
   const own = task.criteria.map(({ id }) => id);
-  const unknown = event.criteria.filter((id) => !own.includes(id)).map((id) => says(`criterion ${id} is not one of task #${task.id}, which has ${own.join(', ')}`));
+  const unknown = event.criteria.filter((id) => !own.includes(id)).map((id) => says(`criterion ${id} is not one of task ${shown(task.id)}, which has ${own.join(', ')}`));
   return [...unknown, ...reviewsOf(state, event)];
 }
 

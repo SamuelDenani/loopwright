@@ -52,7 +52,7 @@ describe('the values of a brief', () => {
     expect(problemsOf(check(briefOf(role, { [field]: empty })))).toEqual([expect.stringContaining(`brief.${field} needs at least 1`)]);
   });
 
-  it.each([0, -1, 1.5, '61', null, true])('refuses the task %j: it is a whole number above zero', (task) => {
+  it.each([0, -1, 1.5, '0', null, true])('refuses the task %j: it is a whole number above zero, or the s- id of a piece', (task) => {
     expect(problemsOf(check(briefOf('coder', { task })))).toEqual([expect.stringContaining('brief.task must be a whole number above zero')]);
   });
 

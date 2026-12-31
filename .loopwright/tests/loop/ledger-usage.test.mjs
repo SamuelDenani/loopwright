@@ -26,8 +26,8 @@ describe('the arguments of loop ledger', () => {
 });
 
 describe('the id of a task', () => {
-  it.each([[1.5], ['61'], [0]])('is refused, and is not a usage error, when it is %j', async (id) => {
+  it.each([[1.5], ['t-3f'], [0]])('is refused, and is not a usage error, when it is %j', async (id) => {
     const { code, out } = await call(['ledger', 'tasks', '--rfc', '1', '--input', '-'], JSON.stringify({ base: 'main', tasks: [taskOf(id)] }));
-    expect([code, out]).toEqual([1, 'REFUSED tasks: input.tasks[0].id must be a whole number above zero']);
+    expect([code, out]).toEqual([1, 'REFUSED tasks: input.tasks[0].id must be a whole number above zero, or s- and hex digits, as the tracker prints it']);
   });
 });
