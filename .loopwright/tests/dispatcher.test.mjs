@@ -7,7 +7,7 @@ import { REPORT_FILES, writeUnconfigured, resolveCollector } from '../scripts/ru
 
 describe('adapter registry', () => {
   it('covers the collector set from the spec', () => {
-    expect(Object.keys(ADAPTERS).sort()).toEqual(['biome', 'eslint', 'jest', 'jscpd', 'npm-audit', 'tsc', 'vitest']);
+    expect(Object.keys(ADAPTERS).sort()).toEqual(['biome', 'bun', 'eslint', 'jest', 'jscpd', 'npm-audit', 'tsc', 'vitest']);
   });
   it('every adapter declares its collector slot and default command', () => {
     for (const adapter of Object.values(ADAPTERS)) {

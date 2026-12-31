@@ -1,0 +1,63 @@
+
+math.test.ts:
+error: expect(received).toBe(expected)
+
+Expected: 3
+Received: 2
+
+(fail) math <group> & "q" > inner > breaks [6.80ms]
+2 | import { add } from './src/math';
+3 | describe('math <group> & "q"', () => {
+4 |   test('adds', () => expect(add(1, 2)).toBe(3));
+5 |   describe('inner', () => {
+6 |     test('breaks', () => expect(add(1, 1)).toBe(3));
+7 |     test('throws', () => { throw new TypeError('boom\nsecond line'); });
+                                                                      ^
+TypeError: boom
+second line
+      at <anonymous> (/repo/math.test.ts:7:67)
+(fail) math <group> & "q" > inner > throws [1.49ms]
+(fail) math <group> & "q" > inner > slow [10.45ms]
+  ^ this test timed out after 10ms.
+ 9 |     test.skip('skipped', () => {});
+10 |     test.todo('todo');
+11 |   });
+12 | });
+13 | describe('hook', () => {
+14 |   beforeAll(() => { throw new Error('hook failed'); });
+                                                      ^
+error: hook failed
+      at <anonymous> (/repo/math.test.ts:14:50)
+(fail) hook > (unnamed) [1.60ms]
+
+missing.test.ts:
+
+# Unhandled error between tests
+-------------------------------
+error: Cannot find module './nope' from '/repo/missing.test.ts'
+-------------------------------
+
+
+syntax.test.ts:
+
+# Unhandled error between tests
+-------------------------------
+1 | const = ;
+          ^
+error: Expected identifier but found "="
+    at /repo/syntax.test.ts:1:7
+
+1 | const = ;
+          ^
+error: This constant must be initialized
+    at /repo/syntax.test.ts:1:7
+-------------------------------
+
+
+ 1 pass
+ 1 skip
+ 1 todo
+ 6 fail
+ 2 errors
+ 2 expect() calls
+Ran 9 tests across 3 files. [250.00ms]
