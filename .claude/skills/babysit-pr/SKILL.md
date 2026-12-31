@@ -64,9 +64,11 @@ verdict nobody computed is a green build that was bought.
    dispatch a **coder** agent per blocker (or one agent for related
    blockers), verify locally with
    `node .loopwright/scripts/run-report.mjs --all && node .loopwright/scripts/quality-gate.mjs`,
-   push. Never "fix" a blocker with a gated shortcut — skipping tests,
-   `as any`, and similar patterns are caught by the gate and you lose a
-   round-trip. `.loopwright/baseline.json` is different: the gate does not
+   push. Never "fix" a blocker with one of the seven acts that buy a green
+   build (`node .loopwright/loop/cli.mjs shortcuts` lists them and how this
+   repo spells them). A spelling that the gate does not measure is just as
+   forbidden.
+   `.loopwright/baseline.json` is different: the gate does not
    catch a deleted or edited baseline (it just evaluates as a fresh NEW
    baseline and passes) — that edit is guarded by the pre-commit hook and by
    human review instead. The gate does record baseline provenance, but a PR

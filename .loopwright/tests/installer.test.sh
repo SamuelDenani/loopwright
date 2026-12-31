@@ -21,7 +21,10 @@ echo 'export const answer: number = 42;' > app/answer.ts
 # concatenate its appended lines onto the last existing line.
 printf 'node_modules/' > .gitignore
 
-LOOPWRIGHT_SOURCE="$SOURCE" bash "$SOURCE/install.sh"
+LOOPWRIGHT_SOURCE="$SOURCE" bash "$SOURCE/install.sh" | tee install.out
+tail -n 4 install.out | grep -q '/onboard' || { echo "FAIL: the last lines do not name /onboard"; exit 1; }
+rm install.out
+[ -f .loopwright/claude-md-section.no-gate.md ] || { echo "FAIL: the no-gate section file was not vendored"; exit 1; }
 
 [ -f .loopwright/config.json ] || { echo "FAIL: no config.json generated"; exit 1; }
 grep -q '"adapter": "unconfigured"' .loopwright/config.json || { echo "FAIL: tests should be unconfigured"; exit 1; }
@@ -33,6 +36,7 @@ grep -q 'loopwright:start' CLAUDE.md || { echo "FAIL: CLAUDE.md section missing"
 # when it lints the host.
 [ ! -d .loopwright/tests ] || { echo "FAIL: .loopwright/tests was vendored into the host"; exit 1; }
 grep -q -- "--ignore-pattern '.loopwright/\*\*'" .loopwright/scripts/adapters/eslint.mjs || { echo "FAIL: eslint adapter default command missing --ignore-pattern '.loopwright/**'"; exit 1; }
+node .loopwright/loop/cli.mjs commands | grep -q '^- lint: eslint' || { echo "FAIL: the loop CLI does not run in the host"; exit 1; }
 # The release workflow tags and publishes. A host that never opted in must not
 # receive it (P8), nor this repo's own release notes.
 [ ! -e .github/workflows/release.yml ] || { echo "FAIL: the release workflow was vendored into the host"; exit 1; }
@@ -60,14 +64,15 @@ rm -rf clone
 # ~/.loopwright/config.yml from deciding the answer.
 fake_home=$(mktemp -d)
 [ "$(HOME="$fake_home" node .loopwright/tracker/cli.mjs which | head -1)" = "tracker: github (base default)" ] || { echo "FAIL: tracker which did not print the base default"; exit 1; }
-# A file that no longer exists upstream must not survive the next install.
-echo 'stale' > .loopwright/tracker/stale-leftover.mjs
 
-# Idempotency: second run must not duplicate the CLAUDE.md section or gitignore lines
+# Idempotency: second run must not duplicate the CLAUDE.md section or gitignore
+# lines, and what a new version no longer ships must go.
+touch .loopwright/loop/commands/gone.mjs .loopwright/scripts/gone.mjs .loopwright/tracker/gone.mjs
 LOOPWRIGHT_SOURCE="$SOURCE" bash "$SOURCE/install.sh"
 [ "$(grep -c 'loopwright:start' CLAUDE.md)" = "1" ] || { echo "FAIL: CLAUDE.md section duplicated"; exit 1; }
 [ "$(grep -cx '\.loopwright/reports/' .gitignore)" = "1" ] || { echo "FAIL: gitignore duplicated"; exit 1; }
-[ ! -e .loopwright/tracker/stale-leftover.mjs ] || { echo "FAIL: a stale file survived the second install of tracker/"; exit 1; }
+[ -z "$(find .loopwright/loop .loopwright/scripts .loopwright/tracker -name gone.mjs)" ] || { echo "FAIL: a file deleted upstream survived a reinstall"; exit 1; }
+[ -f .loopwright/loop/cli.mjs ] || { echo "FAIL: the reinstall lost the loop CLI"; exit 1; }
 HOME="$fake_home" node .loopwright/tracker/cli.mjs which >/dev/null || { echo "FAIL: tracker which broke after the second install"; exit 1; }
 rm -rf "$fake_home"
 echo "installer smoke test: PASS"

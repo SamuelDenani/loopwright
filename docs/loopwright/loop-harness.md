@@ -120,6 +120,7 @@ of them bear directly on the mechanics above:
 | Execution agents (planner / coder / reviewer) | `.claude/agents/` |
 | Refinement agents (boundary-reviewer / set-reviewer / sub-issue-reviewer) | `.claude/agents/` |
 | Skills (grill-rfc / execute-issue / babysit-pr) | `.claude/skills/` |
+| CLI: this repo's commands, and its spellings of the forbidden shortcuts | `.loopwright/loop/cli.mjs` |
 | Specs | `docs/specs/issue-<N>.md` |
 | Quality gate | `.loopwright/scripts/quality-gate.mjs`, `docs/loopwright/quality-gate.md` |
 | CI | `.github/workflows/quality-gate.yml`, `claude-code-review.yml` |

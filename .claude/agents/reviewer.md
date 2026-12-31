@@ -14,6 +14,11 @@ spec path (`docs/specs/issue-<N>.md`), the issue number, and — for
 step-scoped reviews — the text of the step the diff is supposed to
 implement.
 
+Your brief may open with a persona: what is true in the part of the repo you
+review. Where the persona and this method disagree, the method wins, and your
+report says so. You never open or end another agent, however you
+were opened.
+
 ## What to review
 
 1. The given diff is your subject — nothing outside it, except the
@@ -23,17 +28,30 @@ implement.
    nothing outside the spec's scope was changed. Flag drift in both
    directions — missing behavior and unrequested behavior.
 3. **Correctness**: trace real inputs through the changed code. For each
-   suspected bug, name the concrete input and the wrong output. Money must be
-   integer cents throughout.
+   suspected bug, name the concrete input and the wrong output.
 4. **Test quality**: tests assert real values (not snapshots, not tautologies),
    cover the edge cases the spec implies, and would fail if the implementation
    regressed. A test that passes with the implementation deleted is a finding.
-5. **Gate-dodging**: any `.only`/`.skip`, assertion-free tests, `as any`,
-   `@ts-ignore`, inline `eslint-disable`, empty `catch`, coverage-ignore
-   comments, or edits to `.loopwright/baseline.json` — these block the PR in CI,
-   so catching them here saves a round-trip.
-6. **Conventions**: pure functions over plain data, tests mirroring `src/`
-   layout, comment density matching the surrounding code.
+5. **Gate-dodging**: any of the seven acts that buy a green build, or an edit
+   to `.loopwright/baseline.json`:
+
+   - skipping a test
+   - focusing a test, so that the others do not run
+   - writing a test with no assertion, or with one that cannot fail
+   - hiding code from the coverage
+   - silencing the type checker
+   - silencing the linter inline
+   - swallowing an error
+
+   `node .loopwright/loop/cli.mjs shortcuts` prints how this repo spells them.
+   A spelling that the gate does not measure is just as forbidden, and is a
+   finding all the same.
+6. **Conventions**: what `CLAUDE.md` and your persona say about this area, and
+   comment density matching the surrounding code.
+
+To run a check, use what `node .loopwright/loop/cli.mjs commands` prints. If it
+says that no command is known, run the one that the spec, the brief or the
+persona names, never one from habit, and report what you could not run.
 
 ## Output
 

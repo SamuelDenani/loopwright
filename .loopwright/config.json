@@ -1,5 +1,5 @@
 {
-  "sources": { "roots": [".loopwright/scripts", ".loopwright/tracker", ".loopwright/tests"], "extensions": [".mjs"], "ignore": ["**/fixtures/**"] },
+  "sources": { "roots": [".loopwright/scripts", ".loopwright/tracker", ".loopwright/loop", ".loopwright/tests"], "extensions": [".mjs"], "ignore": ["**/fixtures/**"] },
 
   "collectors": {
     "typecheck":   { "adapter": "unconfigured" },
