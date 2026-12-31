@@ -4,6 +4,7 @@ import { place } from '../ledger/place.mjs';
 import { record } from '../ledger/record.mjs';
 import { refused } from '../refusal.mjs';
 import { parseWorker } from './args.mjs';
+import { shown } from './check.mjs';
 import { sessions, stateOf } from './sessions.mjs';
 import { nextStep } from './state.mjs';
 import { eventOf, lookup, problemOf } from './target.mjs';
@@ -17,13 +18,14 @@ async function locked(ctx, found, args) {
   const seen = lookup(found.file, args.id);
   if (seen.why) return problem(seen.why);
   const { state, worker } = seen;
-  const ids = { dispatch: args.id, rfc: args.rfc, session: worker.session };
+  const session = shown(worker.session);
+  const ids = { dispatch: args.id, rfc: args.rfc, session };
   if (worker.state === 'asked') return problem(`${args.id} was asked once already, and a second ask is refused. If it is silent again: ${nextStep('silent', { ...ids, asked: true })}`);
   const now = stateOf(state, args.id, sessions(ctx), ctx.now.getTime());
   if (now !== 'silent') return problem(`${args.id} is ${now}, and only a worker that is silent is asked: ${nextStep(now, ids)}`);
   const result = await record(found.file, () => ({ event: eventOf(ctx, args.id, worker, 'asked') }));
   if (result.problems) return refused(result.problems);
-  return { code: 0, out: `${args.id} asked. Send this to session ${worker.session} with your message tool:\n${messageOf(args.id)}` };
+  return { code: 0, out: `${args.id} asked. Send this to session ${session} with your message tool:\n${messageOf(args.id)}` };
 }
 
 export async function ask(argv, ctx) {

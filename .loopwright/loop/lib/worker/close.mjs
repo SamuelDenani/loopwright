@@ -5,7 +5,7 @@ import { readLedger, record } from '../ledger/record.mjs';
 import { withLock } from '../lock.mjs';
 import { refused } from '../refusal.mjs';
 import { parseWorker } from './args.mjs';
-import { why } from './check.mjs';
+import { shown, why } from './check.mjs';
 import { othersIn } from './live.mjs';
 import { takeSettingsOut } from './open-files.mjs';
 import { sessions } from './sessions.mjs';
@@ -37,10 +37,10 @@ async function locked(ctx, found, args) {
   if (!['opened', 'asked'].includes(worker?.state)) return problem(`${args.id} has no session that is open: ${worker ? `it is ${worker.state}` : 'loop worker open did not open it'}`);
   if (othersIn(state, args.id, worker.cwd).length === 0) takeSettingsOut(worker.cwd);
   const unretired = isGone(ctx, worker.session) ? null : retire(ctx, worker.session);
-  if (unretired) return problem(`agentop did not retire session ${worker.session} (${unretired}). The settings file is gone all the same: run this again when agentop answers`);
+  if (unretired) return problem(`agentop did not retire session ${shown(worker.session)} (${unretired}). The settings file is gone all the same: run this again when agentop answers`);
   const result = await record(found.file, () => ({ event: eventOf(ctx, args.id, worker, 'closed') }));
   if (result.problems) return refused(result.problems);
-  return { code: 0, out: `${args.id} closed: session ${worker.session} retired, and the settings file is gone. The run folder stays until the worktree goes.` };
+  return { code: 0, out: `${args.id} closed: session ${shown(worker.session)} retired, and the settings file is gone. The run folder stays until the worktree goes.` };
 }
 
 export async function close(argv, ctx) {

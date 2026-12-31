@@ -1,6 +1,6 @@
 import { beforeAll, describe, it, expect } from 'vitest';
-import { realpathSync } from 'node:fs';
-import { RFC, SLOW, textOf, warm } from './ledger-support.mjs';
+import { appendFileSync, realpathSync } from 'node:fs';
+import { RFC, SLOW, ledgerFile, textOf, warm } from './ledger-support.mjs';
 import { SESSION, asLeader, later, listing, openedShop } from './worker-answer-support.mjs';
 import { callLoop } from './support.mjs';
 import { open, workerEvents } from './worker-open-support.mjs';
@@ -65,6 +65,13 @@ describe('loop worker ask', () => {
     await asLeader(shop, ASK, { now: later(5) });
     expect(await open(shop)).toEqual({ code: 0, out: `d1 opened as session ${SESSION}` });
     expect(shop.fake.calls().filter(({ args }) => args[1] === 'claude')).toHaveLength(1);
+  });
+
+  it('shows a session id that is not text as one line', async () => {
+    const shop = await silentShop();
+    appendFileSync(ledgerFile(shop.root), `${JSON.stringify({ type: 'worker', at: later(1).toISOString(), dispatch: 'd1', state: 'opened', cwd: shop.wt, session: 'x\nINJECTED' })}\n`);
+    const { out } = await asLeader(shop, ASK, { now: later(5) });
+    expect(out.split('\n').some((line) => line.startsWith('INJECTED'))).toBe(false);
   });
 
   it('is a usage error with no dispatch or no rfc', async () => {

@@ -1,14 +1,14 @@
 /** `loop worker end <dispatch> --rfc <N>`: a worker that is gone without an answer, ended in the ledger with its work kept. The leader runs it, from wherever it stands: it works on the worktree that the worker was opened in. */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { shown } from '../ledger/ids.mjs';
+import { shown as idOf } from '../ledger/ids.mjs';
 import { git } from '../ledger/git.mjs';
 import { withLock } from '../lock.mjs';
 import { place } from '../ledger/place.mjs';
 import { record } from '../ledger/record.mjs';
 import { refused } from '../refusal.mjs';
 import { parseWorker } from './args.mjs';
-import { why } from './check.mjs';
+import { shown, why } from './check.mjs';
 import { saveLeftover } from './leftover.mjs';
 import { othersIn } from './live.mjs';
 import { takeSettingsOut } from './open-files.mjs';
@@ -27,7 +27,7 @@ function endable(state, id, worker, ctx, rfc) {
   const now = stateOf(state, id, sessions(ctx), ctx.now.getTime());
   const asked = worker.state === 'asked';
   if (now === 'ended' || now === 'lost' || (now === 'silent' && asked)) return { now };
-  const ids = { dispatch: id, rfc, session: worker.session, asked };
+  const ids = { dispatch: id, rfc, session: shown(worker.session), asked };
   return { why: `${id} is ${now}, and only a worker that is ended, lost, or silent after it was asked is ended here: ${nextStep(now, ids)}` };
 }
 
@@ -35,7 +35,7 @@ function endable(state, id, worker, ctx, rfc) {
 function placeProblem(dispatch, cwd) {
   if (!existsSync(cwd)) return `the worktree ${cwd} is gone, so there is nothing to put back: ask the person`;
   const branch = git(cwd, ['branch', '--show-current']) ?? '';
-  return branch.startsWith(`task/${dispatch.task}-`) ? null : `HEAD of ${cwd} is ${branch ? `on ${branch}` : 'detached'}, not on a branch of ${shown(dispatch.task)} (task/${dispatch.task}-...): the work is not where it was left. Check out its branch yourself, or tell the person.`;
+  return branch.startsWith(`task/${dispatch.task}-`) ? null : `HEAD of ${cwd} is ${branch ? `on ${branch}` : 'detached'}, not on a branch of ${idOf(dispatch.task)} (task/${dispatch.task}-...): the work is not where it was left. Check out its branch yourself, or tell the person.`;
 }
 
 function kill(ctx, session) {
@@ -52,7 +52,7 @@ async function locked(ctx, found, args) {
   const where = placeProblem(dispatch, worker.cwd);
   if (where) return problem(where);
   const unconfirmed = KILL_FIRST.has(chosen.now) ? kill(ctx, worker.session) : null;
-  if (unconfirmed) return problem(`agentop did not confirm that session ${worker.session} is gone (${unconfirmed}), so nothing was changed: stop it at its window, then run this again`);
+  if (unconfirmed) return problem(`agentop did not confirm that session ${shown(worker.session)} is gone (${unconfirmed}), so nothing was changed: stop it at its window, then run this again`);
   let left;
   try {
     left = saveLeftover({ cwd: worker.cwd, branch: git(worker.cwd, ['branch', '--show-current']), patch: join(worker.cwd, '.loopwright/run', args.id, 'left.patch'), env: ctx.env });

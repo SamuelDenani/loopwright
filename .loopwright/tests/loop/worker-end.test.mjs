@@ -5,7 +5,7 @@ import { RFC, SLOW, coderBrief, dispatchOf, eventsOf, reply, returns, textOf, wa
 import { git } from './support.mjs';
 import { END, EXITED, deadWorker, leaveWork, snapshot, treeAfterApply, treeNow } from './worker-end-support.mjs';
 import { DONE, OUTCOMES, SESSION, asLeader, asWorker, later, listing, openedShop } from './worker-answer-support.mjs';
-import { runOf, settingsOf, workerEvents } from './worker-open-support.mjs';
+import { open, runOf, settingsOf, workerEvents } from './worker-open-support.mjs';
 
 beforeAll(warm, SLOW);
 
@@ -53,6 +53,15 @@ describe('loop worker end, a worker that died with uncommitted work (A3)', () =>
     expect(out).toContain('d1 ended: nothing was left uncommitted');
     expect(existsSync(join(runOf(shop), 'left.patch'))).toBe(false);
     expect(workerEvents(shop).at(-1).patch).toBeUndefined();
+  });
+
+  it('leaves a settings file that a person made, and is not opened again afterwards', async () => {
+    const shop = await openedShop();
+    writeFileSync(settingsOf(shop), '{"theme":"mine"}');
+    listing(shop, EXITED);
+    expect((await asLeader(shop, END)).code).toBe(0);
+    expect(readFileSync(settingsOf(shop), 'utf8')).toBe('{"theme":"mine"}');
+    expect((await open(shop)).out).toContain('d1 is not open: it ended without an answer');
   });
 
   it('works from the folder that the worker event recorded, wherever the leader stands', async () => {
