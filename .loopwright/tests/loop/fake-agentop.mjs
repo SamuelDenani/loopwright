@@ -1,0 +1,49 @@
+// A fake `agentop` on a PATH of its own, for the tests of worker mode, so that no test can reach a real one.
+// The PATH holds one folder: the fake, and links to node and git, which the commands under test need. Nothing else.
+import { accessSync, chmodSync, constants, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
+
+const MAIN = new URL('./fake-agentop-main.mjs', import.meta.url).href;
+
+// The program is a node script, started by the absolute path of the running node, so it needs no PATH to start.
+const script = (dir) => `#!${process.execPath}
+import(${JSON.stringify(MAIN)}).then(({ run }) => {
+  const { status, stdout = '', stderr = '', hang = 0 } = run(${JSON.stringify(dir)}, process.argv.slice(2), { cwd: process.cwd(), env: process.env });
+  process.stdout.write(stdout);
+  process.stderr.write(stderr);
+  // A hang keeps the process alive after the row is added, as an agentop that does not answer does.
+  setTimeout(() => process.exit(status), hang);
+});
+`;
+
+const onPath = (program) => (process.env.PATH ?? '').split(delimiter).map((folder) => join(folder, program)).find((file) => {
+  try {
+    accessSync(file, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+});
+
+/** `dir` is a folder of the test. `env` is the whole environment for a command: only the fake is on its PATH. */
+export function fakeAgentop(dir, extraEnv = {}) {
+  const bin = join(dir, 'bin');
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, 'agentop'), script(dir));
+  chmodSync(join(bin, 'agentop'), 0o755);
+  symlinkSync(process.execPath, join(bin, 'node'));
+  symlinkSync(onPath('git'), join(bin, 'git'));
+  const file = join(dir, 'state.json');
+  writeFileSync(file, JSON.stringify({ calls: [], rows: [], config: {} }));
+  const read = () => JSON.parse(readFileSync(file, 'utf8'));
+  return {
+    env: { PATH: bin, ...extraEnv },
+    calls: () => read().calls,
+    rows: () => read().rows,
+    // What the fake does next: claude (ok, not-ready, memory_budget, top-tier-cap, cwd_shared_checkout, stderr-only, hang), hangMs, states, unavailable, listExit, killExit.
+    set(patch) {
+      const state = read();
+      writeFileSync(file, JSON.stringify({ ...state, config: { ...state.config, ...patch } }));
+    },
+  };
+}

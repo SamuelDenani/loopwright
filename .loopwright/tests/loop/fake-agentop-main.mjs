@@ -1,0 +1,68 @@
+// The program behind the fake `agentop`, written from the behaviour of Agentistics 2.275.0 and nothing else of it.
+// State is a JSON file, so that it holds across processes. A flag it does not know exits 2, so that a wrong flag fails a test.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const VALUE_FLAGS = ['--role', '--cwd', '--name', '--model', '--task', '--subtask', '-p'];
+const REFUSALS = {
+  memory_budget: { code: 'memory_budget', refusal: 'memory', message: 'This machine cannot hold another assistant session now.' },
+  'top-tier-cap': { started: false, code: 'top-tier-cap', harness: 'claude', running: 2, cap: 2, adding: 1, message: 'Two sessions on the top model are running, which is the cap.' },
+  cwd_shared_checkout: { started: false, code: 'cwd_shared_checkout', detail: 'This folder is the shared checkout, and a worker needs a worktree of its own.' },
+};
+
+const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
+
+function claudeOptions(args) {
+  const options = {};
+  for (let i = 0; i < args.length; i += 1) {
+    if (['--bg', '--json'].includes(args[i])) options[args[i]] = true;
+    else if (VALUE_FLAGS.includes(args[i]) && i + 1 < args.length) options[args[i]] = args[(i += 1)];
+    else return undefined;
+  }
+  return options;
+}
+
+function startSession(state, args, cwd) {
+  const options = claudeOptions(args);
+  if (!options) return { status: 2, stderr: 'fake agentop: unknown argument for `session claude`\n' };
+  const mode = state.config.claude ?? 'ok';
+  if (REFUSALS[mode]) return { status: 1, stdout: json(REFUSALS[mode]) };
+  if (mode === 'stderr-only') return { status: 1, stderr: 'Cannot start: the caller is not a verified session.\n' };
+  const row = { id: `fake-${state.rows.length + 1}`, harness: 'claude', label: options['--name'] ?? null, cwd: options['--cwd'] ?? cwd, role: options['--role'], model: options['--model'], task: options['--task'], subtask: options['--subtask'], status: 'running' };
+  state.rows.push(row);
+  const ready = mode !== 'not-ready';
+  return { status: ready ? 0 : 1, stdout: json({ ...row, configuration: { ready } }), hang: mode === 'hang' ? state.config.hangMs ?? 5000 : 0 };
+}
+
+function listSessions(state) {
+  const { states = {}, unavailable = null, listExit = 0 } = state.config;
+  const sessions = state.rows.map((row) => ({ ...row, activity: 'working', ...states[row.id] }));
+  return { status: listExit, stdout: json({ sessions, attention: null, unavailable }) };
+}
+
+function endSession(state, id, args) {
+  const row = state.rows.find((candidate) => candidate.id === id);
+  if (!row || state.config.killExit) return { status: 1, stderr: `Cannot confirm that ${id} ended.\n` };
+  row.status = 'closed';
+  return { status: 0, stdout: args.includes('--json') ? json({ id, retired: true }) : `Killed ${id}.\n` };
+}
+
+function answer(state, argv, cwd) {
+  const [verb, sub, ...rest] = argv;
+  if (argv.length === 1 && verb === '--version') return { status: 0, stdout: 'agentop v2.275.0\n' };
+  if (verb === 'session' && sub === 'claude') return startSession(state, rest, cwd);
+  if (verb === 'session' && sub === 'list' && rest.length === 1 && rest[0] === '--json') return listSessions(state);
+  const ends = { kill: rest.length === 1, retire: rest.length === 2 && rest[1] === '--json' };
+  if (verb === 'session' && ends[sub]) return endSession(state, rest[0], rest);
+  return { status: 2, stderr: `fake agentop: unknown arguments: ${argv.join(' ')}\n` };
+}
+
+/** Runs one call of the fake, and returns what the program is to do: print, exit, and maybe hang for a while. */
+export function run(dir, argv, { cwd, env }) {
+  const file = join(dir, 'state.json');
+  const state = JSON.parse(readFileSync(file, 'utf8'));
+  state.calls.push({ args: argv, cwd, managed: env.AGENTOP_MANAGED_ID, offline: env.AGENTISTICS_NO_UPDATE_CHECK });
+  const result = answer(state, argv, cwd);
+  writeFileSync(file, JSON.stringify(state));
+  return result;
+}
