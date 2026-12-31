@@ -347,8 +347,8 @@ the code. These are the tells that a green build was bought rather than earned:
 A name the file declares or imports from something other than a test runner,
 such as a `fit()` that fits text, is not a test. It still counts when the call
 reads like one, with `.only`, `.skip`, `.todo` or a function after the title,
-because a project may wrap its runner. Global names, their aliases, and names
-imported from a known runner always count. One case is left out on purpose: a
+because a project may wrap its runner. Global names, names taken straight from
+one (`const fit = it.only`), and names imported from a known runner always count. One case is left out on purpose: a
 `fit`, `xit` or `xdescribe` imported from the project's own helper and given no
 inline function, as in `fit('name', check)`.
 
