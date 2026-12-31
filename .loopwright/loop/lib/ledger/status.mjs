@@ -1,5 +1,6 @@
 /** What `loop status` says: a view of the state, as data, and the same in words. */
 import { oneLine } from '../fields.mjs';
+import { approvalOf } from './approval.mjs';
 import { findingsOf } from './cause.mjs';
 import { roundsText } from './rounds.mjs';
 import { shown } from './ids.mjs';
@@ -18,7 +19,7 @@ function stoppedOf({ status, rounds }) {
 export function viewOf({ state, torn }, { rfc, file }) {
   const tasks = Object.values(state.tasks).map((task) => {
     const { id, title, status, waitsOn, closedBlockers, open, asks, rounds, review, merged, closed } = task;
-    return { id, title, status, waitsOn, closedBlockers, open, asks, rounds, review, merged, closed, stopped: stoppedOf(task), findings: findingsOf(state, task) };
+    return { id, title, status, waitsOn, closedBlockers, open, asks, rounds, review, merged, closed, approval: task.registered ? approvalOf(task) : null, stopped: stoppedOf(task), findings: findingsOf(state, task) };
   });
   return {
     rfc, base: state.base, ledger: file, tasks,
@@ -58,10 +59,25 @@ const findingLine = ({ line, dispatches }) => `  finding "${line}": ${dispatches
   `${dispatch} ${outcome ?? 'open'}, ${cause ? `cause "${oneLine(`${cause.at}: ${cause.what}`)}"` : 'no cause'}`
 )).join('; ')}`;
 
+/** A task that is open and has no approval of its current text waits for one: nothing is dispatched on it. */
+function approvalLine({ approval, merged, closed }) {
+  if (!approval || approval.status === 'ok' || merged || closed) return [];
+  return [`  waits for an approval: ${approval.status === 'none' ? 'none is recorded' : `its text changed after ${approval.who} approved it (${approval.at})`}`];
+}
+
+const WORKER_SAYS = {
+  opening: () => 'starting as a session, not confirmed yet',
+  opened: ({ session }) => `opened as session ${session}`,
+  waiting: ({ why }) => `waits for room: ${why}`,
+  failed: ({ why }) => `could not start as a session: ${why}`,
+};
+const workerLine = ({ worker }) => (worker ? [`    ${WORKER_SAYS[worker.state](worker)}`] : []);
+
 function taskLines(task, now) {
   return [
     `${shown(task.id)} ${task.title ?? '(no tasks line has it)'}: ${task.status}${ending(task)}`,
-    ...task.open.flatMap((one) => [`  ${one.dispatch} ${one.label}: ${one.work}, ${one.model}, since ${one.since} (${ago(one.since, now)})`, `    prompt: ${one.prompt}`]),
+    ...approvalLine(task),
+    ...task.open.flatMap((one) => [`  ${one.dispatch} ${one.label}: ${one.work}, ${one.model}, since ${one.since} (${ago(one.since, now)})`, `    prompt: ${one.prompt}`, ...workerLine(one)]),
     ...(task.stopped ? [`  stopped after ${task.stopped}`] : []),
     ...task.findings.map(findingLine),
     ...reviewLines(task.review),

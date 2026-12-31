@@ -5,6 +5,7 @@
  */
 import { parseJson, readInput } from '../onboard-io.mjs';
 import { checkEvent, problem } from './checks.mjs';
+import { hashOf } from './approval.mjs';
 import { BODIES, taskOf } from './events.mjs';
 import { defaultBranch, headOf, isBranch } from './git.mjs';
 import { dispatchOf } from './keys.mjs';
@@ -75,8 +76,17 @@ function giveBack(args, ctx) {
   };
 }
 
+/** The hash is the one of the task as the ledger has it now, and never one that the body brings. */
+function approval(args, ctx) {
+  return withBody('approval', args, ctx, (state, { task, dispatch, by, who, where }) => {
+    const known = state.tasks[task]?.registered ? { hash: hashOf(state.tasks[task]) } : {};
+    return checked(state, { type: 'approval', at: ctx.now.toISOString(), ...(task === undefined ? { dispatch } : { task, ...known }), by, who, where });
+  });
+}
+
 export const make = {
   tasks,
+  approval,
   return: giveBack,
   ruling,
   force,

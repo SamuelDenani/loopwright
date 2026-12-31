@@ -22,10 +22,15 @@ export const status = async (root, ...args) => JSON.parse((await callLoop(['stat
 export const warm = () => onboarded().then(() => undefined);
 export const SLOW = 60_000;
 
-/** An onboarded shop with `tasks` registered. */
+/** What a person's approval says, as `/grill-rfc` records it. */
+export const PERSON = { by: 'person', who: 'octocat', where: 'answered in the /grill-rfc session, 2026-12-31' };
+export const approve = (root, task = 61, extra = {}) => ledger(root, 'approval', { task, ...PERSON, ...extra });
+
+/** An onboarded shop with `tasks` registered, and approved by a person: nothing is dispatched without that. */
 export async function registered(tasks = [taskOf(61)]) {
   const root = await onboarded();
   expect((await ledger(root, 'tasks', { base: 'main', tasks })).code).toBe(0);
+  for (const { id } of tasks) expect((await approve(root, id)).code).toBe(0);
   return root;
 }
 

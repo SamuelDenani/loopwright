@@ -17,11 +17,12 @@ In this repo, "done" is a mechanical verdict from configured checks, never
 the judgement of whoever merges: quality is a ratchet against a committed
 baseline, and a green build has to be earned rather than bought. Those
 opinions are enforced by the loopwright layer vendored under `.loopwright/`:
-RFC-driven issues, an agentic execution loop, and a CI quality gate. Read
+an RFC-driven flow, an agentic execution loop, and a CI quality gate. Read
 `docs/loopwright/principles.md` for the opinions in full and what each one
 refuses, `docs/loopwright/quality-gate.md` for how a verdict is reached, and
-`docs/loopwright/loop-harness.md` for how work flows from an RFC issue to a
-merged PR (the `/grill-rfc`, `/execute-issue`, and `/babysit-pr` skills), and
+`docs/loopwright/loop-harness.md` for how work flows from an RFC to a
+merged PR (the `/grill-rfc`, `/execute-issue`, and `/babysit-pr` skills),
+`docs/loopwright/tracker.md` for where RFCs and tasks live, and
 `docs/loopwright/onboarding.md` for `/onboard`, which `/grill-rfc` and
 `/execute-issue` check before they start, and for every `loop` command.
 

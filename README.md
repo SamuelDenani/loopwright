@@ -181,18 +181,21 @@ automatic review. A PR opened outside the loop gets none.
 The gate is the enforcement half. The other half is how work reaches it:
 
 ```
-/onboard ──► RFC issue ──/grill-rfc──► task sub-issues ──/execute-issue──► draft PR ──/babysit-pr──► ready, green
- once        agent                     native parent /           planner (Opus)       gate red → fix & push
-             interrogates              blocked-by edges          coder (Sonnet, TDD)  green → ready for review
-             the design                                          reviewer (fresh ctx) review findings → answer
+/onboard ──► RFC ──/grill-rfc──► tasks ──/execute-issue──► draft PR ──/babysit-pr──► ready, green
+ once        agent                parent and          planner (Opus)       gate red → fix & push
+             interrogates         blockers            coder (Sonnet, TDD)  green → ready for review
+             the design                               reviewer (fresh ctx) review findings → answer
 ```
+
+RFCs and tasks are GitHub issues unless you opt into the Agentistics board, which is
+experimental: `docs/loopwright/tracker.md` says how, and what lives where.
 
 Four Claude Code skills (`.claude/skills/`) and the agents they open
 (`.claude/agents/`) drive it. The agents hold method only. What is true of your
 repo, its areas and rules, is written in it by `/onboard` and opens every task
 as a persona. What may run together and what is finished comes from a ledger that
 refuses what is not proven, not from an agent's memory. State lives in
-artifacts: the refined RFC on the issue, a committed spec in `docs/specs/`, one
+artifacts: the refined RFC in its tracker, a committed spec in `docs/specs/`, one
 commit per plan step, the PR conversation. The ledger is the exception: it is
 on the machine that runs the loop, so another machine starts without it
 (`docs/loopwright/onboarding.md`, under "Limits").
@@ -223,9 +226,11 @@ authoritative verdict.
 | Principles — what is fixed, what is swappable | `docs/loopwright/principles.md` |
 | Flow overview | `docs/loopwright/loop-harness.md` |
 | Onboarding, every `loop` command, upgrading | `docs/loopwright/onboarding.md` |
+| Where RFCs and tasks live: GitHub issues or the board | `docs/loopwright/tracker.md` |
 | Gate design, metric by metric | `docs/loopwright/quality-gate.md` |
 | Gate engine + adapters | `.loopwright/scripts/` |
 | Loop CLI: `node .loopwright/loop/cli.mjs` lists its commands | `.loopwright/loop/` |
+| Tracker CLI: `node .loopwright/tracker/cli.mjs` lists its commands | `.loopwright/tracker/` |
 | Map and personas of your repo, written by `/onboard` | `.loopwright/map.yml`, `.loopwright/personas/` |
 | Policy (metrics, limits, collectors) | `.loopwright/config.json` |
 | Ratchet | `.loopwright/baseline.json` |

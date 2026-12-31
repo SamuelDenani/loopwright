@@ -1,7 +1,7 @@
 {
   "name": "loopwright",
   "version": "0.5.0",
-  "description": "Done is a mechanical verdict, not a judgement call: quality ratchets against a committed baseline and green must be earned — RFC-driven issue flow, agentic execution loop and CI quality gate for JS/TS repos.",
+  "description": "Done is a mechanical verdict, not a judgement call: quality ratchets against a committed baseline and green must be earned — RFC-driven flow, agentic execution loop and CI quality gate for JS/TS repos.",
   "private": true,
   "license": "MIT",
   "type": "module",

@@ -48,7 +48,7 @@ Then create the run's **native task spine** (TaskCreate), in this order:
 `Draft sub-issues` · `Review sub-issues` · `Create sub-issues`. No dependency
 edges — the spine is sequential and reads that way by id.
 
-Keep it live for the rest of the session. A phase goes in_progress when it
+Keep it live. A phase goes in_progress when it
 starts and completed when its output is **adjudicated**, not when an agent
 replies. A phase that did nothing still completes, with the reason in its label
 ("no boundaries — 7 decisions internal").
@@ -180,8 +180,7 @@ EXCLUDED (internal)
   retry with exponential backoff  — implementation of an existing contract
 ```
 
-The EXCLUDED list is **mandatory and reasoned**. It turns a silent judgment
-into an explicit claim the user can scan in seconds.
+The EXCLUDED list is **mandatory and reasoned**. 
 
 **Zero boundaries is a legitimate outcome** — but declaring everything internal is
 the cheapest way to skip this phase, so review it anyway (next step). Only once
@@ -195,12 +194,10 @@ settled design tree and the ledger. Adjudicate every finding yourself — apply,
 reject with a reason, or park. It reviews; you rewrite.
 
 Give the user one changelog line for this round — `boundary-reviewer: no
-change`, or what you changed and why — never the raw verdict. It is the standing
-evidence for whether this reviewer earns its place.
+change`, or what you changed and why — never the raw verdict. 
 
 Dispatch it even when BOUNDARIES is empty: a missed seam surfaces as an EXCLUDED
-entry that meets the test. Running it before the drawing means a boundary that
-should not exist is never drawn.
+entry that meets the test. 
 
 ### Draw
 
@@ -215,9 +212,7 @@ One diagram per boundary, type chosen to show what was decided:
 Each diagram carries two to four lines: what crosses the seam, who owns what,
 and which settled decisions it encodes.
 
-**Stay inside a conservative mermaid subset.** No validator exists here, and
-invalid syntax renders as a broken code block on GitHub at exactly the moment
-the user is meant to be approving:
+**Stay inside a conservative mermaid subset.** Invalid syntax renders as a broken code block on GitHub just when the user is meant to approve:
 
 - alphanumeric node ids only
 - no `%%{init}%%` directives
@@ -253,9 +248,7 @@ closes here, not when the boundary-reviewer's findings were adjudicated.
 
 The architecture stays in the comment and **never enters the RFC body**: the
 planner in `/execute-issue` reads the body via `text`, which prints no
-comments, so a diagram that drifts cannot become what a planner plans from. Its
-consumers are the sub-issue phase and the user's eyes; its job ends when the
-sub-issues are created.
+comments, so a diagram that drifts cannot become what a planner plans from. 
 
 ## 3. Rewrite the RFC
 
@@ -280,8 +273,7 @@ Mark `Draft sub-issues` in_progress. Drafts are **files**, not issues —
 user approves: splitting or merging real issues leaves orphaned
 relationships, while splitting a file is free.
 
-Draft them **granular from the start**: the review rounds below are a safety net,
-and the cheapest way to avoid loops is not to draft a fat sub-issue. Where the
+Draft them **granular from the start**: the review rounds below are a safety net. Where the
 ledger has seams, they are the split lines.
 
 A draft is correctly sized when all three hold:
@@ -392,6 +384,10 @@ node .loopwright/tracker/cli.mjs write <N> --body-file refined.md
 ```
 
 The text is what `/execute-issue`'s planner reads: a stale breakdown misleads it.
+
+Then register the set as section 2 of `/execute-issue` does, with `node .loopwright/loop/cli.mjs ledger tasks --rfc <N> --input <file>` and each task's `text`, and record who approved it, once per task: `node .loopwright/loop/cli.mjs ledger approval --rfc <N> --input <file>` with
+`{ "task", "by", "who", "where" }`. `by` is `person`, `who` their name and `where` their own words of approval. If the person told you to approve for them, `by` is `agent` and `where` quotes that instruction: a session
+that may act alone is not that instruction.
 
 `write` and `add-task` may leave the text in the repo. When
 `git status --porcelain docs/rfcs` prints something: on the default branch,
