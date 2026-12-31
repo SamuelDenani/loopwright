@@ -28,18 +28,21 @@ function refusalOf(mode, options) {
   return REFUSALS[mode] && { status: 1, stdout: json(REFUSALS[mode](options)) };
 }
 
+const newRow = (id, options, cwd) => ({ id, harness: 'claude', label: options['--name'] ?? null, cwd: options['--cwd'] ?? cwd, role: options['--role'], model: options['--model'], task: options['--task'], subtask: options['--subtask'], status: 'running' });
+
+// The fields of `session claude --json` in Agentistics 2.275.0: the id, the label and the filing block.
+const printedOf = (row, ready) => ({ id: row.id, harness: row.harness, label: row.label, taskId: row.task ?? null, subtaskId: row.subtask ?? null, folder: null, cwd: row.cwd, role: row.role ?? null, warnings: [], configuration: { ready } });
+
 function startSession(state, args, cwd) {
   const options = claudeOptions(args);
   if (!options) return { status: 2, stderr: 'fake agentop: unknown argument for `session claude`\n' };
   const mode = state.config.claude ?? 'ok';
   const refused = refusalOf(mode, options);
   if (refused) return refused;
-  const row = { id: `fake-${state.rows.length + 1}`, harness: 'claude', label: options['--name'] ?? null, cwd: options['--cwd'] ?? cwd, role: options['--role'], model: options['--model'], task: options['--task'], subtask: options['--subtask'], status: 'running' };
+  const row = newRow(`fake-${state.rows.length + 1}`, options, cwd);
   state.rows.push(row);
   const ready = mode !== 'not-ready';
-  // The fields of `session claude --json` in Agentistics 2.275.0: the id, the label and the filing block.
-  const printed = { id: row.id, harness: row.harness, label: row.label, taskId: row.task ?? null, subtaskId: row.subtask ?? null, folder: null, cwd: row.cwd, role: row.role ?? null, warnings: [], configuration: { ready } };
-  return { status: ready ? 0 : 1, stdout: json(printed), hang: mode === 'hang' ? state.config.hangMs ?? 5000 : 0 };
+  return { status: ready ? 0 : 1, stdout: json(printedOf(row, ready)), hang: mode === 'hang' ? state.config.hangMs ?? 5000 : 0 };
 }
 
 function listSessions(state) {
