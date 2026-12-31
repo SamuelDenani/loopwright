@@ -52,7 +52,7 @@ describe('a real test', () => {
     expect(scan(focused)).toMatchObject({ focused: 3 });
   });
 
-  it.each(['vitest', 'bun:test', 'node:test', '@jest/globals', '@playwright/test', 'mocha'])(
+  it.each(['vitest', 'bun:test', 'node:test', '@jest/globals', '@playwright/test', 'mocha', 'jasmine', '@effect/vitest', '@std/testing/bdd', 'vite-plus/test'])(
     'is focused when the names come from %s, even with no function to run',
     (runner) => {
       expect(scan(`import { fit, it, test } from '${runner}';\n${focused}fit('later');\n`)).toMatchObject({ focused: 4 });
@@ -61,6 +61,25 @@ describe('a real test', () => {
 
   it('is focused when the runner is required', () => {
     expect(scan("const { fit } = require('node:test');\nfit('a');\n")).toMatchObject({ focused: 1 });
+  });
+
+  it.each([
+    ['an alias of a global', "const fit = it.only;\nfit('a', check);\n"],
+    ['taken from globalThis', "const { fit } = globalThis;\nfit('a');\n"],
+    ['taken from a required runner', "const mocha = require('mocha');\nconst fit = mocha.it.only;\nfit('a', check);\n"],
+    ['imported with import-equals', "import fit = require('mocha');\nfit('a');\n"],
+    ['declared in declare global', "export {};\ndeclare global { const fit: any; }\nfit('a');\n"],
+    ['imported only as a type', "import type { fit } from './types';\nfit('a');\n"],
+  ])('is focused when the name is %s', (_, code) => {
+    expect(scan(code)).toMatchObject({ focused: 1 });
+  });
+
+  it('is focused when a .js file only adds a property to the global', () => {
+    expect(scan("fit.retries = 2;\nfit('a', check);\n", 'sample.test.js')).toMatchObject({ focused: 1 });
+  });
+
+  it('is focused when a wrapped runner takes a wrapped function', () => {
+    expect(scan(`import { fit } from './helpers';\nfit('a', fakeAsync(${BODY}));\n`)).toMatchObject({ focused: 1 });
   });
 
   it('is focused when the global is only declared for the types', () => {

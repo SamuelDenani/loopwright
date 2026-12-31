@@ -168,13 +168,21 @@ function scanComments(text, filePath, findings) {
 
 const RUNNER_MODIFIERS = ['only', 'skip', 'todo'];
 
+/** A body written as `fakeAsync(() => {})`, one call around the function. */
+function isWrappedFunction(node) {
+  return ts.isCallExpression(node) && node.arguments.some(isFunctionLike);
+}
+
 /**
  * A name of the project's own, such as a `fit()` that fits text, is not a test.
  * It may still wrap the runner, so a call that reads like one counts: it has a
- * runner modifier, or takes a function after the title.
+ * runner modifier, or takes a function after the title. A wrapped function
+ * counts only after a title written out, as `fit(text, sum(widths, by))` is not.
  */
 function readsAsTest(node, modifiers) {
-  return modifiers.some((modifier) => RUNNER_MODIFIERS.includes(modifier)) || node.arguments.slice(1).some(isFunctionLike);
+  if (modifiers.some((modifier) => RUNNER_MODIFIERS.includes(modifier))) return true;
+  const [title, ...rest] = node.arguments;
+  return rest.some(isFunctionLike) || Boolean(title && ts.isStringLiteralLike(title) && rest.some(isWrappedFunction));
 }
 
 /** The name a call starts from and what is chained on it: `it.only` is `it` and `only`. */

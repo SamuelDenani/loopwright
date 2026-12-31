@@ -152,6 +152,11 @@ describe('detectStack on a monorepo', () => {
     expect(result.sources.extensions).toEqual(['.ts', '.tsx']);
   });
 
+  it('keeps a JavaScript project whose only trace of typescript is a peer range', () => {
+    const result = detectStack(host({ peerDependencies: { typescript: '>=5' } }, [], ['src']));
+    expect(result.sources.extensions).toEqual(['.js', '.jsx', '.mjs']);
+  });
+
   it('does not install a runner from a peer dependency', () => {
     const result = detectStack(host({ peerDependencies: { vitest: '^4' } }, [], ['src']));
     expect(result.collectors.tests.adapter).toBe('unconfigured');

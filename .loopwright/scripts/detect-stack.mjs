@@ -19,6 +19,14 @@ function isDirectory(path) {
   return existsSync(path) && statSync(path).isDirectory();
 }
 
+/**
+ * `bun init` declares typescript as a peer dependency. From there only it
+ * counts, and only beside a tsconfig: a library may just name the range.
+ */
+function usesTypescript(hostRoot, deps, peers) {
+  return 'typescript' in deps || ('typescript' in (peers ?? {}) && existsSync(join(hostRoot, 'tsconfig.json')));
+}
+
 function readPackage(hostRoot, notices) {
   const pkgPath = join(hostRoot, 'package.json');
   if (!existsSync(pkgPath)) {
@@ -27,10 +35,7 @@ function readPackage(hostRoot, notices) {
   }
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
   const deps = { ...pkg.dependencies, ...pkg.devDependencies };
-  // `bun init` declares typescript as a peer dependency. Only it counts from
-  // there: a peer runner or linter is for whoever installs the package.
-  const typed = 'typescript' in { ...pkg.peerDependencies, ...deps };
-  return { deps, scripts: pkg.scripts ?? {}, typed };
+  return { deps, scripts: pkg.scripts ?? {}, typed: usesTypescript(hostRoot, deps, pkg.peerDependencies) };
 }
 
 function detectTypecheck(hostRoot, typed, notices) {
