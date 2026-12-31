@@ -5,7 +5,7 @@ import { repoName } from '../lib/repo.mjs';
 import { findByCard, findByPiece, missing, writeRfc } from '../lib/rfc-folder.mjs';
 
 // The one name this adapter writes comments under, and the only one it will edit.
-const AUTHOR = 'loopwright';
+export const AUTHOR = 'loopwright';
 const SUMMARY_MAX = 300;
 const OWN_PREFIX = /^([\w.-]+\/[\w.-]+): /;
 
