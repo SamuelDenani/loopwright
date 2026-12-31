@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="8" assertions="2" failures="5" skipped="2" time="0.25016">
+  <testsuite name="math.test.ts" file="math.test.ts" tests="7" assertions="2" failures="4" skipped="2" time="0.17337" hostname="host" timestamp="2026-12-31T03:16:24.387Z">
+    <testsuite name="math &lt;group&gt; &amp; &quot;q&quot;" file="math.test.ts" line="3" tests="6" assertions="2" failures="3" skipped="2" time="0.005" hostname="host" timestamp="2026-12-31T03:16:24.387Z">
+      <testcase name="adds" classname="math &lt;group&gt; &amp; &quot;q&quot;" time="0.005898" file="math.test.ts" line="4" assertions="1" />
+      <testsuite name="inner" file="math.test.ts" line="5" tests="5" assertions="1" failures="3" skipped="2" time="0.017" hostname="host" timestamp="2026-12-31T03:16:24.387Z">
+        <testcase name="breaks" classname="inner &gt; math &lt;group&gt; &amp; &quot;q&quot;" time="0.0068" file="math.test.ts" line="6" assertions="1">
+          <failure type="AssertionError" message="expect(received).toBe(expected)&#10;&#10;Expected: 3&#10;Received: 2&#10;">AssertionError: expect(received).toBe(expected)&#10;&#10;Expected: 3&#10;Received: 2&#10;&#10;</failure>
+        </testcase>
+        <testcase name="throws" classname="inner &gt; math &lt;group&gt; &amp; &quot;q&quot;" time="0.001487" file="math.test.ts" line="7" assertions="0">
+          <failure type="TypeError" message="boom&#10;second line">TypeError: boom&#10;second line&#10;      at math.test.ts:7:67&#10;</failure>
+        </testcase>
+        <testcase name="slow" classname="inner &gt; math &lt;group&gt; &amp; &quot;q&quot;" time="0.010451" file="math.test.ts" line="8" assertions="0">
+          <failure type="TimeoutError" message="test timed out" />
+        </testcase>
+        <testcase name="skipped" classname="inner &gt; math &lt;group&gt; &amp; &quot;q&quot;" time="0" file="math.test.ts" line="9" assertions="0">
+          <skipped />
+        </testcase>
+        <testcase name="todo" classname="inner &gt; math &lt;group&gt; &amp; &quot;q&quot;" time="0" file="math.test.ts" line="10" assertions="0">
+          <skipped message="TODO" />
+        </testcase>
+      </testsuite>
+    </testsuite>
+    <testsuite name="hook" file="math.test.ts" line="13" tests="1" assertions="0" failures="1" skipped="0" time="0.001" hostname="host" timestamp="2026-12-31T03:16:24.387Z">
+      <testcase name="(unnamed)" classname="hook" time="0.001604" file="math.test.ts" assertions="0">
+        <failure type="Error" message="hook failed">Error: hook failed&#10;      at math.test.ts:14:50&#10;</failure>
+      </testcase>
+    </testsuite>
+  </testsuite>
+  <testsuite name="missing.test.ts" file="missing.test.ts" tests="1" assertions="0" failures="1" skipped="0" time="0.002381" hostname="host" timestamp="2026-12-31T03:16:24.563Z">
+    <testcase name="(unhandled error)" classname="" time="0" file="missing.test.ts" assertions="0">
+      <failure type="ResolveMessage" message="Cannot find module &apos;./nope&apos; from &apos;/repo/missing.test.ts&apos;">error: Cannot find module &apos;./nope&apos; from &apos;/repo/missing.test.ts&apos;&#10;</failure>
+    </testcase>
+  </testsuite>
+  <testsuite name="syntax.test.ts" file="syntax.test.ts" tests="0" assertions="0" failures="0" skipped="0" time="0.001222" hostname="host" timestamp="2026-12-31T03:16:24.566Z">
+  </testsuite>
+</testsuites>

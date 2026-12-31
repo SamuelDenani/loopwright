@@ -8,7 +8,7 @@
  *
  * Usage: node .loopwright/scripts/detect-stack.mjs
  */
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LOOPWRIGHT_DIR, HOST_ROOT, CONFIG_PATH } from './lib/paths.mjs';
@@ -19,14 +19,14 @@ function isDirectory(path) {
   return existsSync(path) && statSync(path).isDirectory();
 }
 
-function readDeps(hostRoot, notices) {
+function readPackage(hostRoot, notices) {
   const pkgPath = join(hostRoot, 'package.json');
   if (!existsSync(pkgPath)) {
     notices.push('package.json not found — all collectors left unconfigured');
-    return null;
+    return { deps: null, scripts: {} };
   }
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
-  return { ...pkg.dependencies, ...pkg.devDependencies };
+  return { deps: { ...pkg.dependencies, ...pkg.devDependencies }, scripts: pkg.scripts ?? {} };
 }
 
 function detectTypecheck(hostRoot, deps, notices) {
@@ -51,9 +51,37 @@ function detectLint(hostRoot, deps, notices) {
   return { adapter: 'unconfigured' };
 }
 
-function detectTests(deps, notices) {
-  if (deps && 'vitest' in deps) return { adapter: 'vitest' };
-  if (deps && 'jest' in deps) return { adapter: 'jest' };
+/** `bun test` itself: not `bun run test`, which runs a script of the project. */
+const BUN_TEST = /(?<![\w-])bun(\s+((--cwd|--preload|--env-file|-r)\s+\S+|-{1,2}\w[\w-]*(=\S+)?))*\s+test(?![\w:.-])/;
+/** vitest or jest run as a command, not a path such as `./jest.setup.ts`. */
+const OTHER_RUNNER = /((?<![^\s;&|("'])|bin\/)(vitest|jest)(\.js)?(?![^\s;&|)"'@])/;
+const TEST_FILE = /[._](test|spec)[._]?\.[cm]?[jt]sx?$/;
+
+/** Whether a test file of the project imports from `bun:test`. */
+function importsBunTest(dir) {
+  return readdirSync(dir, { withFileTypes: true }).some((entry) => {
+    if (entry.name === 'node_modules' || entry.name.startsWith('.')) return false;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return importsBunTest(path);
+    return entry.isFile() && TEST_FILE.test(entry.name) && /from ['"]bun:test['"]/.test(readFileSync(path, 'utf8'));
+  });
+}
+
+function usesBunTest(hostRoot, scripts) {
+  return Object.values(scripts).some((script) => BUN_TEST.test(script)) || importsBunTest(hostRoot);
+}
+
+/**
+ * Bun as package manager says nothing about the runner. The `test` script does,
+ * and wins over dependencies; without a runner installed, any script or test
+ * file that uses Bun's counts.
+ */
+function detectTests(hostRoot, deps, scripts, notices) {
+  const main = scripts.test ?? '';
+  if (BUN_TEST.test(main) && !OTHER_RUNNER.test(main)) return { adapter: 'bun' };
+  const installed = ['vitest', 'jest'].find((runner) => deps && runner in deps);
+  if (installed) return { adapter: installed };
+  if (deps && usesBunTest(hostRoot, scripts)) return { adapter: 'bun' };
   notices.push('tests: no runner configured');
   return { adapter: 'unconfigured' };
 }
@@ -85,12 +113,12 @@ function detectSources(hostRoot, deps, notices) {
 
 export function detectStack(hostRoot) {
   const notices = [];
-  const deps = readDeps(hostRoot, notices);
+  const { deps, scripts } = readPackage(hostRoot, notices);
 
   const collectors = {
     typecheck: detectTypecheck(hostRoot, deps, notices),
     lint: detectLint(hostRoot, deps, notices),
-    tests: detectTests(deps, notices),
+    tests: detectTests(hostRoot, deps, scripts, notices),
     audit: detectAudit(hostRoot, notices),
     duplication: { adapter: 'jscpd' },
   };

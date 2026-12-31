@@ -78,3 +78,69 @@ describe('detectStack', () => {
     expect(result.notices.join(' ')).toMatch(/no typescript \+ tsconfig\.json/);
   });
 });
+
+describe('detectStack on a project with bun', () => {
+  const tests = (pkg, files = {}) => {
+    const dir = host(pkg);
+    for (const [path, content] of Object.entries(files)) {
+      mkdirSync(join(dir, path, '..'), { recursive: true });
+      writeFileSync(join(dir, path), content);
+    }
+    return detectStack(dir).collectors.tests.adapter;
+  };
+  const imports = "import { test } from 'bun:test';\n";
+
+  it.each([
+    'bun test',
+    'bun test --timeout 20000',
+    'NODE_ENV=test bun --bun test src',
+    'tsc && bun test',
+    'bun test --preload ./jest.setup.ts',
+    'bun --env-file=.env.test test',
+    'bun -b test',
+    'bun --cwd packages/a test',
+  ])(
+    'reads `%s` as the test script',
+    (script) => expect(tests({ scripts: { test: script }, devDependencies: { jest: '^29' } })).toBe('bun'),
+  );
+
+  it('follows the test script over a runner left in the dependencies', () => {
+    expect(tests({ scripts: { test: 'bun test' }, devDependencies: { vitest: '^4' } })).toBe('bun');
+  });
+
+  it.each([
+    ['vitest run', 'vitest'],
+    ['bun run test:unit', 'vitest'],
+    ['bun --bun vitest', 'vitest'],
+    ['bunx vitest', 'vitest'],
+    ['vitest run && bun test scripts', 'vitest'],
+    ['node_modules/.bin/vitest && bun test scripts', 'vitest'],
+    ['vitest&&bun test e2e', 'vitest'],
+    ['vitest;bun test e2e', 'vitest'],
+    ['concurrently "vitest run" "bun test e2e"', 'vitest'],
+    ['bunx vitest@3 && bun test e2e', 'vitest'],
+    ['node node_modules/vitest/bin/vitest.js && bun test e2e', 'vitest'],
+  ])('keeps vitest when the test script is `%s`, whatever installs the packages', (script, expected) => {
+    expect(tests({ scripts: { test: script }, devDependencies: { vitest: '^4' } }, { 'bun.lock': '' })).toBe(expected);
+  });
+
+  it('keeps jest under bun as package manager', () => {
+    expect(tests({ scripts: { test: 'jest' }, devDependencies: { jest: '^29' } }, { 'bun.lock': '' })).toBe('jest');
+  });
+
+  it('does not read a lockfile or bun types as a test runner', () => {
+    expect(tests({ scripts: { test: 'node --test', build: 'bun build' }, devDependencies: { '@types/bun': '1' } }, { 'bun.lock': '' })).toBe('unconfigured');
+  });
+
+  it('finds bun test in another script when no runner is installed', () => {
+    expect(tests({ scripts: { test: 'bun run test:unit', 'test:unit': 'bun test' } })).toBe('bun');
+  });
+
+  it('finds bun test in a test file when no script says it', () => {
+    expect(tests({}, { 'packages/a/src/x.test.ts': imports })).toBe('bun');
+  });
+
+  it('ignores bun tests that belong to a dependency or to the engine', () => {
+    expect(tests({}, { 'node_modules/a/x.test.ts': imports, '.loopwright/x.test.ts': imports })).toBe('unconfigured');
+  });
+});
