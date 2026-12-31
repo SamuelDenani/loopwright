@@ -59,7 +59,8 @@ Ready PR, gate green, reviews addressed → merge
   (cheap, mechanical signal for the babysitting loop); the Claude review
   workflow skips drafts and runs on `ready_for_review`.
 - **Where the gate runs.** Every push gets a verdict. With `verdict.local` on,
-  the pre-push hook computes it on the machine that pushes; CI computes it on
+  the pre-push hook computes it on the machine that pushes, once
+  `npm ci --prefix .loopwright` has run in that clone; CI computes it on
   every push of a public repo and on request (`run-gate` label) in a private
   one. `verdict.ci` names the PRs that need the CI verdict before they merge.
   Inside an RFC that is normally one PR, the feature branch into `main`. See

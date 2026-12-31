@@ -5,6 +5,7 @@
   "description": "Vendored loopwright quality-gate engine. Managed by install.sh; edit config.json, not this file.",
   "engines": { "node": ">=20.11" },
   "scripts": {
+    "prepare": "node scripts/wire-hooks.mjs",
     "test": "vitest run"
   },
   "dependencies": {

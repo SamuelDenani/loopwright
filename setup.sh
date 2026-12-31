@@ -62,8 +62,9 @@ else
 fi
 
 # --- git hooks ---------------------------------------------------------------
-git config core.hooksPath .githooks
-echo "hooks ok:       core.hooksPath -> .githooks (pre-commit checks, pre-push gate)"
+# Hooks the project already has are kept, and the script says how to chain ours.
+node .loopwright/scripts/wire-hooks.mjs
+[ "$(git config core.hooksPath)" != .githooks ] || echo "hooks ok:       core.hooksPath -> .githooks (pre-commit checks, pre-push gate)"
 
 # --- initial baseline --------------------------------------------------------
 if [ -f .loopwright/baseline.json ]; then

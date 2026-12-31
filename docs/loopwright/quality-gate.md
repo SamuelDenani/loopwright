@@ -48,8 +48,9 @@ Exit codes: `0` pass (warnings allowed), `1` blocked, `2` could not run.
 
 ## Where the verdict comes from
 
-Every push gets a verdict. Which machine computes it is a separate choice,
-because Actions minutes are free on a public repo and metered on a private one.
+Every push gets a verdict, from a clone that has the [hooks on](#once-per-clone).
+Which machine computes it is a separate choice, because Actions minutes are free
+on a public repo and metered on a private one.
 
 | | CI verdict | Local verdict |
 |---|---|---|
@@ -84,6 +85,28 @@ Re-run `./setup.sh` after changing `ci`: it sets which of the two verdicts the
 default branch requires. A config without a `verdict` section keeps pushes as
 they were.
 
+### Once per clone
+
+```bash
+npm ci --prefix .loopwright
+```
+
+It installs the engine and turns the hooks on, by setting `core.hooksPath` to
+`.githooks`. Git does not clone that setting, and does not let a repo set it by
+itself. So **a clone where nobody ran this pushes with no verdict and no
+warning**, and so does one installed with `--ignore-scripts`. The missing verdict
+on the PR is then the only signal. To check a clone, run
+`git config core.hooksPath`.
+
+Hooks the project already has, from husky or in `.git/hooks`, are left alone.
+The install then says that the loopwright hooks are not active. To chain them,
+call them from yours:
+
+```bash
+.githooks/pre-commit       # in your pre-commit
+.githooks/pre-push "$@"    # in your pre-push
+```
+
 ### No verdict is not a green one
 
 - A PR nobody scored shows no `Quality gate`, and branch protection waits for it.
@@ -110,9 +133,9 @@ Less than a CI one, and the two names exist so that nobody confuses them.
   still holds in form, since "done" is still a configured check; what weakens is
   the guarantee behind P4 that green was earned. That is why the default branch
   asks CI by default.
-- **It can be skipped.** `git push --no-verify` leaves the commit without a
-  verdict. That does not pass for green, but on an unprotected branch nothing
-  except the reviewer notices.
+- **It can be skipped.** `git push --no-verify`, or a clone with its hooks off,
+  leaves the commit without a verdict. That does not pass for green, but on an
+  unprotected branch nothing except the reviewer notices.
 - **It does not see the merge.** It scores the branch as pushed, not merged into
   its base, so two PRs that are green apart can still break together.
 - **It depends on the machine.** Node version, a stale install and a local
