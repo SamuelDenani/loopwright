@@ -76,6 +76,7 @@ function readPart(st, cur) {
   else if (c === '"') doubleQuoted(st, cur);
   else if (c === '`') backticks(st, cur);
   else if (c === '\\') escaped(st, cur);
+  else if (c === '$' && `'"`.includes(st.s[st.i + 1] ?? '\n')) st.i++; // $'..' and $"..": the $ is not part of the word
   else {
     append(cur, c);
     st.i++;

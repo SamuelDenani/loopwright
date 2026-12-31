@@ -19,6 +19,7 @@ describe('shellCommands, the commands of a line', () => {
     ['a brace group, with the braces as words', '{ a 1; }', [['{', 'a', '1'], ['}']]],
     ['${VAR}, which is not a group', 'echo ${HOME}', [['echo', '${HOME}']]],
     ['a comment, up to the line break', "a 1 # it's; b 2\nc 3", [['a', '1'], ['c', '3']]],
+    ["an ANSI-C quote: the $ is not part of the word", "$'a b' $\"c\" $x", [['a b', 'c', '$x']]],
     ['a # inside a word, which is no comment', 'echo a#b', [['echo', 'a#b']]],
   ])('%s', (_name, line, expected) => {
     expect(shellCommands(line)).toEqual(expected);
