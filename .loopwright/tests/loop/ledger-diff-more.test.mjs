@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { changedFiles } from '../../loop/lib/ledger/diff.mjs';
+import { changedFiles, changedOnBase } from '../../loop/lib/ledger/diff.mjs';
 import { git, makeRepo, writeFiles } from './support.mjs';
 import { commit } from './ready-support.mjs';
 
@@ -33,5 +33,20 @@ describe('the files that a branch changed, read from what git prints', () => {
     git(root, 'checkout', '-q', '--orphan', 'island');
     commit(root, {}, 'a history of its own');
     expect(() => changedFiles(root, 'main')).toThrow(/HEAD and main have no commit in common/);
+  });
+});
+
+describe('what the base changed since the branch left it, read with the same git', () => {
+  it('names both sides of a rename and a name that begins with a space, in order, and nothing of the branch itself', () => {
+    const root = makeRepo({ 'a/file.txt': 'the same text in a file\n'.repeat(5), 'mine.txt': 'm' });
+    git(root, 'checkout', '-q', '-b', 'task');
+    writeFiles(root, { 'mine.txt': 'm2' });
+    commit(root, {}, 'mine');
+    git(root, 'checkout', '-q', 'main');
+    renameSync(join(root, 'a/file.txt'), join(root, 'b-file.txt'));
+    writeFiles(root, { ' lead.txt': 'x' });
+    commit(root, {}, 'base moves on');
+    git(root, 'checkout', '-q', 'task');
+    expect(changedOnBase(root, 'main')).toEqual([' lead.txt', 'a/file.txt', 'b-file.txt']);
   });
 });
