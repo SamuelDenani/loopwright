@@ -8,15 +8,16 @@ import { atExit3, cardStatus, fieldsOfApproval, fieldsOfExample, first, piece, s
 const CRITERION = { id: 'A1', action: 'Pay with a card', effect: 'The total drops', check: 'A test pays with one' };
 const draft = (rfc, paths) => `Parent RFC: ${rfc}\nPaths: \`${paths}\`\n\nGoal.\n\n- [ ] **A1** Pay with a card → The total drops\n      Check: A test pays with one\n`;
 
-/** The set as /execute-issue section 2 describes it: the fields of its example, with the text of each task as `text` prints it. */
+/** The set as /execute-issue section 2 describes it: the fields of its example, then the text of each task as `text` prints it. */
 async function setOf({ tracker }, skill, rfc) {
   const shown = JSON.parse((await tracker(skill, 'show', rfc)).out);
   const tasks = [];
   for (const entry of shown.tasks.filter((one) => !one.landing)) {
     const text = (await tracker(skill, 'text', entry.ref)).out;
     const paths = /Paths: `([^`]+)`/.exec(text)[1];
-    const known = { id: entry.ref, title: entry.title, paths: [paths], blockedBy: entry.blockedBy.map((one) => one.ref), criteria: [CRITERION], labels: entry.labels, text };
-    tasks.push(Object.fromEntries(fieldsOfExample().map((name) => [name, known[name]])));
+    const known = { id: entry.ref, title: entry.title, paths: [paths], blockedBy: entry.blockedBy.map((one) => one.ref), criteria: [CRITERION], labels: entry.labels };
+    // The text is not a field of the example: a command fills it from `text <ref>`, as the line of section 2 does.
+    tasks.push({ ...Object.fromEntries(fieldsOfExample().map((name) => [name, known[name]])), text });
   }
   return tasks;
 }

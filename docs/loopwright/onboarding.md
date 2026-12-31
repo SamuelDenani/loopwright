@@ -246,7 +246,7 @@ task, and the `base` branch its PRs go into. A task may also carry `text`, its b
 as `tracker text` prints it: the ledger keeps only its hash, which an approval
 covers. The ledger never calls the tracker, so a text that somebody changed there
 shows only when the skills register the set again from `tracker text`, which they
-do when a run starts.
+do at the start of each run, a resumed one too, and `/babysit-pr` before it dispatches anything.
 Exit codes: 0, 1 for a set the ledger refuses (an empty list, a blocker that is
 nowhere, a circle of blockers, a task that is done being changed).
 
@@ -255,7 +255,8 @@ nowhere, a circle of blockers, a task that is done being changed).
 Records who approved the text of a task, or who accepted a plan. A task takes
 `{ "task", "by", "who", "where" }` and a plan `{ "dispatch", "by", "who", "where" }`,
 exactly one of `task` and `dispatch`, where the dispatch is a planner that came
-back `done`. `by` is `person` or `agent` and has no default; `who` names them;
+back `done`. `by` is `person` or `agent` and has no default; `who` is their GitHub login,
+not their name, since the PR body may be public;
 `where` says how it came about, in the words of whoever gave it ("answered in the
 /grill-rfc session, 2026-12-31"). An agent that approves because the person told
 it to is `by: agent`, with that instruction in `where`. The command cannot check
@@ -352,7 +353,7 @@ registered), 2 with no `--rfc` or no `--task`.
 ### `loop pr-body`
 
 The approval of the task and the acceptance of its plan as they were recorded (an agent's is
-written as an agent's, never as a person's), the criteria with what was run and seen, the rulings and what was not checked, as
+written as an agent's, never as a person's, and who and where are cut and quoted), the criteria with what was run and seen, the rulings and what was not checked, as
 Markdown between `<!-- loop pr-body -->` markers, for the body of a task PR. Run
 it in the worktree of the task. When `loop ready` would say yes, it lists only
 what the branch reviews left, because they were told what the coders and the step

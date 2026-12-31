@@ -8,7 +8,7 @@ description: Babysit one or more open task PRs until they are ready to merge - w
 The arguments are PR numbers opened by `/execute-issue`, one or several sibling
 task PRs. Each invocation is one tick: for **each listed PR**, read its state and
 apply the rule table once, then report and (under `/loop`) schedule the next tick
-for the soonest thing you wait on (CI takes minutes). A PR
+for the soonest thing you wait on; CI takes minutes, so never poll every 60s. A PR
 that reaches a terminal rule (1 or 7) leaves the list; the loop stops when it is
 empty. At the start, tell the person the line that says which tracker is in use:
 `node .loopwright/tracker/cli.mjs which`. A `tracker` command exits 3 when the
@@ -60,7 +60,7 @@ A PR is a task's when its branch is `task/<N>-...` or its body has the line that
 `<N>` is the task, and its RFC is the `Parent RFC:` line that
 `node .loopwright/tracker/cli.mjs text <N>` prints, registered first by section 2 of
 `/execute-issue` if it has no ledger. A PR on `feat/rfc-<RFC>-...` is the RFC's own
-PR, no task's. Any other PR has none. A `fix` refused for a task with no approval of its current text: ask the person and record it as section 2 of `/execute-issue` says. On each tick,
+PR, no task's. Any other PR has none. Before it dispatches anything on a task, register the tasks again as section 2 of `/execute-issue` says. Any dispatch may be refused for a task with no approval of its current text: ask the person and record it as that section says; with nobody there (under `/loop`), report the task as waiting for the person and do not ask again on each tick. On each tick,
 `node .loopwright/tracker/cli.mjs renew <RFC>` for the RFC of a task's PR, as in
 section 4 of `/execute-issue`.
 
@@ -142,10 +142,10 @@ section 4 of `/execute-issue`.
 7. **Gate green, not draft, reviews addressed** → first settle whether this
    PR needs a CI verdict on its head. It does when `verdict.ci` is
    `default-branch` and the PR targets the default branch, or when somebody
-   asked for one with the `run-gate` label. 
+   asked for one with the `run-gate` label. (`every-push` means CI already ran.)
    - **Needed and missing** → ask for it, once per head, and wait:
      `gh pr edit <N> --remove-label run-gate; gh pr edit <N> --add-label run-gate`.
-     
+     It comes last: one CI run per PR, not per fix.
    - **CI could not start** (the job failed with no steps, and its annotation
      talks about payments or a spending limit) → the Actions quota is gone: do
      not ask again. The local verdict stands in: comment on the PR that it is

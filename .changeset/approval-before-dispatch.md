@@ -2,6 +2,6 @@
 "loopwright": minor
 ---
 
-feat: Nothing is dispatched until a person's approval of the task is recorded.
-pt: Nada é despachado antes de registrar a aprovação da tarefa por uma pessoa.
-breaking: An RFC already running needs one `loop ledger approval` per task before its next dispatch.
+feat: Nothing is dispatched until the approval of the task is recorded.
+pt: Nada é despachado até que a aprovação da tarefa seja registrada.
+breaking: The next `/execute-issue` on an RFC that is under way shows the title and criteria of its open tasks and asks once; approve them to go on.
