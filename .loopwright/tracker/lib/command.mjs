@@ -36,7 +36,7 @@ function parse(argv, { positionals, options }, problem) {
   const values = { ...parsed.values };
   for (const [key, { required, multiple }] of Object.entries(options)) {
     if (multiple) values[key] ??= [];
-    else if (required && !values[key]) throw problem(`--${key} is required`);
+    else if (required && !values[key]?.trim()) throw problem(`--${key} is required`);
   }
   return { values, args: parsed.positionals };
 }

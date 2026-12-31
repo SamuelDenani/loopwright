@@ -16,6 +16,6 @@ export const { summary, run } = defineCommand({
   options: { title: { required: true }, 'body-file': { required: true }, 'blocked-by': { multiple: true }, label: { multiple: true } },
   check: (values, tracker) => wrongBlocker(values['blocked-by'], tracker),
   act: (adapter, input) => adapter.addTask(input.ref, {
-    ...input, blockedBy: input.blockedBy.map((text) => parseRef(text).ref), labels: input.label,
+    ...input, blockedBy: [...new Set(input.blockedBy.map((text) => parseRef(text).ref))], labels: input.label,
   }),
 });

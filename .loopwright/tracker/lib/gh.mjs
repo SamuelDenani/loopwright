@@ -4,7 +4,8 @@ const PAGE = 100;
 const refused = (code, message, http) => Object.assign(new TrackerError(message, code), { http });
 const firstLine = (text) => (text ?? '').trim().split('\n')[0];
 
-const MISSING = (http, path) => `Not found: ${path} (HTTP ${http}). The number is not in this repository, or this login cannot see it: check it, and run \`gh auth status\`.`;
+const MISSING = (http, path) => `Not found: ${path} (HTTP ${http}). It does not exist, or this login cannot see it: check the reference, and run \`gh auth status\`.`;
+const NO_REMOTE = 'This clone has no GitHub remote, so gh cannot tell which repository to use. Add one with `git remote add origin <url>`, then try again.';
 
 // A failure that came with an HTTP status.
 function byStatus(http, result, path) {
@@ -19,11 +20,20 @@ function byStatus(http, result, path) {
 function failure(result, path) {
   if (result.error?.code === 'ENOENT') return refused(3, 'The GitHub CLI (gh) is not installed. Install it from https://cli.github.com, run `gh auth login`, then try again.');
   if (result.error) return refused(3, `gh could not run (${result.error.message}). Check the GitHub CLI install, then try again.`);
+  if (/no git remotes found|unable to expand placeholder/.test(result.stderr ?? '')) return refused(3, NO_REMOTE);
   return byStatus(Number(/HTTP (\d{3})/.exec(result.stderr ?? '')?.[1]) || undefined, result, path);
 }
 
+const UNEXPECTED = (path, what) => refused(3, `GitHub answered ${path} with something that is not ${what}. Try again; if it keeps happening, update the GitHub CLI.`);
+
 export function need(value, what) {
   if (value === undefined || value === null) throw refused(3, `GitHub answered without ${what}. Update the GitHub CLI and try again.`);
+  return value;
+}
+
+// The one place that turns an empty or odd answer into exit 3, so no caller meets a TypeError.
+function object(value, path) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw UNEXPECTED(path, 'an object');
   return value;
 }
 
@@ -41,13 +51,13 @@ export function ghClient(ctx) {
     }
   };
   return {
-    get: (path) => call(path),
-    send: (method, path, payload) => call(path, ['--method', method, '--input', '-'], JSON.stringify(payload)),
+    get: async (path) => object(await call(path), path),
+    send: async (method, path, payload) => object(await call(path, ['--method', method, '--input', '-'], JSON.stringify(payload)), path),
     async list(path) {
       const all = [];
       for (let page = 1; ; page += 1) {
         const items = await call(`${path}?per_page=${PAGE}&page=${page}`);
-        if (!Array.isArray(items)) throw refused(3, `GitHub answered ${path} with something that is not a list. Try again.`);
+        if (!Array.isArray(items)) throw UNEXPECTED(path, 'a list');
         all.push(...items);
         if (items.length < PAGE) return all;
       }

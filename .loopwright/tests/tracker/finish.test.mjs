@@ -46,7 +46,7 @@ describe('trailer, block, check and the commands with nothing to do on GitHub', 
   });
 
   it('block leaves a comment with the reason, and check says which repository answers', async () => {
-    const { ctx, calls } = ghCtx({ 'POST issues/7/comments': ok({ html_url: 'u' }), 'GET repo': ok({ full_name: 'o/r' }) });
+    const { ctx, calls } = ghCtx({ 'POST issues/7/comments': ok({ id: 1, html_url: 'u' }), 'GET repo': ok({ full_name: 'o/r' }) });
     expect((await main(['block', '7', '--reason', 'waiting for "X"'], ctx)).code).toBe(0);
     expect(sent(calls)[0].body).toEqual({ body: 'Blocked: waiting for "X"' });
     expect(await main(['check'], ctx)).toEqual({ code: 0, out: 'github: o/r answers' });

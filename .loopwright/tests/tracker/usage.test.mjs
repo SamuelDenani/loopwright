@@ -14,6 +14,7 @@ const LINES = [
   ['add-task', '7', '--title', 'x', '--body-file', (f) => f, '--blocked-by', 'nope'],
   ['trailer', '7'], ['block', '7'], ['finish', '7'], ['finish', '7', '--pr', 'abc'],
   ['pr', '7', '--url', 'ftp://x', '--state', 'open'], ['pr', '7', '--url', 'https://x/pull/1', '--state', 'done'], ['pr', '7', '--state', 'open'],
+  ['block', '7', '--reason', '   '], ['create-rfc', '--title', '  ', '--body-file', (f) => f],
   ['start'], ['renew', '7', '8'], ['release', '--nope'],
 ];
 

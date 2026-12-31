@@ -1,5 +1,6 @@
 import { TrackerError } from '../lib/errors.mjs';
 import { ghClient, need } from '../lib/gh.mjs';
+import { number } from '../lib/refs.mjs';
 import { readPull, defaultBranch } from '../lib/pulls.mjs';
 import { getIssue, showIssue } from './github-read.mjs';
 
@@ -49,10 +50,11 @@ async function finish(gh, ctx, ref, { pr }) {
   return `closed #${issue.number}: ${done}`;
 }
 
-const comment = async (gh, ref, body) => {
-  await gh.send('POST', `issues/${ref}/comments`, { body });
-  return `commented on #${ref}`;
-};
+// Line one is the comment's id, to hand back as --replace; line two its address.
+async function comment(gh, ref, { body, replace }) {
+  const sent = replace ? await gh.send('PATCH', `issues/comments/${number(replace)}`, { body }) : await gh.send('POST', `issues/${ref}/comments`, { body });
+  return `${need(sent.id, 'the id of the comment')}\n${sent.html_url}`;
+}
 
 export function githubAdapter(ctx) {
   const gh = ghClient(ctx);
@@ -64,8 +66,8 @@ export function githubAdapter(ctx) {
     createRfc: async ({ title, body }) => created(await gh.send('POST', 'issues', { title, body, labels: ['rfc'] })),
     write: (ref, options) => write(gh, ref, options),
     addTask: (ref, options) => addTask(gh, ref, options),
-    comment: (ref, { body }) => comment(gh, ref, body),
-    block: (ref, { reason }) => comment(gh, ref, `Blocked: ${reason}`),
+    comment: (ref, options) => comment(gh, ref, options),
+    block: (ref, { reason }) => comment(gh, ref, { body: `Blocked: ${reason}` }),
     trailer: async (ref, { base }) => `${base === await defaultBranch(ctx) ? 'Closes' : 'Part of'} #${ref}`,
     finish: (ref, options) => finish(gh, ctx, ref, options),
     start: nothing, renew: nothing, release: nothing, pr: nothing,

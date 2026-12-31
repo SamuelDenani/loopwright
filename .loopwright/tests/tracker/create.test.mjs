@@ -35,7 +35,6 @@ describe('create-rfc and write (A2)', () => {
       { method: 'PATCH', path: 'issues/71', body: { body: 'third body' } },
     ]);
   });
-
 });
 
 describe('add-task (A2)', () => {
@@ -68,7 +67,6 @@ describe('add-task (A2)', () => {
     expect(result.code).toBe(1);
     expect(sent(calls)).toEqual([]);
   });
-
 });
 
 describe('add-task when a link fails (A2)', () => {
@@ -102,7 +100,11 @@ describe('text that must arrive unchanged (A7)', () => {
     await run(ctx, 'create-rfc', '--title', nasty, '--body-file', bodyFile(ctx, nasty));
     expect(calls[0].body).toEqual({ title: nasty, body: nasty, labels: ['rfc'] });
     expect(calls[0].args.join(' ')).not.toContain('whoami');
-    const comment = ghCtx({ 'POST issues/7/comments': ok({ html_url: 'u' }) });
+    const padded = '\n\n  body with edges  \n\n';
+    const spaces = ghCtx({ 'POST issues': ok(issue(71)) });
+    await run(spaces.ctx, 'create-rfc', '--title', '  padded title  ', '--body-file', bodyFile(spaces.ctx, padded));
+    expect(spaces.calls[0].body).toEqual({ title: '  padded title  ', body: padded, labels: ['rfc'] });
+    const comment = ghCtx({ 'POST issues/7/comments': ok({ id: 1, html_url: 'u' }) });
     await run(comment.ctx, 'comment', '7', '--body-file', bodyFile(comment.ctx, nasty));
     expect(comment.calls[0].body).toEqual({ body: nasty });
   });
