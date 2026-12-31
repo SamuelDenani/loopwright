@@ -21,7 +21,9 @@ RFC-driven issues, an agentic execution loop, and a CI quality gate. Read
 `docs/loopwright/principles.md` for the opinions in full and what each one
 refuses, `docs/loopwright/quality-gate.md` for how a verdict is reached, and
 `docs/loopwright/loop-harness.md` for how work flows from an RFC issue to a
-merged PR (the `/grill-rfc`, `/execute-issue`, and `/babysit-pr` skills).
+merged PR (the `/grill-rfc`, `/execute-issue`, and `/babysit-pr` skills), and
+`docs/loopwright/onboarding.md` for `/onboard`, which `/grill-rfc` and
+`/execute-issue` check before they start, and for every `loop` command.
 
 ### Commands
 

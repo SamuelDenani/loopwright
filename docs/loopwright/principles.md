@@ -99,6 +99,24 @@ For how work flows from an issue to a merged change, see
   never blocks on its own), or `failed` (always blocks).
   - `rejects:` a connector that reports a metric key core does not define.
   - `enforced by:` `.loopwright/scripts/lib/collect-metrics.mjs`
+- **P13 — Bookkeeping.** What may run together, what is finished and what may
+  be reopened are computed from recorded facts, never recalled by the agent
+  that directs the work.
+  - `rejects:` an orchestrator that starts a task the check refused without
+    the author's recorded word, or marks work done without evidence.
+  - `enforced by:` `.loopwright/loop/lib/ledger/checks.mjs`,
+    `.loopwright/loop/lib/ledger/next.mjs`,
+    `.loopwright/loop/lib/ledger/order.mjs`,
+    `.loopwright/loop/lib/ledger/ready.mjs`, and
+    `.loopwright/loop/lib/outcome-done.mjs`, which refuses an answer of "done"
+    with no evidence
+- **P14 — Ground.** What the loop ships is method. What is true of a host is
+  written in the host, by its onboarding, and approved there. No agent touches
+  code without it.
+  - `rejects:` a shipped agent file that states a host's rule, or a dispatch
+    with no persona.
+  - `enforced by:` `.loopwright/loop/lib/dispatch-prompt.mjs`,
+    `.loopwright/tests/shipped-method-only.test.mjs`
 
 **The P2/P8 division of labour.** P2 decides what "done" is: every
 configured check green for the current diff and review findings resolved.
@@ -147,6 +165,7 @@ language, which has no swap route.
 | T6 | Engine implementation language | — | Node |
 | T7 | Release tool | `release` | `changesets`, internal, host-first |
 | T8 | How work enters the pipeline | `intake` | hand-written RFC |
+| T9 | How a repo is divided and described | `persona` | `map.yml` and one builder and one reviewer persona per area, written by `/onboard` |
 
 A default is the recommended choice for that territory. Where the territory is
 built, the default names what runs today. Where it has no implementation yet,
@@ -192,4 +211,6 @@ RFC that changed it.
 Ids are stable. Amendments never renumber. A withdrawn opinion stays in
 place, and keeps its id, in the form `P4 (withdrawn, RFC #N)`.
 
-There are no amendments yet.
+- 2026-12-31, RFC #33: added P13 (Bookkeeping) and P14 (Ground), and the
+  territory T9 (how a repo is divided and described). No earlier id, name or
+  wording changed.

@@ -3,11 +3,19 @@
 How work flows through this repo when coding agents execute it. The quality
 gate (`docs/loopwright/quality-gate.md`) is the enforcement half; this is the
 execution half. The opinions both halves serve are stated in
-`docs/loopwright/principles.md`.
+`docs/loopwright/principles.md`. A repo is onboarded once, before anything
+below runs: `docs/loopwright/onboarding.md` says how, and has the reference of
+every `loop` command.
 
 ## Flow
 
 ```
+Repo, once
+  │  /onboard — survey, interview, a map of areas, a builder and a reviewer
+  │  persona for each, one PR that the person merges (a draft only in a repo
+  │  with no gate). /grill-rfc and /execute-issue stop until
+  │  `loop onboard status` exits 0.
+  ▼
 RFC issue (label: rfc)
   │  human writes the initial deliberation
   │  /grill-rfc <N> — agent interrogates, then:
@@ -28,14 +36,17 @@ Task sub-issue (label: task)
   │  RFC with >1 sub-issue or any blocked-by edge → feature branch
   │  (feat/rfc-<N>-<slug>): task PRs target it ("Part of #task"), and the
   │  feature branch becomes ONE draft PR to the default branch carrying
-  │  every "Closes".
+  │  "Closes #<RFC>".
   │  Per task, a lead in a worktree of its own, every agent opened by a
-  │  dispatch (persona, then a brief) that comes back in one of four ways:
+  │  dispatch (the persona of its area, then a brief) that comes back in one
+  │  of four ways: done, needs-clarification, outside-scope or blocked:
   │    planner agent (Opus)  → docs/specs/issue-<N>.md, committed
   │    coder agents (Sonnet) → one fresh agent per plan step, strict TDD,
   │                            one commit per step
-  │    reviewer agent (Opus) → fresh context, read-only; one per area
-  │                            that the diff touches
+  │    reviewer agent (Opus) → fresh context, read-only; after each step,
+  │                            then one per area that the branch touches
+  │    investigator (Opus)   → finds the cause before a fix that is not
+  │                            plain, and before a second fix of one finding
   │  → draft PR (Closes #N, or Part of #N into a feature branch)
   ▼
 Draft PR
@@ -47,7 +58,8 @@ Draft PR
   │    review findings   → fix or reply with reasons, never ignore
   │    fixes, no review  → reviewer agent reads what they changed
   │    all settled       → CI verdict on the head, if verdict.ci asks for one
-  │    merged            → ledger, close the task, `loop next`: next wave
+  │    merged            → ledger, close the task, `loop next`: next wave;
+  │                        after the last task, `loop audit --rfc`
   ▼
 Ready PR, gate green, reviews addressed → merge
 ```
@@ -59,19 +71,26 @@ Ready PR, gate green, reviews addressed → merge
   feature-branch RFC branches from the default branch. A task inside one
   branches from `feat/rfc-<N>-<slug>` and its PR targets it. Branch naming:
   `task/<N>-<slug>`.
+- **Onboarding** leaves a map, and a builder and a reviewer persona for each
+  area (what it writes is in `docs/loopwright/onboarding.md`). A dispatch opens
+  with the persona of the area that owns most of its paths: the reviewer persona
+  for a reviewer, the builder for every other role. A dispatch with no persona
+  is refused, and so is any `/grill-rfc` or `/execute-issue` run in a repo that
+  is not onboarded.
 - **The ledger** is `~/.loopwright/ledgers/<owner>/<repo>/rfc-<N>.jsonl`, written
   only through `loop ledger`, which refuses what is not proven. A fresh session
   reads `loop status --rfc <N>` and dispatches nothing that is finished. Each
   dispatch prompt carries what the ledger knows of the work: the base branch,
   the findings and unmet criteria that a review asked for, the step under
-  review, the rulings. A blocker that was closed without a merge keeps what
+  review, the rulings, and, for a branch review, what the coders and the step
+  reviews did not check. A blocker that was closed without a merge keeps what
   waits for it waiting, until the person's words are recorded with
   `loop ledger force`.
 - **Closing keywords only fire on the default branch**: task PRs against a
   feature branch say `Part of #<task>`, and the babysit loop closes the task
   issue explicitly when its PR merges into the feature branch. "Unblocked"
   therefore always means the same thing: all blocker issues merged. The
-  feature→main PR carries `Closes #<RFC>`.
+  PR from the feature branch carries `Closes #<RFC>`.
 - **Draft until ready**: PRs open as drafts. The quality gate runs on drafts
   (cheap, mechanical signal for the babysitting loop); the Claude review
   workflow skips drafts, and only runs in a repo that turned it on.
@@ -99,8 +118,8 @@ Ready PR, gate green, reviews addressed → merge
   `npm ci --prefix .loopwright` has run in that clone; CI computes it on
   every push of a public repo and on request (`run-gate` label) in a private
   one. `verdict.ci` names the PRs that need the CI verdict before they merge.
-  Inside an RFC that is normally one PR, the feature branch into `main`. See
-  `docs/loopwright/quality-gate.md`.
+  Inside an RFC that is normally one PR, the feature branch into the default
+  branch. See `docs/loopwright/quality-gate.md`.
 - **The grill phase is session-scoped.** `/grill-rfc` holds its task spine
   and its sub-issue drafts in the session that runs it: the spine is a native
   task list, the drafts are `draft-<slug>.md` files in a scratch directory,
@@ -120,7 +139,7 @@ Ready PR, gate green, reviews addressed → merge
 ## Opinions
 
 The opinions the loop runs on are stated once, in
-`docs/loopwright/principles.md`, and this file does not restate them. Three
+`docs/loopwright/principles.md`, and this file does not restate them. Five
 of them bear directly on the mechanics above:
 
 | Opinion | The question it settles |
@@ -128,15 +147,19 @@ of them bear directly on the mechanics above:
 | P1 | Where loop state lives |
 | P2 | What counts as "done" |
 | P8 | Who may perform an irreversible action, merge included |
+| P13 | Who knows what may run together and what is finished: the ledger, not the agent that directs |
+| P14 | Where the facts of a repo live: in the repo, by its onboarding, never in a shipped agent |
 
 ## Pieces
 
 | Piece | Where |
 |---|---|
 | Execution agents (planner / coder / reviewer / investigator) | `.claude/agents/` |
+| Onboarding agents (area-mapper / persona-writer) | `.claude/agents/` |
 | Refinement agents (boundary-reviewer / set-reviewer / sub-issue-reviewer) | `.claude/agents/` |
-| Skills (grill-rfc / execute-issue / babysit-pr) | `.claude/skills/` |
-| CLI: this repo's commands and shortcut spellings, the ledger, what may start | `.loopwright/loop/cli.mjs` |
+| Skills (onboard / grill-rfc / execute-issue / babysit-pr) | `.claude/skills/` |
+| CLI: onboarding, this repo's commands and shortcut spellings, the ledger, what may start. Every command is in `docs/loopwright/onboarding.md` | `.loopwright/loop/cli.mjs` |
+| Map and personas of this repo | `.loopwright/map.yml`, `.loopwright/onboarding.yml`, `.loopwright/personas/` |
 | Specs | `docs/specs/issue-<N>.md` |
 | Quality gate | `.loopwright/scripts/quality-gate.mjs`, `docs/loopwright/quality-gate.md` |
 | CI | `.github/workflows/quality-gate.yml`, `claude-code-review.yml` |
