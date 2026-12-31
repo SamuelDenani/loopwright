@@ -50,6 +50,10 @@ const APPLY = {
     if (task === undefined) state.accepted[dispatch] = { at, by, who, where };
     else taskOf(state, task).approval = { at, by, who, where, hash };
   },
+  // The last state of a dispatch is the one that counts.
+  worker(state, { dispatch, state: now, cwd, session, why, at }) {
+    state.workers[dispatch] = { state: now, cwd, at, ...(session ? { session } : {}), ...(why ? { why } : {}) };
+  },
   ruling: (state, event) => state.rulings.push(event),
   force(state, event, at) {
     state.forces.push(event);
@@ -68,7 +72,7 @@ const APPLY = {
 
 /** The state: `{ base, started, tasks, taskOrder, dispatches, order, next, rulings, forces, accepted }`, `accepted` being the acceptance of each plan by its dispatch id, `taskOrder` being the ids in the order they were registered; each task has its `status`, `open`, `asks`, `waitsOn`, `rounds` and `review` worked out. */
 export function stateOf(events) {
-  const state = { base: null, started: false, tasks: {}, taskOrder: [], dispatches: {}, order: [], rulings: [], forces: [], accepted: {}, forceAt: [], closedAt: {} };
+  const state = { base: null, started: false, tasks: {}, taskOrder: [], dispatches: {}, order: [], rulings: [], forces: [], accepted: {}, workers: {}, forceAt: [], closedAt: {} };
   // `forceAt` and `closedAt` are the place of each event among the events, which order a force and a close that share a time.
   events.forEach((event, at) => APPLY[event.type](state, event, at));
   return settle(state);
