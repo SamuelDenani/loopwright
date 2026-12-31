@@ -13,6 +13,11 @@ const HINT = `The Agentistics board is available on this machine. To track RFCs 
 tracker:
   provider: agentask
 
+To have the loop open its specialists as Agentistics sessions, add:
+
+workers:
+  provider: agentistics
+
 This note is shown once.`;
 
 function parseFlag(argv) {
