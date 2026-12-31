@@ -51,7 +51,9 @@ describe('loop worker ask', () => {
     expect(out).toContain(said);
     expect(textOf(shop.root)).toBe(before);
   });
+});
 
+describe('loop worker ask (2)', () => {
   it('refuses when the list cannot be read, and records nothing', async () => {
     const shop = await silentShop();
     shop.fake.set({ listExit: 1 });

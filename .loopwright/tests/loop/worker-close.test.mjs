@@ -61,7 +61,9 @@ describe('loop worker close (A5)', () => {
     expect((await asLeader(shop, CLOSE)).code).toBe(0);
     expect(workerEvents(shop).at(-1).state).toBe('closed');
   });
+});
 
+describe('loop worker close (A5) (2)', () => {
   it('counts a session that is already gone as retired, and does not ask agentop to retire it', async () => {
     const shop = await recorded();
     const empty = fakeAgentop({}, { AGENTOP_MANAGED_ID: 'session-1' });

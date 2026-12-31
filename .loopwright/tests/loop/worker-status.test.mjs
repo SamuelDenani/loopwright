@@ -57,7 +57,9 @@ describe('loop worker status, one case for each state (A2)', () => {
     expect(out).toContain('d1 unknown');
     expect(out).not.toContain('ended');
   });
+});
 
+describe('loop worker status, one case for each state (A2) (2)', () => {
   it('is answered, whatever the session does, and says to verify and record it', async () => {
     const shop = await openedShop();
     await giveBack(shop, OUTCOMES.done);

@@ -49,7 +49,9 @@ describe('loop worker return (A1)', () => {
     expect(out).toContain('d1 already has an answer');
     expect(kept(shop)).toBe(reply(OUTCOMES.done));
   });
+});
 
+describe('loop worker return (A1) (2)', () => {
   it('keeps one of two that come at the same moment', async () => {
     const shop = await openedShop();
     const both = await Promise.all([giveBack(shop, OUTCOMES.done), giveBack(shop, OUTCOMES.blocked)]);

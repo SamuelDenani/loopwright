@@ -44,7 +44,9 @@ describe('loop worker end, a worker that died with uncommitted work (A3)', () =>
     git(shop.wt, 'apply', join(runOf(shop), 'left.patch'));
     expect(treeNow(shop.wt)).toBe(lost);
   });
+});
 
+describe('loop worker end, a worker that died with uncommitted work (A3) (2)', () => {
   it('leaves no patch for a worktree that is clean, and says so', async () => {
     const shop = await openedShop();
     listing(shop, EXITED);

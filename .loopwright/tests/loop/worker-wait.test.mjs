@@ -51,7 +51,9 @@ describe('loop worker wait', () => {
     expect(out).toContain('d1 answered');
     expect(clock.slept).toHaveLength(3);
   });
+});
 
+describe('loop worker wait (2)', () => {
   it('comes back when the worker ends, at the next read of the list', async () => {
     const shop = await openedShop();
     const clock = clockAt(5, async (n) => { if (n === 2) listing(shop, { status: 'exited', activity: 'exited' }); });

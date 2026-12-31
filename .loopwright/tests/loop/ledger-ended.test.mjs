@@ -46,7 +46,9 @@ describe('a dispatch that ended without an answer', () => {
     const other = JSON.parse((await dispatchOf(root, coderBrief(2), '--json')).out);
     expect(readFileSync(other.prompt, 'utf8')).not.toContain('ended without an answer');
   });
+});
 
+describe('a dispatch that ended without an answer (2)', () => {
   it('says there was nothing uncommitted when the patch is none', async () => {
     const root = await outShop();
     endedLine(root, 'd1', { patch: undefined });

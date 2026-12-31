@@ -43,7 +43,9 @@ describe('loop worker end, who may be ended', () => {
     expect(kills(shop).map(({ args }) => args)).toEqual([['session', 'kill', SESSION]]);
     expect(workerEvents(shop).at(-1)).toMatchObject({ state: 'ended', why: 'lost' });
   });
+});
 
+describe('loop worker end, who may be ended (2)', () => {
   it('kills one that stayed silent after it was asked, and records that it was silent twice', async () => {
     const shop = await openedShop();
     leaveWork(shop.wt);
@@ -78,7 +80,9 @@ describe('loop worker end, who may be ended', () => {
     expect(snapshot(shop, textOf)).toEqual(before);
     expect(kills(shop)).toEqual([]);
   });
+});
 
+describe('loop worker end, who may be ended (3)', () => {
   it('refuses a worktree that is half done, with the work and the settings where they were', async () => {
     const shop = await openedShop();
     leaveWork(shop.wt);
