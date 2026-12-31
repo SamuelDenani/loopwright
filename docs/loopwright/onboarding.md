@@ -377,8 +377,23 @@ Who opens the specialists: subagents, which is the default, or sessions of
 Agentistics. `check` says which one is set, and why, and whether this machine can
 do it. It opens nothing. Flag: `--workers <subagent|agentistics>`, which beats
 the setting.
-Exit codes: 0. 1 when Agentistics is chosen and cannot be used here, with the
-reason. 2 for no subcommand, a wrong flag, or a config that cannot be read.
+`open <dispatch> --rfc <N>` opens one dispatch of the ledger as one session of
+Agentistics, once. Run it in the linked worktree of the task, on its branch, with
+`npm ci --prefix .loopwright` done there. It checks the setting, the dispatch and
+the approval of its task, then writes `.loopwright/run/<dispatch>/` and
+`.claude/settings.local.json` (the agent, the denials and the guard), both kept
+out of git, and starts the session. It refuses a worktree that has a worker
+already, except for reviewers, and a settings file that git tracks or that you
+made. Asked again it says the same session, or finds the one that a killed call
+started. With no room (memory, or the cap on top models) the dispatch waits and a
+later call opens it. Flag: `--workers`.
+`guard` is the hook of a worker: it reads one call of a tool as JSON on stdin and
+refuses what a worker may not do (starting agents or sessions, writing to the
+board or the ledger). It never says `allow`, and it stops drift, not intent.
+Exit codes: 0, and for `guard` also a refusal, which is a JSON on stdout. 1 when
+Agentistics is chosen and cannot be used here, with the reason, or when `open`
+refuses, waits for room, or cannot tell whether the session started. 2 for no
+subcommand, a wrong flag, or a config that cannot be read.
 
 ## Limits
 
