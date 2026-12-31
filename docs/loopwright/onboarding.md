@@ -315,7 +315,7 @@ Exit codes: 0, 1 for a task that is not registered or has ended already.
 ### `loop status`
 
 Who is on what in each task of an RFC, how many dispatches and fix rounds it has
-had, what is blocked, what waits on the person, and the rulings. With no `--rfc`, one line for each ledger of the repo.
+had, what is blocked, what waits on the person (a task with no approval of its current text has a line of its own), and the rulings. With no `--rfc`, one line for each ledger of the repo.
 Flags: `--rfc <N>`, `--json`.
 Exit codes: 0, also when there is no ledger. 2 for a `--rfc` that is not a
 number, or an extra argument.
@@ -351,7 +351,8 @@ registered), 2 with no `--rfc` or no `--task`.
 
 ### `loop pr-body`
 
-The criteria with what was run and seen, the rulings and what was not checked, as
+The approval of the task and the acceptance of its plan as they were recorded (an agent's is
+written as an agent's, never as a person's), the criteria with what was run and seen, the rulings and what was not checked, as
 Markdown between `<!-- loop pr-body -->` markers, for the body of a task PR. Run
 it in the worktree of the task. When `loop ready` would say yes, it lists only
 what the branch reviews left, because they were told what the coders and the step
