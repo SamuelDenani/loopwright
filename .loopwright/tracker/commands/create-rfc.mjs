@@ -3,5 +3,5 @@ import { defineCommand } from '../lib/command.mjs';
 export const { summary, run } = defineCommand({
   name: 'create-rfc', summary: 'Create an RFC and print its reference',
   options: { title: { required: true }, 'body-file': { required: true } },
-  act: (adapter, input) => adapter.createRfc(input),
+  writes: true, act: (adapter, input) => adapter.createRfc(input),
 });

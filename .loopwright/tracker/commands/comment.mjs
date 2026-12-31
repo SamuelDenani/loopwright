@@ -9,5 +9,5 @@ const badReplace = ({ replace }, tracker) => (tracker === 'github' && replace !=
 export const { summary, run } = defineCommand({
   name: 'comment', summary: 'Add a comment to an RFC or task, or with --replace edit one in place',
   positionals: ['ref'], options: { 'body-file': { required: true }, replace: {} },
-  check: badReplace, act: (adapter, input) => adapter.comment(input.ref, input),
+  check: badReplace, writes: true, queued: true, act: (adapter, input) => adapter.comment(input.ref, input),
 });

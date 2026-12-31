@@ -1,4 +1,4 @@
-import { TrackerError } from './errors.mjs';
+import { BoardDown, TrackerError } from './errors.mjs';
 import { leaseRoutes } from './board-lease.mjs';
 import { parseRef } from './refs.mjs';
 import { safe } from './safe.mjs';
@@ -59,10 +59,10 @@ const strangeAnswer = 'its answer is not in the shape of the Agentistics board';
 
 const errorsFor = (url) => ({
   down: (what) =>
-    new TrackerError(`Cannot use the board at ${url}: ${what}. Start Agentistics or fix tracker.agentask.url in ~/.loopwright/config.yml, or use --tracker github for a new RFC.`, 3),
+    new BoardDown(`Cannot use the board at ${url}: ${what}. Start Agentistics or fix tracker.agentask.url in ~/.loopwright/config.yml, or use --tracker github for a new RFC.`, { url, why: what }),
   // A write that was sent and got no answer, or a 5xx, may have been done: asking the user to start another tracker would be wrong.
   unsure: (what) =>
-    new TrackerError(`The board at ${url} did not complete this change (${what}). The change may have gone through: look at the board, then run the same command again.`, 3),
+    new BoardDown(`The board at ${url} did not complete this change (${what}). The change may have gone through: look at the board, then run the same command again.`, { url, why: what }),
 });
 
 function sender(url, doFetch, timeoutMs, { down, unsure }) {

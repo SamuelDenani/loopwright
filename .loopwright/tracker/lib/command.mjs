@@ -4,6 +4,7 @@ import { TrackerError } from './errors.mjs';
 import { parseRef } from './refs.mjs';
 import { adapterFor } from './adapter.mjs';
 import { readSettings, resolveSettings } from './settings.mjs';
+import { runOnBoard } from './board-run.mjs';
 
 const camel = (name) => name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
 
@@ -42,7 +43,8 @@ function parse(argv, { positionals, options }, problem) {
 }
 
 // A command only parses, picks the adapter and prints. `check(values, tracker)` returns a problem text, or nothing.
-export function defineCommand({ name, summary, positionals = [], options = {}, check = () => undefined, act }) {
+// `writes`: it changes the board, so the queue is replayed first. `queued`: it waits in the queue when the board is down.
+export function defineCommand({ name, summary, positionals = [], options = {}, check = () => undefined, prepare = (input) => input, writes = false, queued = false, act }) {
   const byRef = positionals.length > 0;
   const spec = { positionals, options: byRef ? options : { ...options, tracker: {} } };
   const usage = usageLine(name, positionals, spec.options);
@@ -59,8 +61,9 @@ export function defineCommand({ name, summary, positionals = [], options = {}, c
     const found = check(values, target.tracker);
     if (found) throw problem(found);
     if ('body-file' in options) values.body = readBody(values['body-file'], problem);
-    const input = Object.fromEntries(Object.entries({ ...values, ref: target.ref }).map(([key, value]) => [camel(key), value]));
-    const result = await act(adapterFor(target.tracker, ctx), input);
+    const input = prepare(Object.fromEntries(Object.entries({ ...values, ref: target.ref }).map(([key, value]) => [camel(key), value])));
+    const adapter = adapterFor(target.tracker, ctx);
+    const result = await (writes && target.tracker === 'agentask' ? runOnBoard({ adapter, name, queued, input, act }) : act(adapter, input));
     return { code: 0, out: typeof result === 'string' ? result : JSON.stringify(result, null, 2) };
   }
   return { summary, run };

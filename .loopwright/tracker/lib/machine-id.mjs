@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { linkSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { TrackerError } from './errors.mjs';
+import { createWhole } from './whole-file.mjs';
 
 const SHAPE = /^[0-9a-f]{32}$/;
 
@@ -14,18 +15,9 @@ const readOrNull = (path) => {
   }
 };
 
-// The file appears whole or not at all: it is written under another name, then linked, and a link never overwrites. Two commands at once end up with the first id.
 function create(path) {
   mkdirSync(dirname(path), { recursive: true });
-  const temp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}`;
-  writeFileSync(temp, `${randomBytes(16).toString('hex')}\n`, { flag: 'wx' });
-  try {
-    linkSync(temp, path);
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-  } finally {
-    unlinkSync(temp);
-  }
+  createWhole(path, `${randomBytes(16).toString('hex')}\n`);
 }
 
 /** A random id that names this computer in the lease holder. A hostname would change with the network, and a lease renewed by us would be refused. */

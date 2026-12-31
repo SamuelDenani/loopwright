@@ -53,13 +53,14 @@ export function ghClient(ctx) {
   return {
     get: async (path) => object(await call(path), path),
     send: async (method, path, payload) => object(await call(path, ['--method', method, '--input', '-'], JSON.stringify(payload)), path),
-    async list(path) {
+    // Page by page; `last(items)` says that the page just read was the last one that is wanted.
+    async list(path, last = () => false) {
       const all = [];
       for (let page = 1; ; page += 1) {
-        const items = await call(`${path}?per_page=${PAGE}&page=${page}`);
+        const items = await call(`${path}${path.includes('?') ? '&' : '?'}per_page=${PAGE}&page=${page}`);
         if (!Array.isArray(items)) throw UNEXPECTED(path, 'a list');
         all.push(...items);
-        if (items.length < PAGE) return all;
+        if (items.length < PAGE || last(items)) return all;
       }
     },
   };

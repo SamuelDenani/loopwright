@@ -47,11 +47,12 @@ describe('pr run again', () => {
     expect(posts(board).length).toBe(before);
   });
 
-  it('after a lost answer on the link, the second run adds no second link', async () => {
+  it('after a lost answer on the link, the change is queued, and the second run replays it and adds no second link', async () => {
     const board = await boardCtx();
     const { tasks } = await rfcWithTasks(board, 'One');
     board.fake.dropNext();
-    expect((await pr(board, tasks[0], 'ready')).code).toBe(3);
+    const lost = await pr(board, tasks[0], 'ready');
+    expect([lost.code, lost.out.startsWith(`queued: pr ${tasks[0]}`)]).toEqual([0, true]);
     expect((await pr(board, tasks[0], 'ready')).code).toBe(0);
     expect([links(board).length, piece(board, tasks[0]).status]).toEqual([1, 'in_review']);
   });
