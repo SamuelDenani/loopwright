@@ -12,6 +12,7 @@ fail() { echo "pre-commit: $1" >&2; exit 1; }
 # --- gated shortcuts in staged additions -------------------------------------
 # Each of these but "as any" blocks the PR in CI; rejecting them here saves the
 # round-trip. The gate does not measure "as any", and the hook refuses it anyway.
+# .only( and .skip( match any call of that name, and the gate counts only a test's.
 # Fixtures are excluded to mirror `sources.ignore` in .loopwright/config.json:
 # they exist to give the gate's detectors something to detect, so a fixture
 # carrying a .skip or an @ts-ignore is the point, not a defect. Without this,
@@ -42,6 +43,7 @@ if [ -n "$added" ]; then
     if match=$(grep -En "${patterns[i]}" <<<"$added" | head -1); then
       gate='the quality gate blocks this in CI.'
       [ "${patterns[i]}" != '\bas any\b' ] || gate='the quality gate does not measure this, but it silences the type checker as a ts-ignore does.'
+      case "${patterns[i]}" in '\.only'* | '\.skip'*) gate="the quality gate blocks this in CI when it is a test's: the hook matches any call of that name." ;; esac
       fail "staged change adds ${patterns[i+1]} — $gate Fix the cause instead.
   ${match}"
     fi

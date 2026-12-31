@@ -21,10 +21,21 @@ function refused(line) {
 }
 
 describe('the pre-commit hook, for a shortcut that it refuses', () => {
-  it('says that the gate blocks a focused test in CI, which the analyzer measures', () => {
+  it('says that the gate blocks a focused test in CI, and that the hook matches any such call', () => {
     const { status, stderr } = refused(focus);
     expect(status).toBe(1);
-    expect(stderr).toContain('a focused test (.only) — the quality gate blocks this in CI.');
+    expect(stderr).toContain("a focused test (.only) — the quality gate blocks this in CI when it is a test's: the hook matches any call of that name.");
+  });
+
+  it('refuses a call of that name that is not a test, and says that the gate counts only a test\'s', () => {
+    const { status, stderr } = refused(`rows${'.skip'}(2);`);
+    expect(status).toBe(1);
+    expect(stderr).toContain("a skipped test (.skip) — the quality gate blocks this in CI when it is a test's: the hook matches any call of that name.");
+  });
+
+  it('still says that the gate blocks a ts-ignore, which it measures wherever it is written', () => {
+    const { stderr } = refused(`// ${'@ts-ignore'}`);
+    expect(stderr).toContain('@ts-ignore — the quality gate blocks this in CI.');
   });
 
   it('refuses a cast to any too, and does not say that the gate blocks it: the gate does not measure it', () => {
