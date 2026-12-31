@@ -23,6 +23,15 @@ import { HOST_ROOT } from '../scripts/lib/paths.mjs';
 const COMMANDS_DIR = join(import.meta.dirname, 'commands');
 const EXTENSION = '.mjs';
 
+const MISSING_PACKAGE = /^Cannot find package '/;
+const INSTALL = 'npm ci --prefix .loopwright';
+
+/** A bare package that is not installed has a fix, and a file of ours that is gone does not. */
+const failure = (name, error) => {
+  const fix = error.code === 'ERR_MODULE_NOT_FOUND' && MISSING_PACKAGE.test(error.message) ? `\nA package is missing. Run: ${INSTALL}` : '';
+  return `loop ${name} could not run: ${error.message}${fix}`;
+};
+
 const load = (dir, name) => import(pathToFileURL(join(dir, `${name}${EXTENSION}`)).href);
 
 async function commandList(dir, names) {
@@ -50,7 +59,7 @@ export async function runLoop([name, ...argv], ctx, dir = COMMANDS_DIR) {
     if (!Number.isInteger(result?.code) || typeof result.out !== 'string') throw new Error('it returned no { code, out }');
     return result;
   } catch (error) {
-    return { code: 2, out: `loop ${name} could not run: ${error.message}` };
+    return { code: 2, out: failure(name, error) };
   }
 }
 
