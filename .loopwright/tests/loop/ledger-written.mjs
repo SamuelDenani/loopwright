@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { hashOf } from '../../loop/lib/ledger/approval.mjs';
 import { makeRepo } from './support.mjs';
 import { RFC, ledgerFile, taskOf } from './ledger-support.mjs';
 
@@ -12,6 +13,8 @@ export const dispatch = (id, at, extra) => ({ type: 'dispatch', at: T(at), id, t
 export const coder = (id, at, n) => dispatch(id, at, { role: 'coder', step: { n, of: 3, text: 'x' }, persona: persona('Vera', 'builder') });
 export const reviewer = (id, at, reviews) => dispatch(id, at, { role: 'reviewer', scope: 'branch', reviews, persona: persona('Otto', 'reviewer') });
 export const back = (dispatch_, at, answer) => ({ type: 'return', at: T(at), dispatch: dispatch_, answer, head: 'abc' });
+/** The approval by a person of each task of a `tasks` event, as the ledger writes it: tests that build a state by hand need it before a dispatch. */
+export const approvals = ({ tasks, at }) => tasks.map((task) => ({ type: 'approval', at, task: task.id, hash: hashOf(task), by: 'person', who: 'octocat', where: 'said so' }));
 export const DONE = { outcome: 'done', evidence: [{ command: 'c', showed: 's' }], notChecked: 'n' };
 
 /** What a session that was killed leaves: one file. Task 61 is under review, 62 waits for 61, 63 asked a question, 64 is merged. */

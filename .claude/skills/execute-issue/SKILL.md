@@ -101,8 +101,11 @@ entry of the `blockedBy` of `show`, `id` the `ref` (a whole number is a number).
 
 ```json
 { "base": "<branch>", "tasks": [{ "id": 61, "title": "...", "paths": ["dir/**"], "blockedBy": [60],
-  "labels": [], "criteria": [{ "id": "A1", "action": "...", "effect": "...", "check": "..." }] }] }
+  "labels": [], "text": "...", "criteria": [{ "id": "A1", "action": "...", "effect": "...", "check": "..." }] }] }
 ```
+
+`text` is what `text <ref>` prints. Before the first dispatch, show the person, once, the title and criteria of every task that waits for an approval (`status`
+says so, and so does a refused dispatch), and record each answer as `/grill-rfc` does. Never record an approval that the person did not give.
 
 `base` is the branch that task PRs go into: the feature branch
 `feat/rfc-<RFC>-<slug>` with several tasks or an edge (made from the default
@@ -219,7 +222,8 @@ node .loopwright/loop/cli.mjs paths --rfc <RFC> --task <N>
 ```
 
 Exit 1: the task waits for what the line names: stop, and run `paths` again when
-that one has merged. Exit 0: commit the spec (`docs: add spec for #<N>`) and link
+that one has merged. Exit 0: record the plan: `ledger approval` with `{ "dispatch", "by", "who", "where" }`, `by` `agent`;
+commit the spec (`docs: add spec for #<N>`) and link
 it with `node .loopwright/tracker/cli.mjs comment <N> --body-file <file>`.
 
 ## 7. Implement, step by step

@@ -2,6 +2,7 @@
 import { oneLine } from '../fields.mjs';
 import { givenBy } from './criteria.mjs';
 import { dispatchOf } from './keys.mjs';
+import { approvalPart } from './pr-approval.mjs';
 import { notCheckedOf } from './not-checked.mjs';
 import { fixRoundsOf } from './rounds.mjs';
 
@@ -59,7 +60,7 @@ export function prBody(state, task, { home = '', notes = [], ready = false } = {
   const dispatches = task.dispatches.map((id) => state.dispatches[id]);
   const reviews = Object.values(task.branch).map(({ dispatch }) => state.dispatches[dispatch]);
   return [
-    START, ...criteriaPart(task, reviews, cell), '', ...rulingsPart(state, task, flat), '', ...notCheckedPart(dispatches, reviews, ready, flat), '',
+    START, ...approvalPart(state, task, flat), '', ...criteriaPart(task, reviews, cell), '', ...rulingsPart(state, task, flat), '', ...notCheckedPart(dispatches, reviews, ready, flat), '',
     `Dispatches: ${task.rounds.length}, fix rounds: ${fixRoundsOf(task.rounds)}`, ...notes.map((note) => `<!-- ${note} -->`), END,
   ].join('\n');
 }

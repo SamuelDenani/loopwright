@@ -10,7 +10,7 @@ dispatched fresh, with no memory of how the code was written — that is the
 point: you review what IS there, not what was meant.
 
 You receive: the diff to review, the spec path (`docs/specs/issue-<N>.md`), the
-issue number and the base branch. The prompt ends with what the ledger records:
+task reference and the base branch. The prompt ends with what the ledger records:
 for a step review, the text of the step that each reviewed dispatch did; for a
 branch review, the rulings on the task, so that you judge what they deferred
 against what they say and do not ask again for what was parked, and what the coders and the step reviews did not check: check each one, or repeat it in your own `notChecked`.

@@ -18,17 +18,20 @@ describe('loop status for a person who lost the session', () => {
     expect(fresh(written(TALE)).out.split('\n')).toEqual([
       'RFC 12 · 3 tasks · base main',
       '#61 Task 61: working',
+      '  waits for an approval: none is recorded',
       '  stopped after d2 reviewer, branch review: done, verdict changes',
       '  changes asked by d2 (branch review of checkout):',
       '    - Total can go negative.',
       '      Also on a zero cart.',
       '  2 dispatches, 0 fix rounds',
       '#62 Task 62: running',
+      '  waits for an approval: none is recorded',
       `  d4 coder Vera · checkout: step 1 of 3, sonnet, since ${T(6)} (21 h ago)`,
       '    prompt: /p/d4.md',
       '  d3 was replaced by d4',
       '  2 dispatches, 0 fix rounds',
       '#63 Task 63: needs-answer',
+      '  waits for an approval: none is recorded',
       '  1 dispatch, 0 fix rounds',
       '',
       'Waits on the person:',
@@ -69,7 +72,7 @@ describe('loop status, for what is approved', () => {
 describe('loop status, for how long ago',  () => {
   it('says how long ago in minutes, hours and days, and never a time that is yet to come', () => {
     const ago = (at) => JSON.parse(fresh(written([{ type: 'tasks', at, base: 'main', tasks: [taskOf(61)] }, { ...coder('d1', 1, 1), at }]), '--json').out);
-    const line = (at) => fresh(written([{ type: 'tasks', at, base: 'main', tasks: [taskOf(61)] }, { ...coder('d1', 1, 1), at }])).out.split('\n')[2];
+    const line = (at) => fresh(written([{ type: 'tasks', at, base: 'main', tasks: [taskOf(61)] }, { ...coder('d1', 1, 1), at }])).out.split('\n')[3];
     expect(ago('2026-01-02T03:00:00.000Z').tasks[0].open).toHaveLength(1);
     expect(line('2026-01-02T03:00:00.000Z')).toContain('(4 min ago)');
     expect(line('2026-01-02T03:04:05.000Z')).toContain('(under a minute ago)');

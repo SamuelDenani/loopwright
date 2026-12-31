@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { briefOf, onboarded } from './brief-support.mjs';
 import { callLoop } from './support.mjs';
+import { PERSON } from './ledger-support.mjs';
 import { T, repoWith, shop, taskOf, tasksEvent, out } from './next-support.mjs';
 
 const RFC = 't-3750c3f14f';
@@ -106,6 +107,7 @@ describe('loop ledger dispatch, for a piece of the board', () => {
   it('writes the prompt with the id as it is, keeps it in the ledger, and refuses what the ledger refuses by that id', async () => {
     const root = await onboarded();
     expect((await call(root, 'tasks', { base: 'main', tasks: [taskOf(P)] })).code).toBe(0);
+    expect((await call(root, 'approval', { task: P, ...PERSON })).code).toBe(0);
     const sent = await call(root, 'dispatch', briefOf('coder', { task: P }), '--json');
     const { id, prompt } = JSON.parse(sent.out);
     expect([id, readFileSync(prompt, 'utf8')]).toEqual(['d1', expect.stringContaining(`Task ${P}: Accept a gift card as payment`)]);

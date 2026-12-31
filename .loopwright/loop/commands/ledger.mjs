@@ -9,7 +9,7 @@ import { makeDispatch } from '../lib/ledger/make-dispatch.mjs';
 import { notes, place } from '../lib/ledger/place.mjs';
 import { record } from '../lib/ledger/record.mjs';
 
-export const summary = 'Record an event of an RFC: tasks, dispatch, return, ruling, force, merged, closed. It refuses what is not proven. --rfc <N> --input <file|->.';
+export const summary = 'Record an event of an RFC: tasks, approval, dispatch, return, ruling, force, merged, closed. It refuses what is not proven. --rfc <N> --input <file|->.';
 
 const USAGE = [
   `loop ledger <${TYPES.join('|')}> --rfc <N> --input <file|->.`,

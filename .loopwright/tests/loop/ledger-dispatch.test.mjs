@@ -17,7 +17,7 @@ describe('loop ledger dispatch', () => {
     expect(code).toBe(0);
     expect(out.split('\n')).toEqual(['id: d1', `prompt: ${prompt}`, 'model: sonnet', 'label: coder Vera · checkout']);
     expect(readFileSync(prompt, 'utf8')).toMatch(/^You are Vera, the builder of checkout\./);
-    expect(eventsOf(root)[1]).toEqual({
+    expect(eventsOf(root)[2]).toEqual({
       type: 'dispatch', at: '2026-01-02T03:04:05.000Z', id: 'd1', task: 61, role: 'coder', step: { n: 1, of: 3, text: 'Do step 1.' },
       area: 'checkout', others: [], persona: { area: 'checkout', role: 'builder', name: 'Vera', hash: expect.stringMatching(/^[0-9a-f]{64}$/) },
       model: 'sonnet', paths: ['src/checkout/place.ts', 'src/checkout/totals.ts'], criteria: ['A1'], head: expect.stringMatching(/^[0-9a-f]{40}$/), prompt,
@@ -37,7 +37,7 @@ describe('loop ledger dispatch', () => {
     const root = await registered();
     await dispatchOf(root, coderBrief(1));
     await dispatchOf(root, coderBrief(2), '--reason', 'Because.');
-    expect(eventsOf(root).slice(1).map(({ id, reason }) => [id, reason])).toEqual([['d1', undefined], ['d2', 'Because.']]);
+    expect(eventsOf(root).slice(2).map(({ id, reason }) => [id, reason])).toEqual([['d1', undefined], ['d2', 'Because.']]);
   });
 
   it('refuses what the brief would refuse, and records nothing', async () => {
@@ -45,7 +45,7 @@ describe('loop ledger dispatch', () => {
     const { code, out } = await dispatchOf(root, briefOf('coder', { paths: ['src/generated/api.ts'] }));
     expect(code).toBe(1);
     expect(out).toMatch(/^REFUSED brief: .*off limits/);
-    expect(eventsOf(root)).toHaveLength(1);
+    expect(eventsOf(root)).toHaveLength(2);
   });
 });
 

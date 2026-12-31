@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect } from 'vitest';
 import { onboarded } from './brief-support.mjs';
 import { callLoop, git, writeFiles } from './support.mjs';
-import { A1, A2, CODER_DONE, RFC, coderBrief, dispatchOf, eventsOf, ledger, returns, reviewBrief, reviewDone, taskOf } from './ledger-support.mjs';
+import { A1, A2, CODER_DONE, RFC, approve, coderBrief, dispatchOf, eventsOf, ledger, returns, reviewBrief, reviewDone, taskOf } from './ledger-support.mjs';
 
 export const MET = (id, extra = {}) => ({ id, met: true, ran: `npm test -- ${id}`, showed: `${id} ok`, ...extra });
 const nextId = (root) => `d${eventsOf(root).filter(({ type }) => type === 'dispatch').length + 1}`;
@@ -17,6 +17,7 @@ export async function taskShop(task = taskOf(61)) {
   git(root, 'commit', '-q', '-m', 'onboarded');
   git(root, 'checkout', '-q', '-b', 'task/61');
   expect((await ledger(root, 'tasks', { base: 'main', tasks: [task] })).code).toBe(0);
+  expect((await approve(root, task.id)).code).toBe(0);
   return root;
 }
 

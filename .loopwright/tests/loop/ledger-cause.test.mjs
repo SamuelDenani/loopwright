@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { checkDispatch } from '../../loop/lib/ledger/check-dispatch.mjs';
 import { stateOf } from '../../loop/lib/ledger/state.mjs';
+import { approvals } from './ledger-written.mjs';
 
 const AT = '2026-01-02T03:04:05.000Z';
 const A = [{ id: 'A1', action: 'a', effect: 'e', check: 'c' }];
@@ -11,7 +12,7 @@ const fixOf = (id, extra) => ({ type: 'dispatch', at: AT, id, task: 1, role: 'co
 const looked = (id, extra) => ({ type: 'dispatch', at: AT, id, task: 1, role: 'investigator', area: 'a', others: [], criteria: ['A1'], ...extra });
 const back = (dispatch, answer) => ({ type: 'return', at: AT, dispatch, answer, head: 'h' });
 const found = (cause = CAUSE) => ({ outcome: 'done', evidence: [{ command: 'go test', showed: 'FAIL' }], notChecked: 'x', cause, reproduced: true, ruledOut: [{ alternative: 'Cache', check: 'Cleared' }] });
-const whys = (events, event) => checkDispatch(stateOf([tasks, ...events]), event).map(({ what }) => what);
+const whys = (events, event) => checkDispatch(stateOf([tasks, ...approvals(tasks), ...events]), event).map(({ what }) => what);
 const fixed = (id = 'd1', cause = CAUSE, extra = {}) => [fixOf(id, { cause, ...extra }), back(id, { outcome: 'done' })];
 
 describe('the first fix of a finding', () => {

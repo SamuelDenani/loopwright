@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { checkDispatch } from '../../loop/lib/ledger/check-dispatch.mjs';
 import { stateOf } from '../../loop/lib/ledger/state.mjs';
-import { LEDGER, T, back, coder, dispatch, fresh, written } from './ledger-written.mjs';
+import { LEDGER, T, approvals, back, coder, dispatch, fresh, written } from './ledger-written.mjs';
 import { taskOf } from './ledger-support.mjs';
 
 const tasks = { type: 'tasks', at: T(1), base: 'main', tasks: [taskOf(61)] };
@@ -12,7 +12,7 @@ const X = { at: 'src/pay.go:4', what: 'The card is taken off twice.' };
 const Y = { at: 'src/fees.go:7', what: 'The fee is added after the card.' };
 const fix = (id, at, extra) => ({ ...dispatch(id, at, { role: 'coder', fix: `Fix ${id}.`, finding: A }), ...extra });
 const done = (id, at) => back(id, at, { outcome: 'done', evidence: [{ command: 'c', showed: 's' }], notChecked: 'n', commits: ['abc'] });
-const whys = (events, event) => checkDispatch(stateOf([tasks, ...events]), event).map(({ what }) => what);
+const whys = (events, event) => checkDispatch(stateOf([tasks, ...approvals(tasks), ...events]), event).map(({ what }) => what);
 
 describe('a finding that is a list of lines', () => {
   const earlier = [fix('d1', 2, { finding: [A, B], cause: X }), done('d1', 3)];

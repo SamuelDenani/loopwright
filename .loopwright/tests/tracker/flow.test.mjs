@@ -3,13 +3,43 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { queueFile } from '../../tracker/lib/queue.mjs';
 import { prOf } from './fake-pulls.mjs';
-import { atExit3, cardStatus, fieldsOfExample, first, piece, scene } from './flow-support.mjs';
+import { atExit3, cardStatus, fieldsOfApproval, fieldsOfExample, first, piece, scene } from './flow-support.mjs';
 
 const CRITERION = { id: 'A1', action: 'Pay with a card', effect: 'The total drops', check: 'A test pays with one' };
 const draft = (rfc, paths) => `Parent RFC: ${rfc}\nPaths: \`${paths}\`\n\nGoal.\n\n- [ ] **A1** Pay with a card → The total drops\n      Check: A test pays with one\n`;
 
+/** The set as /execute-issue section 2 describes it: the fields of its example, with the text of each task as `text` prints it. */
+async function setOf({ tracker }, skill, rfc) {
+  const shown = JSON.parse((await tracker(skill, 'show', rfc)).out);
+  const tasks = [];
+  for (const entry of shown.tasks.filter((one) => !one.landing)) {
+    const text = (await tracker(skill, 'text', entry.ref)).out;
+    const paths = /Paths: `([^`]+)`/.exec(text)[1];
+    const known = { id: entry.ref, title: entry.title, paths: [paths], blockedBy: entry.blockedBy.map((one) => one.ref), criteria: [CRITERION], labels: entry.labels, text };
+    tasks.push(Object.fromEntries(fieldsOfExample().map((name) => [name, known[name]])));
+  }
+  return tasks;
+}
+
+/** /grill-rfc, once the tasks exist: the set is registered with the text of each, and the person's approval of each is recorded. */
+async function approve(s, { rfc, feat }) {
+  const tasks = await setOf(s, 'grill', rfc);
+  expect((await s.loop('grill', ['ledger', 'tasks', '--rfc', rfc, '--input', '-'], { base: feat, tasks })).code).toBe(0);
+  for (const { id } of tasks) {
+    const known = { task: id, by: 'person', who: 'octocat', where: 'answered in the /grill-rfc session, 2026-12-31' };
+    const body = Object.fromEntries(fieldsOfApproval().map((name) => [name, known[name]]));
+    expect((await s.loop('grill', ['ledger', 'approval', '--rfc', rfc, '--input', '-'], body)).code).toBe(0);
+  }
+}
+
+/** The approval of each task of the RFC, as `status` says it: who gave it, and whether it is of the text that the task has now. */
+async function approvals(s, rfc) {
+  const { tasks } = JSON.parse((await s.loop('execute', ['status', '--rfc', rfc, '--json'])).out);
+  return tasks.map(({ approval }) => [approval.status, approval.by]);
+}
+
 /** /grill-rfc: an RFC, its architecture, its text, two tasks with an edge, and the folder on the feature branch. */
-async function grill({ board, ctx, state, git, tracker }, { ops = false } = {}) {
+async function grill({ board, ctx, state, git, tracker, loop }, { ops = false } = {}) {
   const { file } = board;
   expect((await tracker('grill', 'which')).out).toMatch(/^tracker: agentask/);
   const rfc = first(await tracker('grill', 'create-rfc', '--title', 'Gift cards', '--body-file', file('Deliberation.', 'deliberation.md')));
@@ -20,8 +50,9 @@ async function grill({ board, ctx, state, git, tracker }, { ops = false } = {}) 
   const b = first(await tracker('grill', 'add-task', rfc, '--title', 'Pay', '--body-file', file(draft(rfc, 'src/b/**'), 'b.md'), '--blocked-by', a));
   const c = ops ? first(await tracker('grill', 'add-task', rfc, '--title', 'Deploy', '--body-file', file(draft(rfc, 'src/c/**'), 'c.md'), '--label', 'ops')) : undefined;
   expect((await tracker('grill', 'write', rfc, '--body-file', file('# Gift cards\n\nRefined, with the breakdown.', 'refined.md'))).code).toBe(0);
-  expect(git(ctx.root, 'status', '--porcelain', 'docs/rfcs')).not.toBe('');
   const feat = `feat/rfc-${rfc}-gift-cards`;
+  await approve({ board, ctx, state, git, tracker, loop }, { rfc, feat });
+  expect(git(ctx.root, 'status', '--porcelain', 'docs/rfcs')).not.toBe('');
   git(ctx.root, 'switch', '-c', feat);
   git(ctx.root, 'add', 'docs/rfcs');
   git(ctx.root, 'commit', '-q', '-m', 'docs: the text of the RFC');
@@ -33,13 +64,7 @@ async function grill({ board, ctx, state, git, tracker }, { ops = false } = {}) 
 /** /execute-issue, sections 1 and 2 and 3: read, register from `show` and `text` the fields that the example names, and ask what starts. */
 async function register({ tracker, loop }, { rfc, feat }) {
   expect((await tracker('execute', 'which')).code).toBe(0);
-  const shown = JSON.parse((await tracker('execute', 'show', rfc)).out);
-  const tasks = [];
-  for (const entry of shown.tasks.filter((one) => !one.landing)) {
-    const paths = /Paths: `([^`]+)`/.exec((await tracker('execute', 'text', entry.ref)).out)[1];
-    const known = { id: entry.ref, title: entry.title, paths: [paths], blockedBy: entry.blockedBy.map((one) => one.ref), criteria: [CRITERION], labels: entry.labels };
-    tasks.push(Object.fromEntries(fieldsOfExample().map((name) => [name, known[name]])));
-  }
+  const tasks = await setOf({ tracker }, 'execute', rfc);
   expect((await loop('execute', ['ledger', 'tasks', '--rfc', rfc, '--input', '-'], { base: feat, tasks })).code).toBe(0);
   return JSON.parse((await loop('execute', ['next', '--rfc', rfc, '--json'])).out);
 }
@@ -87,6 +112,7 @@ describe('the three skills, from the card to the merge into the default branch (
     const ids = await grill(s);
     const wave = await register(s, ids);
     expect([wave.start.map(({ id }) => id), wave.wait.map(({ id }) => id)]).toEqual([[ids.a], [ids.b]]);
+    expect(await approvals(s, ids.rfc)).toEqual([['ok', 'person'], ['ok', 'person']]);
     await open(s, ids, ids.a, 11);
     expect((await merge(s, ids, ids.a, 11)).code).toBe(0);
     expect([piece(s.board, ids.a).status, cardStatus(s.board)]).toEqual(['done', 'in_progress']);
@@ -107,6 +133,7 @@ describe('a task that the ledger must not start, and the board that stops (A5, A
     const ids = await grill(s, { ops: true });
     const wave = await register(s, ids);
     expect([wave.start.map(({ id }) => id), wave.wait.map(({ id }) => id)]).toEqual([[ids.a], [ids.b, ids.c]]);
+    expect(await approvals(s, ids.rfc)).toHaveLength(3);
   });
 
   it('lets the skill go on where it says so, queues the changes in order, and replays them when the board is back', async () => {
