@@ -46,6 +46,13 @@ describe('the status of a task, once it is reviewed', () => {
     expect(statusOf(...base, ...one, review('d3', 'b', ['d1']), back('d3', verdict('changes')))).toBe('working');
   });
 
+  it('does not read changes as approved, in the status or in the lists of the review', () => {
+    const events = [coder('d1'), back('d1', done), review('d2', 'a', ['d1']), back('d2', verdict('changes'))];
+    const task = stateOf([START, ...events]).tasks[1];
+    expect([task.status, task.review.approved, task.review.changes.map(({ dispatch }) => dispatch)]).toEqual(['working', [], ['d2']]);
+    expect(task.branch.a.verdict).toBe('changes');
+  });
+
   it('reads one verdict for each area: the last one', () => {
     const base = [coder('d1'), back('d1', done)];
     expect(statusOf(...base, review('d2', 'a', ['d1']), back('d2', verdict('changes')), review('d3', 'a', ['d1']), back('d3', verdict('approved')))).toBe('approved');

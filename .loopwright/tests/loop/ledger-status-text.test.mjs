@@ -45,6 +45,14 @@ describe('loop status for a person who lost the session', () => {
     expect(first.review).toEqual({ approved: [], toReview: [], changes: [{ dispatch: 'd2', of: 'branch review of checkout', findings: ['Total can go negative.\nAlso on a zero cart.'] }] });
   });
 
+  it('tells which areas are approved and which are still to review, each on a line of its own', () => {
+    const two = (id) => ({ ...coder(id, 2, 1), others: ['catalog'] });
+    const events = [LEDGER[0], two('d1'), back('d1', 3, { ...DONE, commits: ['abc'] }), reviewer('d2', 4, ['d1']), back('d2', 5, { ...DONE, verdict: 'approved', findings: [], criteria: [] })];
+    const text = fresh(written(events)).out.split('\n');
+    expect(text).toContain('  approved: checkout');
+    expect(text).toContain('  still to review: catalog');
+  });
+
   it('keeps blocked out of what waits on the person, and in the task', () => {
     const events = [...LEDGER.slice(0, 2), back('d1', 3, { outcome: 'blocked', waitsFor: 'The API schema.' })];
     const json = JSON.parse(fresh(written(events), '--json').out);
