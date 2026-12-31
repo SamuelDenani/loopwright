@@ -25,9 +25,12 @@ const SHAPES = {
     task: (value, event) => (value === undefined ? text(event.dispatch) : isTask(value) && text(event.hash) && event.dispatch === undefined),
     dispatch: maybe(text), hash: maybe(text), by: (value) => value === 'person' || value === 'agent', who: text, where: text,
   },
+  // Written by `loop worker` only. Later states (#69) are more words here.
+  worker: { dispatch: (value) => text(value) && /^d\d+$/.test(value), state: (value) => ['opening', 'opened', 'waiting', 'failed'].includes(value), cwd: text, session: maybe(text), why: maybe(text) },
 };
 
-export const TYPES = Object.keys(SHAPES);
+// What `loop ledger` takes: every event but the worker's, which only `loop worker` writes.
+export const TYPES = Object.keys(SHAPES).filter((type) => type !== 'worker');
 
 export const isEvent = (value) => object(value) && text(value.at) && Object.hasOwn(SHAPES, value.type)
   && Object.entries(SHAPES[value.type]).every(([field, check]) => check(value[field], value));

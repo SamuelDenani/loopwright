@@ -65,11 +65,19 @@ function approvalLine({ approval, merged, closed }) {
   return [`  waits for an approval: ${approval.status === 'none' ? 'none is recorded' : `its text changed after ${approval.who} approved it (${approval.at})`}`];
 }
 
+const WORKER_SAYS = {
+  opening: () => 'starting as a session, not confirmed yet',
+  opened: ({ session }) => `opened as session ${session}`,
+  waiting: ({ why }) => `waits for room: ${why}`,
+  failed: ({ why }) => `could not start as a session: ${why}`,
+};
+const workerLine = ({ worker }) => (worker ? [`    ${WORKER_SAYS[worker.state](worker)}`] : []);
+
 function taskLines(task, now) {
   return [
     `${shown(task.id)} ${task.title ?? '(no tasks line has it)'}: ${task.status}${ending(task)}`,
     ...approvalLine(task),
-    ...task.open.flatMap((one) => [`  ${one.dispatch} ${one.label}: ${one.work}, ${one.model}, since ${one.since} (${ago(one.since, now)})`, `    prompt: ${one.prompt}`]),
+    ...task.open.flatMap((one) => [`  ${one.dispatch} ${one.label}: ${one.work}, ${one.model}, since ${one.since} (${ago(one.since, now)})`, `    prompt: ${one.prompt}`, ...workerLine(one)]),
     ...(task.stopped ? [`  stopped after ${task.stopped}`] : []),
     ...task.findings.map(findingLine),
     ...reviewLines(task.review),

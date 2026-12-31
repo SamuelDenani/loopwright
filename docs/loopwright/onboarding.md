@@ -316,7 +316,7 @@ Exit codes: 0, 1 for a task that is not registered or has ended already.
 ### `loop status`
 
 Who is on what in each task of an RFC, how many dispatches and fix rounds it has
-had, what is blocked, what waits on the person (a task with no approval of its current text has a line of its own), and the rulings. With no `--rfc`, one line for each ledger of the repo.
+had, what is blocked, what waits on the person (a task with no approval of its current text has a line of its own), and the rulings. An open dispatch that `loop worker open` touched says so under its prompt: `opened as session <id>`, `waits for room: <why>`, `could not start as a session: <why>`, or `starting as a session, not confirmed yet`; in `--json` it is the `worker` field of that dispatch, which is absent for the others. With no `--rfc`, one line for each ledger of the repo.
 Flags: `--rfc <N>`, `--json`.
 Exit codes: 0, also when there is no ledger. 2 for a `--rfc` that is not a
 number, or an extra argument.
@@ -378,8 +378,26 @@ Who opens the specialists: subagents, which is the default, or sessions of
 Agentistics. `check` says which one is set, and why, and whether this machine can
 do it. It opens nothing. Flag: `--workers <subagent|agentistics>`, which beats
 the setting.
-Exit codes: 0. 1 when Agentistics is chosen and cannot be used here, with the
-reason. 2 for no subcommand, a wrong flag, or a config that cannot be read.
+`open <dispatch> --rfc <N>` opens one dispatch of the ledger as one session of
+Agentistics, once. Run it in the linked worktree of the task, on its branch, with
+`npm ci --prefix .loopwright` done there. It checks the setting, the dispatch and
+the approval of its task, then writes `.loopwright/run/<dispatch>/` and
+`.claude/settings.local.json` (the agent, the denials and the guard), both kept
+out of git, and starts the session. Both paths go in the repo's
+`info/exclude`, and the two lines stay there after a refusal or a close. One call
+at a time takes or gives these files, per ledger. It refuses a worktree that has a
+worker already, except for reviewers, a settings file or run folder that git
+tracks, does not ignore, or that you made, and a link in place of `.claude`,
+`.loopwright`, `.loopwright/run` or the settings file. Asked again it says the same session, or finds the one that a killed call
+started. With no room (memory, or the cap on top models) the dispatch waits and a
+later call opens it. Flag: `--workers`.
+`guard` is the hook of a worker: it reads one call of a tool as JSON on stdin and
+refuses what a worker may not do (starting agents or sessions, writing to the
+board or the ledger). It never says `allow`, and it stops drift, not intent.
+Exit codes: 0, and for `guard` also a refusal, which is a JSON on stdout. 1 when
+Agentistics is chosen and cannot be used here, with the reason, or when `open`
+refuses, waits for room, or cannot tell whether the session started. 2 for no
+subcommand, a wrong flag, or a config that cannot be read.
 
 ## Limits
 

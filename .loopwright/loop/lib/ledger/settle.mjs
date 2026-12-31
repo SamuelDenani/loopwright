@@ -28,9 +28,10 @@ const roundOf = (dispatch, byId) => ({
   replacedBy: dispatch.replacedBy,
 });
 
-const openOf = (dispatch) => ({
+// `worker` is there only for a dispatch that `loop worker` touched, so that an old ledger reads as it did.
+const openOf = (dispatch, worker) => ({
   dispatch: dispatch.id, role: dispatch.role, name: dispatch.persona?.name ?? null, area: dispatch.area, since: dispatch.at, label: labelOf(dispatch),
-  work: workOf(dispatch), model: dispatch.model, prompt: dispatch.prompt,
+  work: workOf(dispatch), model: dispatch.model, prompt: dispatch.prompt, ...(worker ? { worker } : {}),
 });
 
 /** The areas that the code of the task touched: where a review is needed. */
@@ -63,7 +64,7 @@ function statusOf(task, open, asks) {
 export function settle(state) {
   for (const task of Object.values(state.tasks)) {
     const dispatches = task.dispatches.map((id) => state.dispatches[id]);
-    task.open = dispatches.filter(isOpen).map(openOf);
+    task.open = dispatches.filter(isOpen).map((one) => openOf(one, state.workers[one.id]));
     task.asks = asksOf(dispatches, state.rulings, state.dispatches);
     task.waitsOn = task.blockedBy.filter(holds(state, task));
     task.closedBlockers = task.waitsOn.filter((id) => state.tasks[id]?.closed);

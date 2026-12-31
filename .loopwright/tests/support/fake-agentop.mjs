@@ -1,45 +1,64 @@
-// A fake `agentop` on a PATH of its own, so that no test can reach a real one. It answers from a table keyed by
-// the arguments ("session list --json") and records every call, with the two variables that matter to it.
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+// A fake `agentop` on a PATH of its own, so that no test can reach a real one. Left to itself it behaves as Agentistics
+// 2.275.0 does for the commands of worker mode (see fake-agentop-main.mjs). `answers` is a table keyed by the arguments
+// ("session list --json") whose entries win over that, for the odd answers of `worker check`: { stdout, status, stderr }.
+// The PATH holds one folder: the fake, and links to node and git, which the commands under test need. Nothing else.
+import { accessSync, chmodSync, constants, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
+
+const MAIN = new URL('./fake-agentop-main.mjs', import.meta.url).href;
+
+// The program is a node script, started by the absolute path of the running node, so it needs no PATH to start.
+const script = (dir) => `#!${process.execPath}
+import(${JSON.stringify(MAIN)}).then(({ run }) => {
+  const { status, stdout = '', stderr = '', hang = 0 } = run(${JSON.stringify(dir)}, process.argv.slice(2), { cwd: process.cwd(), env: process.env });
+  process.stdout.write(stdout);
+  process.stderr.write(stderr);
+  // A hang keeps the process alive after the row is added, as an agentop that does not answer does.
+  setTimeout(() => process.exit(status), hang);
+});
+`;
+
+const onPath = (program) => (process.env.PATH ?? '').split(delimiter).map((folder) => join(folder, program)).find((file) => {
+  try {
+    accessSync(file, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+});
 
 export const answer = (stdout = '', status = 0, stderr = '') => ({ stdout, status, stderr });
-
-// The shape read from Agentistics 2.275.0: `session list --json` answers { sessions, attention, unavailable }.
 export const sessionList = (extra = {}) => answer(JSON.stringify({ sessions: [], attention: null, unavailable: null, ...extra }));
 export const HEALTHY = { '--version': answer('agentop v2.275.0\n'), 'session list --json': sessionList() };
 
-// The program is a Node script, started by the absolute path of the running Node, so its PATH holds nothing else.
-const script = (dir) => `#!${process.execPath}
-const fs = require('node:fs');
-const dir = ${JSON.stringify(dir)};
-const args = process.argv.slice(2);
-const seen = { args, offline: process.env.AGENTISTICS_NO_UPDATE_CHECK, managed: process.env.AGENTOP_MANAGED_ID };
-fs.appendFileSync(dir + '/calls.jsonl', JSON.stringify(seen) + '\\n');
-const reply = JSON.parse(fs.readFileSync(dir + '/answers.json', 'utf8'))[args.join(' ')];
-if (!reply) { process.stderr.write('fake agentop: no answer for ' + args.join(' ') + '\\n'); process.exit(99); }
-process.stdout.write(reply.stdout);
-process.stderr.write(reply.stderr);
-process.exit(reply.status);
-`;
-
 const tempDir = () => realpathSync(mkdtempSync(join(tmpdir(), 'lw-fake-agentop-')));
 
-// `env` is the whole environment to hand to a command: only the fake is on its PATH.
-export function fakeAgentop(answers = HEALTHY, extraEnv = {}) {
-  const dir = tempDir();
+/** `env` is the whole environment for a command: only the fake is on its PATH. `dir` is its folder, for a test that wants it. */
+export function fakeAgentop(answers = {}, extraEnv = {}, dir = tempDir()) {
   const bin = join(dir, 'bin');
-  mkdirSync(bin);
+  mkdirSync(bin, { recursive: true });
   writeFileSync(join(bin, 'agentop'), script(dir));
   chmodSync(join(bin, 'agentop'), 0o755);
-  writeFileSync(join(dir, 'answers.json'), JSON.stringify(answers));
-  writeFileSync(join(dir, 'calls.jsonl'), '');
-  const calls = () => readFileSync(join(dir, 'calls.jsonl'), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
-  return { env: { PATH: bin, ...extraEnv }, calls };
+  symlinkSync(process.execPath, join(bin, 'node'));
+  symlinkSync(onPath('git'), join(bin, 'git'));
+  const file = join(dir, 'state.json');
+  writeFileSync(file, JSON.stringify({ calls: [], rows: [], config: { answers } }));
+  const read = () => JSON.parse(readFileSync(file, 'utf8'));
+  return {
+    env: { PATH: bin, ...extraEnv },
+    calls: () => read().calls,
+    rows: () => read().rows,
+    // What the fake does next: answers, claude (ok, not-ready, memory_budget, top-tier-cap, cwd_shared_checkout, stderr-only, hang), hangMs, states, unavailable, listExit, killExit.
+    set(patch) {
+      const state = read();
+      writeFileSync(`${file}.set`, JSON.stringify({ ...state, config: { ...state.config, ...patch } }));
+      renameSync(`${file}.set`, file);
+    },
+  };
 }
 
-// A machine with no agentop at all: a PATH that holds an empty folder.
+/** A machine with no agentop at all: a PATH that holds an empty folder. */
 export function noAgentop(extraEnv = {}) {
   const bin = join(tempDir(), 'bin');
   mkdirSync(bin);
