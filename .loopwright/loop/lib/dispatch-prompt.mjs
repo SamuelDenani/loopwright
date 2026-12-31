@@ -26,8 +26,8 @@ export function ground(root) {
 }
 
 /**
- * `{ problems }`, or `{ prompt, checked, persona }`: the prompt, what `checkBrief` found (brief,
- * area, others, model) and the persona it opens with (`{ area, role, name, hash }`).
+ * `{ problems }`, or `{ prompt, build, checked, persona }`: the prompt, `build(ledger)` which makes it again with what a
+ * ledger knows, what `checkBrief` found (brief, area, others, model) and the persona it opens with (`{ area, role, name, hash }`).
  */
 export function assemble(ctx, map, input) {
   const { root } = ctx;
@@ -38,6 +38,7 @@ export function assemble(ctx, map, input) {
   if (found.error) return problem(found.error);
   const { unclosed } = scanFences(found.text);
   if (unclosed !== null) return problem(`${personaFile(checked.area, role)} has ${unclosedMessage(unclosed)}`);
-  const prompt = promptOf({ ...checked, map, persona: found.text, name: found.name, commands: commands([], ctx).out, shortcuts: shortcuts([], ctx).out });
-  return { prompt, checked, persona: { area: checked.area, role, name: found.name, hash: found.hash } };
+  const parts = { ...checked, map, persona: found.text, name: found.name, commands: commands([], ctx).out, shortcuts: shortcuts([], ctx).out };
+  const build = (ledger) => promptOf({ ...parts, ledger });
+  return { prompt: build([]), build, checked, persona: { area: checked.area, role, name: found.name, hash: found.hash } };
 }

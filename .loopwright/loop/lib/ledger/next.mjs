@@ -49,10 +49,13 @@ export function collide(task, held, { shared, forces }) {
 function reasonsOf(task, held, rest) {
   if (task.labels.includes('ops')) return { reasons: [{ kind: 'ops' }], forced: [] };
   const { clashes, forced } = collide(task, held, rest);
+  const closedOn = task.closedBlockers ?? [];
+  const open = task.waitsOn.filter((id) => !closedOn.includes(id));
   return {
     forced,
     reasons: [
-      ...(task.waitsOn.length > 0 ? [{ kind: 'blocked', by: task.waitsOn }] : []),
+      ...(open.length > 0 ? [{ kind: 'blocked', by: open }] : []),
+      ...(closedOn.length > 0 ? [{ kind: 'closed', by: closedOn }] : []),
       ...clashes,
       ...(held.length >= rest.limit ? [{ kind: 'limit', limit: rest.limit, held: held.map(ref) }] : []),
     ],
@@ -60,7 +63,7 @@ function reasonsOf(task, held, rest) {
 }
 
 /**
- * `tasks`: the free ones, in the order they were registered, each `{ rfc, id, paths, waitsOn, labels }`.
+ * `tasks`: the free ones, in the order they were registered, each `{ rfc, id, paths, waitsOn, closedBlockers, labels }`.
  * `running`: `{ rfc, id, paths }` for each task of any RFC that holds a place. `forces`: `{ task, over, said }`.
  * `start` has the tasks that may start together, and `wait` the others with all their `reasons`.
  */

@@ -18,6 +18,7 @@ describe('loop status for a person who lost the session', () => {
     expect(fresh(written(TALE)).out.split('\n')).toEqual([
       'RFC 12 · 3 tasks · base main',
       '#61 Task 61: working',
+      '  stopped after d2 reviewer, branch review: done, verdict changes',
       '  changes asked by d2 (branch review of checkout):',
       '    - Total can go negative.',
       '      Also on a zero cart.',

@@ -104,8 +104,12 @@ describe('the state of an RFC', () => {
     expect(stateOf([START, { type: 'merged', at: AT, task: 1, pr: 5, commit: 'abc1234' }]).started).toBe(true);
   });
 
-  it('lets a closed blocker release its task, as a merged one does', () => {
-    expect(stateOf([START, { type: 'closed', at: AT, task: 1, why: 'w' }]).tasks[2].waitsOn).toEqual([]);
+  it('lets a merged blocker release its task, and not a closed one, unless the person said so for that pair', () => {
+    const merged = { type: 'merged', at: AT, task: 1, pr: 5, commit: 'abc1234' };
+    const closed = { type: 'closed', at: AT, task: 1, why: 'w' };
+    expect(stateOf([START, merged]).tasks[2].waitsOn).toEqual([]);
+    expect(stateOf([START, closed]).tasks[2]).toMatchObject({ waitsOn: [1], closedBlockers: [1] });
+    expect(stateOf([START, closed, { type: 'force', at: AT, task: 2, over: 1, said: 'Go on.' }]).tasks[2].waitsOn).toEqual([]);
   });
 
 });
