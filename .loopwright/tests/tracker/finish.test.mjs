@@ -63,13 +63,11 @@ describe('trailer, block, check and the commands with nothing to do on GitHub', 
     },
   );
 
-  it('does not go to the board yet: a card reference or --tracker agentask is refused with a way out', async () => {
-    const { ctx } = ghCtx({});
-    for (const args of [['show', 't-abc'], ['check', '--tracker', 'agentask']]) {
-      const result = await main(args, ctx);
-      expect(result.code, args.join(' ')).toBe(2);
-      expect(result.out).toMatch(/no board adapter.*github/is);
-    }
+  it('sends a card reference to the board and never to GitHub, whatever the provider setting says', async () => {
+    const { ctx, calls } = ghCtx({});
+    ctx.fetch = async () => { throw new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } }); };
+    const result = await main(['show', 't-abc'], ctx);
+    expect([result.code, /--tracker github/.test(result.out), calls]).toEqual([3, true, []]);
     expect((await main(['text', '7'], ghCtx({ 'GET issues/7': ok(issue(7)) }).ctx)).code).toBe(0);
   });
 });

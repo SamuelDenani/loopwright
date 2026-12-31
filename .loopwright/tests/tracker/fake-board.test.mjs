@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { startBoard, send } from '../support/fake-board.mjs';
 
 const opened = [];
@@ -28,8 +28,13 @@ describe('fake board modes', () => {
 
   it('never answers in silent mode', async () => {
     const board = await open({ mode: 'silent' });
-    await expect(fetch(`${board.url}/api/version`, { signal: AbortSignal.timeout(100) })).rejects.toThrow();
-    expect(board.requests).toHaveLength(1);
+    const controller = new AbortController();
+    let answered = false;
+    const pending = fetch(`${board.url}/api/version`, { signal: controller.signal }).then(() => (answered = true), (error) => error);
+    await vi.waitFor(() => expect(board.requests).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    controller.abort();
+    expect([answered, await pending]).toEqual([false, expect.any(Error)]);
   });
 
   it('dropNext writes and then hangs up, once', async () => {

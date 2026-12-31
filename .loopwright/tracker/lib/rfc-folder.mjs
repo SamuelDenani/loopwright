@@ -102,11 +102,16 @@ export function addTask(root, slug, { ref, title, text, blockedBy = [], labels =
   mkdirSync(join(rfcsDir(root), slug, 'tasks'), { recursive: true });
   writeFileSync(join(rfcsDir(root), slug, file), text);
   save(root, slug, { ...index, tasks: known ? index.tasks.map((t) => (t === known ? entry : t)) : [...index.tasks, entry] });
+  return { file };
 }
 
 export function setLanding(root, slug, ref) {
   save(root, slug, { ...open(root, slug), landing: ref });
 }
+
+/** The text lives with the RFC, on the branch that carries it. */
+export const missing = (ref) =>
+  new TrackerError(`The text of ${ref} is not in this checkout. It lives on the branch that carries the RFC: check that branch out and try again.`, 1);
 
 /** The approved text of a card or a piece. The landing piece has no text of its own, so it reads as the RFC. */
 export function readText(root, ref) {
@@ -114,5 +119,5 @@ export function readText(root, ref) {
   const file = hit && (hit.task?.file ?? 'rfc.md');
   const path = hit && join(rfcsDir(root), hit.slug, file);
   if (path && existsSync(path)) return readFileSync(path, 'utf8');
-  throw new TrackerError(`The text of ${ref} is not in this checkout. It lives on the branch that carries the RFC: check that branch out and try again.`, 1);
+  throw missing(ref);
 }

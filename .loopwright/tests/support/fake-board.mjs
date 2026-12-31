@@ -55,8 +55,8 @@ async function handle(board, req, res) {
 }
 
 /** Starts a fake Agentistics board on a free local port. Fail the test that uses it by closing it: `close()` rejects on a violation. */
-export async function startBoard({ version = '2.275.0', mode = 'json' } = {}) {
-  const board = { book: newBook(version), mode, requests: [], violations: [], dropOnce: false, port: 0 };
+export async function startBoard({ version = '2.275.0', mode = 'json', now } = {}) {
+  const board = { book: newBook(version, now), mode, requests: [], violations: [], dropOnce: false, port: 0 };
   const server = createServer((req, res) => handle(board, req, res));
   const stop = () => new Promise((resolve) => (server.closeAllConnections(), server.close(() => resolve())));
   const restart = () =>

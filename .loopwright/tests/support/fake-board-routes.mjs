@@ -5,14 +5,15 @@ const ok = (extra = {}) => [200, { ok: true, ...extra }];
 const STATUS_IDS = ['backlog', 'todo', 'in_progress', 'blocked', 'in_review', 'done', 'abandoned'];
 const KEPT = new Set(['todo', 'in_progress', 'blocked', 'done']);
 
-export function newBook(version) {
+export function newBook(version, now = Date.now) {
   const statuses = STATUS_IDS.map((id, order) => ({ id, label: id, color: '#888', protected: KEPT.has(id), order }));
-  return { version, statuses, cards: [], seq: 0 };
+  return { version, statuses, cards: [], seq: 0, now };
 }
 
 const nextId = (book, prefix) => `${prefix}-${(++book.seq).toString(16).padStart(6, '0')}`;
 
-export function addCard(book, { title, detail = '', createdAt = Date.now() }) {
+// createdAt is an ISO string, as the real board writes it.
+export function addCard(book, { title, detail = '', createdAt = new Date(book.now()).toISOString() }) {
   const card = { id: nextId(book, 't'), title, detail, status: 'todo', labels: [], createdAt };
   const entry = { card, pieces: [], comments: [] };
   book.cards.push(entry);

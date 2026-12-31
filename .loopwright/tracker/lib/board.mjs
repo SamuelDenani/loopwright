@@ -36,15 +36,12 @@ export function checkVersion(current) {
 
 const enc = encodeURIComponent;
 
-export function createBoard({ url: address, fetch: doFetch, timeoutMs = 10_000 }) {
-  const url = address.replace(/\/+$/, '');
+const strangeAnswer = 'its answer is not in the shape of the Agentistics board';
+
+// One JSON request, and the three outcomes kept apart: the answer, a refusal of the board, or a board that cannot be used.
+function transport(url, doFetch, timeoutMs) {
   const down = (what) =>
     new TrackerError(`Cannot use the board at ${url}: ${what}. Start Agentistics or fix tracker.agentask.url in ~/.loopwright/config.yml, or use --tracker github for a new RFC.`, 3);
-  const strange = () => down('its answer is not in the shape of the Agentistics board');
-  const need = (good, value) => {
-    if (!good) throw strange();
-    return value;
-  };
 
   async function send(method, path, body) {
     const init = { method, redirect: 'manual', credentials: 'omit', signal: AbortSignal.timeout(timeoutMs), headers: { accept: 'application/json' } };
@@ -68,11 +65,23 @@ export function createBoard({ url: address, fetch: doFetch, timeoutMs = 10_000 }
     } catch {
       throw down(`it answered with something that is not JSON (HTTP ${status}), so this is not the board`);
     }
-    if (status >= 200 && status < 300) return need(isObject(json), json);
+    if (status >= 200 && status < 300) {
+      if (!isObject(json)) throw down(strangeAnswer);
+      return json;
+    }
     const reason = status < 500 ? refusalReason(json) : null;
     if (reason) throw new BoardRefusal(url, { status, reason, body: json });
     throw down(`it answered with HTTP ${status} and no reason`);
   }
+  return { request, down };
+}
+
+export function createBoard({ url: address, fetch: doFetch, timeoutMs = 10_000 }) {
+  const { request, down } = transport(address.replace(/\/+$/, ''), doFetch, timeoutMs);
+  const need = (good, value) => {
+    if (!good) throw down(strangeAnswer);
+    return value;
+  };
 
   const card = (ref) => `/api/tasks/${enc(ref)}`;
   const post = async (path, body) => {
