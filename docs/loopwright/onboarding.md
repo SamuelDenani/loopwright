@@ -246,7 +246,7 @@ task, and the `base` branch its PRs go into. A task may also carry `text`, its b
 as `tracker text` prints it: the ledger keeps only its hash, which an approval
 covers. The ledger never calls the tracker, so a text that somebody changed there
 shows only when the skills register the set again from `tracker text`, which they
-do when a run starts.
+do at the start of each run, a resumed one too, and `/babysit-pr` before it dispatches anything.
 Exit codes: 0, 1 for a set the ledger refuses (an empty list, a blocker that is
 nowhere, a circle of blockers, a task that is done being changed).
 
@@ -255,7 +255,8 @@ nowhere, a circle of blockers, a task that is done being changed).
 Records who approved the text of a task, or who accepted a plan. A task takes
 `{ "task", "by", "who", "where" }` and a plan `{ "dispatch", "by", "who", "where" }`,
 exactly one of `task` and `dispatch`, where the dispatch is a planner that came
-back `done`. `by` is `person` or `agent` and has no default; `who` names them;
+back `done`. `by` is `person` or `agent` and has no default; `who` is their GitHub login,
+not their name, since the PR body may be public;
 `where` says how it came about, in the words of whoever gave it ("answered in the
 /grill-rfc session, 2026-12-31"). An agent that approves because the person told
 it to is `by: agent`, with that instruction in `where`. The command cannot check
@@ -318,7 +319,7 @@ Exit codes: 0, 1 for a task that is not registered or has ended already.
 ### `loop status`
 
 Who is on what in each task of an RFC, how many dispatches and fix rounds it has
-had, what is blocked, what waits on the person (a task with no approval of its current text has a line of its own), and the rulings. With no `--rfc`, one line for each ledger of the repo.
+had, what is blocked, what waits on the person (a task with no approval of its current text has a line of its own), and the rulings. An open dispatch that `loop worker open` touched says so under its prompt: `opened as session <id>`, `waits for room: <why>`, `could not start as a session: <why>`, or `starting as a session, not confirmed yet`; in `--json` it is the `worker` field of that dispatch, which is absent for the others. With no `--rfc`, one line for each ledger of the repo.
 Flags: `--rfc <N>`, `--json`.
 Exit codes: 0, also when there is no ledger. 2 for a `--rfc` that is not a
 number, or an extra argument. A dispatch that ended without an answer shows as
@@ -356,7 +357,7 @@ registered), 2 with no `--rfc` or no `--task`.
 ### `loop pr-body`
 
 The approval of the task and the acceptance of its plan as they were recorded (an agent's is
-written as an agent's, never as a person's), the criteria with what was run and seen, the rulings and what was not checked, as
+written as an agent's, never as a person's, and who and where are cut and quoted), the criteria with what was run and seen, the rulings and what was not checked, as
 Markdown between `<!-- loop pr-body -->` markers, for the body of a task PR. Run
 it in the worktree of the task. When `loop ready` would say yes, it lists only
 what the branch reviews left, because they were told what the coders and the step
@@ -386,9 +387,12 @@ Agentistics, once. Run it in the linked worktree of the task, on its branch, wit
 `npm ci --prefix .loopwright` done there. It checks the setting, the dispatch and
 the approval of its task, then writes `.loopwright/run/<dispatch>/` and
 `.claude/settings.local.json` (the agent, the denials and the guard), both kept
-out of git, and starts the session. It refuses a worktree that has a worker
-already, except for reviewers, and a settings file that git tracks or that you
-made. Asked again it says the same session, or finds the one that a killed call
+out of git, and starts the session. Both paths go in the repo's
+`info/exclude`, and the two lines stay there after a refusal or a close. One call
+at a time takes or gives these files, per ledger. It refuses a worktree that has a
+worker already, except for reviewers, a settings file or run folder that git
+tracks, does not ignore, or that you made, and a link in place of `.claude`,
+`.loopwright`, `.loopwright/run` or the settings file. Asked again it says the same session, or finds the one that a killed call
 started. With no room (memory, or the cap on top models) the dispatch waits and a
 later call opens it. Flag: `--workers`.
 `return <dispatch> --input <file|->` is what a worker runs, in its worktree, to

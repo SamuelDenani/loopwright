@@ -2,7 +2,7 @@
 // 2.275.0 does for the commands of worker mode (see fake-agentop-main.mjs). `answers` is a table keyed by the arguments
 // ("session list --json") whose entries win over that, for the odd answers of `worker check`: { stdout, status, stderr }.
 // The PATH holds one folder: the fake, and links to node and git, which the commands under test need. Nothing else.
-import { accessSync, chmodSync, constants, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { accessSync, chmodSync, constants, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
@@ -52,7 +52,8 @@ export function fakeAgentop(answers = {}, extraEnv = {}, dir = tempDir()) {
     // What the fake does next: answers, claude (ok, not-ready, memory_budget, top-tier-cap, cwd_shared_checkout, stderr-only, hang), hangMs, states, unavailable, listExit, killExit.
     set(patch) {
       const state = read();
-      writeFileSync(file, JSON.stringify({ ...state, config: { ...state.config, ...patch } }));
+      writeFileSync(`${file}.set`, JSON.stringify({ ...state, config: { ...state.config, ...patch } }));
+      renameSync(`${file}.set`, file);
     },
   };
 }

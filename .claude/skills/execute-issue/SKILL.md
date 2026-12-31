@@ -23,7 +23,7 @@ Every command exits 0 (fine), 1 (refused: the `REFUSED` lines say what to fix,
 nothing was written) or 2 (could not run: report and stop). A `tracker` command
 also exits 3, the tracker could not be asked: say what it printed and stop, unless
 a section below says otherwise. A wave runs without
-asking the person anything. Stop for a destructive, irreversible or
+asking the person anything. The approvals of section 2 are the one exception. Stop for a destructive, irreversible or
 security-sensitive action, and for a product change that the RFC, the map and the
 code do not settle.
 
@@ -93,19 +93,27 @@ Resuming, in a fresh session or after a compaction:
 
 ## 2. Register the tasks
 
-Skip when `status` lists every task of `show` that is not done. Otherwise record the approved set
-that `/grill-rfc` wrote: `paths` from the `Paths:` line or the Paths field of the form (each path
+At the start of each run, a resumed one too, and before `/babysit-pr` dispatches anything on a task, register
+every task of `show` that is not done, with its `text`: the same text is a no-op (the same hash), and one that
+somebody changed makes the task wait for an approval again. Record the approved set that `/grill-rfc` wrote: `paths` from the `Paths:` line or the Paths field of the form (each path
 in backticks, which come off), `criteria` from the `**A<n>**` lines, `labels` from `show`, `blockedBy` the `ref` of each
 entry of the `blockedBy` of `show`, `id` the `ref` (a whole number is a number). A task with a blocker in another repository
 (`owner/repo#5`) is left out while it is open, and so is each task that depends on it, until it is registered; the person is told.
 
 ```json
 { "base": "<branch>", "tasks": [{ "id": 61, "title": "...", "paths": ["dir/**"], "blockedBy": [60],
-  "labels": [], "text": "...", "criteria": [{ "id": "A1", "action": "...", "effect": "...", "check": "..." }] }] }
+  "labels": [], "criteria": [{ "id": "A1", "action": "...", "effect": "...", "check": "..." }] }] }
 ```
 
-`text` is what `text <ref>` prints. Before the first dispatch, show the person, once, the title and criteria of every task that waits for an approval (`status`
+Write that body to a file and never type the `text` of a task: this line fills it from `text <ref>`.
+
+```bash
+node -e 'const[f,d]=process.argv.slice(1),b=JSON.parse(fs.readFileSync(f));for(const t of b.tasks)t.text=require("child_process").execFileSync("node",[d+"/cli.mjs","text",String(t.id)],{encoding:"utf8"});fs.writeFileSync(f,JSON.stringify(b))' <file> .loopwright/tracker
+```
+
+Before the first dispatch, show the person, once, the title and criteria of every task that waits for an approval (`status`
 says so, and so does a refused dispatch), and record each answer as `/grill-rfc` does. Never record an approval that the person did not give.
+A ruling that changes a criterion: register again, and record the approval with the words of whoever decided.
 
 `base` is the branch that task PRs go into: the feature branch
 `feat/rfc-<RFC>-<slug>` with several tasks or an edge (made from the default

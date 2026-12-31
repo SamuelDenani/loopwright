@@ -1,6 +1,6 @@
 // The program behind the fake `agentop`, written from the behaviour of Agentistics 2.275.0 and nothing else of it.
 // State is a JSON file, so that it holds across processes. A flag it does not know exits 2, so that a wrong flag fails a test.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const VALUE_FLAGS = ['--role', '--cwd', '--name', '--model', '--task', '--subtask', '-p'];
@@ -80,6 +80,8 @@ export function run(dir, argv, { cwd, env }) {
   const state = JSON.parse(readFileSync(file, 'utf8'));
   state.calls.push({ args: argv, cwd, managed: env.AGENTOP_MANAGED_ID, offline: env.AGENTISTICS_NO_UPDATE_CHECK });
   const result = answer(state, argv, cwd);
-  writeFileSync(file, JSON.stringify(state));
+  // Beside it and renamed onto it, so that a test that reads the state while a call writes it never sees half of it.
+  writeFileSync(`${file}.${process.pid}.tmp`, JSON.stringify(state));
+  renameSync(`${file}.${process.pid}.tmp`, file);
   return result;
 }

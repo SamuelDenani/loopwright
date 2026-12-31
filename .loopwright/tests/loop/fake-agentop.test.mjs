@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -123,13 +124,14 @@ describe('the fake agentop, when session claude does not start as it should', ()
     expect(fake.rows()).toEqual([]);
   });
 
-  it('can hang after the row is added', () => {
+  it('can hang after the row is added, and the row is there while it hangs', async () => {
     const { fake, agentop } = machine();
-    fake.set({ claude: 'hang', hangMs: 8000 });
-    const result = spawnSync('agentop', CLAUDE, { env: fake.env, encoding: 'utf8', timeout: 2500 });
-    expect(result.error?.code).toBe('ETIMEDOUT');
-    expect(fake.rows()).toHaveLength(1);
+    fake.set({ claude: 'hang', hangMs: 60_000 });
+    const child = spawn('agentop', CLAUDE, { env: fake.env, stdio: 'ignore' });
+    for (let waited = 0; fake.rows().length === 0 && waited < 20_000; waited += 25) await sleep(25);
+    expect([fake.rows().length, child.exitCode]).toEqual([1, null]);
     expect(agentop('session', 'list', '--json').status).toBe(0);
+    child.kill('SIGKILL');
   });
 });
 
