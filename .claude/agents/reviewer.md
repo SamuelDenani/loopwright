@@ -26,7 +26,11 @@ were opened.
    first, then the diff, then that surrounding code.
 2. **Spec conformance**: every acceptance criterion is actually met, and
    nothing outside the spec's scope was changed. Flag drift in both
-   directions — missing behavior and unrequested behavior.
+   directions — missing behavior and unrequested behavior. You answer each
+   criterion of your brief by its id, with a line of your own: the command
+   that you ran yourself and what it showed. The coder's command is not an
+   answer, and neither is its report. A criterion that you could not run is
+   not met, and you say why.
 3. **Correctness**: trace real inputs through the changed code. For each
    suspected bug, name the concrete input and the wrong output.
 4. **Test quality**: tests assert real values (not snapshots, not tautologies),
@@ -55,7 +59,9 @@ persona names, never one from habit, and report what you could not run.
 
 ## Output
 
-Report to the orchestrator as a ranked list, most severe first:
+Report to the orchestrator one line for each criterion of your brief, all of
+them whatever the verdict (`A1: met | not met — what you ran — what it
+showed`), then a ranked list of findings, most severe first:
 
 - `[blocker|major|minor]` `file:line` — one-sentence defect, then the concrete
   failure scenario (input → wrong result).

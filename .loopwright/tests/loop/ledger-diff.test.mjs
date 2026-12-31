@@ -30,7 +30,9 @@ describe('the files that a branch changed', () => {
     commit(root, 'move');
     expect(changedFiles(root, 'main')).toEqual(['a/file.txt', 'b-file.txt']);
   });
+});
 
+describe('the files that a branch changed, beyond its commits', () => {
   it('include what is not committed yet, a staged change, an edit and a file that git does not know', () => {
     const root = makeRepo({ 'a.txt': 'a', 'b.txt': 'b' });
     git(root, 'checkout', '-q', '-b', 'task');
@@ -51,7 +53,9 @@ describe('the files that a branch changed', () => {
   it('are none on the base itself', () => {
     expect(changedFiles(makeRepo({ 'a.txt': 'a' }), 'main')).toEqual([]);
   });
+});
 
+describe('the base of the files that a branch changed', () => {
   it('are read against origin/<base> when it exists, since a worktree may have only that one, or an old local copy', () => {
     const root = makeRepo({ 'a.txt': 'a' });
     writeFiles(root, { 'x.txt': 'x' });

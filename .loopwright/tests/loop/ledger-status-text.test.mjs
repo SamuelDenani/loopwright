@@ -55,6 +55,16 @@ describe('loop status for a person who lost the session', () => {
 
 });
 
+describe('loop status, for what is approved', () => {
+  it('tells which areas are approved and which are still to review, each on a line of its own', () => {
+    const two = (id) => ({ ...coder(id, 2, 1), others: ['catalog'] });
+    const events = [LEDGER[0], two('d1'), back('d1', 3, { ...DONE, commits: ['abc'] }), reviewer('d2', 4, ['d1']), back('d2', 5, { ...DONE, verdict: 'approved', findings: [], criteria: [] })];
+    const text = fresh(written(events)).out.split('\n');
+    expect(text).toContain('  approved: checkout');
+    expect(text).toContain('  still to review: catalog');
+  });
+});
+
 describe('loop status, for how long ago',  () => {
   it('says how long ago in minutes, hours and days, and never a time that is yet to come', () => {
     const ago = (at) => JSON.parse(fresh(written([{ type: 'tasks', at, base: 'main', tasks: [taskOf(61)] }, { ...coder('d1', 1, 1), at }]), '--json').out);

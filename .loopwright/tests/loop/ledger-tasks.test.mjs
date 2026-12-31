@@ -149,7 +149,7 @@ describe('the branch that the RFC goes into, once it is known', () => {
 
   it('is refused when it is not a branch name, or starts with a dash, and goes through when it is one', async () => {
     const root = bare();
-    for (const base of ['-x', '--help', 'a b', 'a..b', 'a~1', '@{-1}', 'x.lock']) {
+    for (const base of ['-x', '--help', 'a b', 'a..b', 'a~1', '@{-1}', 'x.lock', '@', 'HEAD']) {
       const { code, out } = await ledger(root, 'tasks', { base, tasks: [taskOf(1)] });
       expect([code, out], base).toEqual([1, `REFUSED tasks: "${base}" is not the name of a branch`]);
     }

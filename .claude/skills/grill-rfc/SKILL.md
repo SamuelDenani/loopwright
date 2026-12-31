@@ -103,7 +103,7 @@ table: now the questions test the user, same `❓/➡️` format, but the
 ➡️ line is what the settled design says (revealed after they answer, or as
 the "check yourself" key).
 
-Draw them from the two places where surprises hide:
+Draw them from the places where surprises hide:
 
 - **Business-rule branches** — walk the ifs of the settled design as
   concrete scenarios: "an order with X and Y arrives — what does the system
@@ -113,6 +113,12 @@ Draw them from the two places where surprises hide:
   "this changes `<module>`; what happens to <existing flow> after this
   ships?" Include the non-obvious blast radius you found while gathering
   facts.
+- **What each touched area says must never break** — for every area of
+  `.loopwright/map.yml` that the settled design touches, read its `rules`
+  and the repo-wide `never`, and ask one scenario that would break each:
+  "after this ships, <rule>: what keeps it true when <the change> happens?"
+  An answer that cannot say what keeps it true is a gap, and the design is
+  reopened there.
 
 An answer that diverges from the settled design means that branch was
 **not** actually settled — reopen it on the frontier and grill it again
@@ -288,6 +294,19 @@ A draft is correctly sized when all three hold:
 
 Draft body: goal, acceptance criteria (checkboxes), pointers into the RFC,
 and which drafts it is blocked by.
+
+Draft each criterion in one shape, which a review later answers by its id:
+
+```markdown
+- [ ] **A1** <action> → <effect>
+      Check: <how someone verifies it>
+```
+
+The action is something somebody does, the effect is what is observable
+afterwards, and the check is how to see it: a command, a named test, or a
+thing to read. A criterion that lacks one of the three is not finished. The
+ids are `A1`, `A2`, ... within the draft, and they never change once the
+set is approved.
 
 Then **log the whole set to the user** — titles, one-line goals and the
 dependency edges. This is visibility, not an approval gate: do not wait.

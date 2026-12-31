@@ -23,7 +23,7 @@ export const DONE = {
   reviewer: {
     shape: { verdict: oneOf('approved', 'changes'), findings: listOf(text), criteria: listOf(CRITERION, 1) },
     example: { verdict: 'approved', findings: [], criteria: [{ id: 'A1', met: true, ran: '<what you ran>', showed: '<what it showed>' }] },
-    rule: 'The verdict is "approved" or "changes". Every criterion of the brief gets an entry. "approved" needs every one met; "changes" needs a finding or a criterion that is not met.',
+    rule: 'The verdict is "approved" or "changes". Every criterion of the brief gets an entry, once each, and none that is not in the brief. "approved" needs every one met; "changes" needs a finding or a criterion that is not met.',
   },
   investigator: {
     shape: { cause: objectOf({ at: text, what: text }), reproduced: flag, ruledOut: listOf(RULED_OUT, 1) },
