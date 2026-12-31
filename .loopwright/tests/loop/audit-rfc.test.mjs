@@ -1,49 +1,11 @@
 /** `loop audit --rfc <N>`: the state of the ledger of an RFC, and what its merges did. */
 import { describe, it, expect, beforeAll } from 'vitest';
-import { appendFileSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
 import { onboarded } from './brief-support.mjs';
-import { RFC, ledgerFile, taskOf } from './ledger-support.mjs';
-import { DONE, T, back, coder, reviewer } from './ledger-written.mjs';
 import { audit, lines } from './audit-support.mjs';
+import { DONE, MERGE_61, T, answered, back, coder, events, forRfc, merged, reviewer, taskOf, untidy } from './audit-rfc-support.mjs';
 import { git, writeFiles } from './support.mjs';
 
 beforeAll(() => onboarded().then(() => undefined), 60_000);
-
-const events = (root, list) => {
-  mkdirSync(dirname(ledgerFile(root)), { recursive: true });
-  appendFileSync(ledgerFile(root), list.map((event) => JSON.stringify(event)).join('\n') + '\n');
-};
-const forRfc = (root) => audit(root, '--rfc', String(RFC));
-const answered = (met) => ({ ...DONE, verdict: 'approved', findings: [], criteria: met.map((id) => ({ id, met: true, ran: 'r', showed: 's' })) });
-
-/** A commit that a merge of task 61 could have left: one file inside its paths, one outside, its spec, and a shared file. */
-function merged(root, files) {
-  // What onboarding left is not part of the task.
-  git(root, 'add', '-A');
-  git(root, 'commit', '-q', '--allow-empty', '-m', 'onboarding');
-  writeFiles(root, files);
-  git(root, 'add', '-A');
-  git(root, 'commit', '-q', '--allow-empty', '-m', 'task 61');
-  return git(root, 'rev-parse', 'HEAD').trim();
-}
-
-const MERGE_61 = { 'src/checkout/ok.ts': 'export const ok = 1;\n', 'src/catalog/y.ts': 'export const y = 1;\n', 'docs/specs/issue-61.md': '# spec\n', 'package-lock.json': '{"a":1}\n' };
-
-/** Task 61 merged with A2 unanswered and a file outside its paths; 62 has a dispatch out; 63 is blocked and nobody ruled. */
-async function untidy() {
-  const root = await onboarded();
-  const commit = merged(root, MERGE_61);
-  events(root, [
-    { type: 'tasks', at: T(1), base: 'main', tasks: [taskOf(61), taskOf(62, { paths: ['src/catalog/**'] }), taskOf(63, { paths: ['src/catalog/**'] })] },
-    coder('d1', 2, 1), back('d1', 3, { ...DONE, commits: ['abc'] }),
-    reviewer('d2', 4, ['d1']), back('d2', 5, answered(['A1'])),
-    { type: 'merged', at: T(6), task: 61, pr: 70, commit },
-    { ...coder('d3', 7, 1), task: 62, area: 'catalog' },
-    { ...coder('d4', 7, 1), task: 63, area: 'catalog' }, back('d4', 8, { outcome: 'blocked', waitsFor: 'the schema' }),
-  ]);
-  return { root, commit };
-}
 
 describe('audit of an RFC that does not add up', () => {
   it('lists every task not finished, each dispatch open, each block with no ruling, each criterion that no review met, and each file outside the paths', async () => {
@@ -55,8 +17,9 @@ describe('audit of an RFC that does not add up', () => {
       'RFC open-task #63: "Task 63" is blocked. Fix: loop status --rfc 12',
       'RFC open-dispatch #62: d3 (coder Vera · catalog) is still out: step 1 of 3, since 2026-01-01T07:00:00.000Z. Fix: loop ledger return --rfc 12 --dispatch d3',
       'RFC unruled #63: d4 is blocked, it waits for: the schema. Fix: a person settles it with loop ledger ruling --rfc 12',
-      'RFC unmet #61: criterion A2 was met by no branch review. Fix: a person settles it with loop ledger ruling --rfc 12',
-      `RFC outside #61: its merge commit ${commit.slice(0, 7)} changed src/catalog/y.ts, outside its paths (src/checkout/**). Fix: a person settles it with loop ledger ruling --rfc 12`,
+      expect.stringMatching(/^RFC unmet #61: criterion A2 was met by no branch review\. Fix: a person records it with loop ledger ruling --rfc 12 --input - and the body \{.*"settles":\["A2"\]\}$/),
+      expect.stringMatching(new RegExp(`^RFC outside #61: its merge commit ${commit.slice(0, 7)} changed src/catalog/y\\.ts, outside its paths \\(src/checkout/\\*\\*\\)\\. Fix: .*"settles":\\["src/catalog/y\\.ts"\\]\\}$`)),
+      `NOTE merge #61: its merge commit ${commit.slice(0, 7)} has one parent and no "files" were recorded, so the audit read that one commit only; a rebase merge has more. Record the files of the PR with ledger merged, from: gh pr view 70 --json mergeCommit,files.`,
     ]);
   });
 
@@ -78,10 +41,10 @@ describe('audit of an RFC that adds up', () => {
       { type: 'tasks', at: T(1), base: 'main', tasks: [taskOf(61)] },
       coder('d1', 2, 1), back('d1', 3, { ...DONE, commits: ['abc'] }),
       reviewer('d2', 4, ['d1']), back('d2', 5, answered(['A1', 'A2'])),
-      { type: 'merged', at: T(6), task: 61, pr: 70, commit },
+      { type: 'merged', at: T(6), task: 61, pr: 70, commit, files: Object.keys(inside) },
     ]);
     const result = await forRfc(root);
-    expect(result).toEqual({ code: 0, out: 'Nothing is stale in the map or the personas.\nRFC 12 adds up: every task ended, nothing is open, every criterion was met, and no merge touched a file outside its task.' });
+    expect(result).toEqual({ code: 0, out: 'Nothing is stale in the map or the personas.\nRFC 12 adds up: 1 merged, nothing is open, every merged task met its criteria, and no merge touched a file outside its task.' });
   });
 });
 

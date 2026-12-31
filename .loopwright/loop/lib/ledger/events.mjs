@@ -11,9 +11,9 @@ const TASK = objectOf(
 
 export const BODIES = {
   tasks: objectOf({ base: line, tasks: listOf(TASK, 1) }, ['base']),
-  ruling: objectOf({ task: count, dispatch: line, question: lines, decision: lines, by: oneOf('author', 'coordinator'), costIfWrong: lines }, ['task', 'dispatch']),
+  ruling: objectOf({ task: count, dispatch: line, question: lines, decision: lines, by: oneOf('author', 'coordinator'), costIfWrong: lines, settles: listOf(line) }, ['task', 'dispatch', 'settles']),
   force: objectOf({ task: count, over: count, said: lines }),
-  merged: objectOf({ task: count, pr: count, commit }),
+  merged: objectOf({ task: count, pr: count, commit, files: listOf(line) }, ['files']),
   closed: objectOf({ task: count, why: lines }),
 };
 

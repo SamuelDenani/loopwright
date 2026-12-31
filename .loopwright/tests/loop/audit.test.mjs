@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { edit as editMap, shop } from './onboard-support.mjs';
 import { edit as editPersona, personaOf, personaPath, send } from './personas-support.mjs';
 import { audit, audited, lines, remove, rewrite } from './audit-support.mjs';
+import { readYaml, writeYaml } from '../../loop/lib/files.mjs';
 import { git, writeFiles } from './support.mjs';
 
 describe('audit of a map that holds', () => {
@@ -40,6 +41,14 @@ describe('a line that a rule or a relation points at', () => {
     expect(found).toEqual(['STALE relation checkout: the relation to catalog (src/checkout/totals.ts:1) is gone: src/checkout/totals.ts is not there any more. Fix: loop onboard refresh checkout']);
   });
 
+  it('moves to the nearest line when the same line is in the file twice', async () => {
+    const root = await audited();
+    rewrite(root, 'src/checkout/place.ts', () => '  return total;\n\n\n\n  return total;\n');
+    const result = await audit(root);
+    expect(result.code).toBe(0);
+    expect(lines(result).filter((line) => line.includes('place.ts'))).toEqual([expect.stringMatching(/^NOTE moved checkout: .*moved from src\/checkout\/place\.ts:4 to src\/checkout\/place\.ts:5\./)]);
+  });
+
   it('exits 0 when a line only moved', async () => {
     const root = await audited();
     rewrite(root, 'src/checkout/totals.ts', (text) => `// a comment\n${text}`);
@@ -65,6 +74,35 @@ describe('a source folder that no area covers', () => {
     writeFiles(root, { 'src/generated/x.ts': 'export const x = 1;\n' });
     git(root, 'add', '-A');
     expect((await audit(root)).code).toBe(0);
+  });
+});
+
+describe('a repo onboarded before the audit recorded what was accepted', () => {
+  /** onboarding.yml as it was then: the answer to `areas` has no `accepted`. */
+  function old(root) {
+    const file = join(root, '.loopwright/onboarding.yml');
+    const state = readYaml(file);
+    delete state.answers.areas.accepted;
+    writeYaml(file, state);
+  }
+
+  it('says once, for all the folders, that it cannot tell, and exits 0', async () => {
+    const root = await audited({ 'src/tools/a.ts': 'export const a = 1;\n' });
+    expect(readYaml(join(root, '.loopwright/onboarding.yml')).answers.areas.accepted).toEqual(['src/tools/**']);
+    old(root);
+    writeFiles(root, { 'src/other/c.ts': 'export const c = 1;\n' });
+    git(root, 'add', '-A');
+    const result = await audit(root);
+    expect(result.code).toBe(0);
+    expect(lines(result)).toEqual(['Nothing is stale in the map or the personas.', 'NOTE uncovered rest: src/other/**, src/tools/** hold source that no area covers. What the person accepted when the areas were confirmed was not recorded then, so the audit cannot tell. Answer the areas again to record it.']);
+  });
+
+  it('still counts a folder as a problem when the areas were confirmed with nothing left over', async () => {
+    const root = await audited();
+    expect(readYaml(join(root, '.loopwright/onboarding.yml')).answers.areas.accepted).toEqual([]);
+    writeFiles(root, { 'src/billing/invoice.ts': 'export const invoice = 1;\n' });
+    git(root, 'add', '-A');
+    expect((await audit(root)).code).toBe(1);
   });
 });
 

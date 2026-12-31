@@ -9,6 +9,7 @@ import { BODIES, taskOf } from './events.mjs';
 import { defaultBranch, headOf, isBranch } from './git.mjs';
 import { dispatchOf } from './keys.mjs';
 import { readReturn } from './answer.mjs';
+import { settlesProblems } from './settles.mjs';
 
 const problemsOf = (rule, errors) => ({ problems: errors.map((what) => problem(rule, what)) });
 const checked = (state, event) => {
@@ -29,6 +30,8 @@ function withBody(type, args, ctx, build) {
 function ruling(args, ctx) {
   return withBody('ruling', args, ctx, (state, value) => {
     const made = checked(state, { type: 'ruling', at: ctx.now.toISOString(), ...value });
+    const settling = made.event ? settlesProblems(state, value, ctx.root) : [];
+    if (settling.length > 0) return problemsOf('ruling', settling);
     const open = made.event && value.dispatch === undefined && value.task !== undefined ? state.tasks[value.task].asks.map(({ dispatch }) => dispatch) : [];
     if (open.length === 0) return made;
     return { ...made, notes: [`NOTE ruling: task #${value.task} has an open question at ${open.join(', ')}, and this ruling names only the task, so it stays open: name "dispatch": "${open[0]}" to end it`] };

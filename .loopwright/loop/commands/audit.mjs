@@ -1,6 +1,6 @@
 /** `loop audit [--rfc <N>]`: what is stale in the map and the personas, and with an RFC, what its ledger and its merges say. Writes nothing. */
 import { existsSync } from 'node:fs';
-import { rfcItems } from '../lib/audit/rfc.mjs';
+import { addsUp, rfcItems } from '../lib/audit/rfc.mjs';
 import { mapItems } from '../lib/audit/map.mjs';
 import { readLedger } from '../lib/ledger/record.mjs';
 import { place } from '../lib/ledger/place.mjs';
@@ -19,9 +19,8 @@ const lineOf = ({ note, label = 'STALE', kind, area, what, fix }) => {
 };
 
 /** The problems first and the notes after: a note is no problem on its own. */
-function render(items, rfc) {
+function render(items, holds) {
   const problems = items.filter(({ note }) => !note);
-  const holds = rfc === undefined ? [] : [`RFC ${rfc} adds up: every task ended, nothing is open, every criterion was met, and no merge touched a file outside its task.`];
   const body = problems.length === 0 ? [CLEAN, ...holds] : [];
   return { code: problems.length > 0 ? 1 : 0, out: [...problems.map(lineOf), ...body, ...items.filter(({ note }) => note).map(lineOf)].join('\n') };
 }
@@ -41,6 +40,7 @@ export function run(argv, ctx) {
   const found = args.asked ? place(ctx, args.rfc) : {};
   if (found.problems) return refused(found.problems);
   if (args.asked && !existsSync(found.file)) return { code: 2, out: `loop audit: there is no ledger for RFC ${args.rfc} in this repo` };
-  const items = [...mapItems(ctx.root, map), ...(args.asked ? rfcItems(readLedger(found.file), args.rfc, ctx.root) : [])];
-  return render(items, args.rfc);
+  const ledger = args.asked ? readLedger(found.file) : null;
+  const items = [...mapItems(ctx.root, map), ...(ledger ? rfcItems(ledger, args.rfc, ctx.root) : [])];
+  return render(items, ledger ? [addsUp(ledger, args.rfc)] : []);
 }

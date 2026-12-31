@@ -58,3 +58,6 @@ export function changedBy(root, commit) {
   if (changed === null) throw new Error(`git could not tell what ${commit} changed`);
   return [...new Set(namesIn(fields(changed)))].sort();
 }
+
+/** How many parents the commit has: a merge commit has two, a squash or a rebase tip one. */
+export const parentsOf = (root, commit) => (git(root, ['rev-list', '--parents', '-n', '1', commit]) ?? '').split(' ').filter(Boolean).length - 1;

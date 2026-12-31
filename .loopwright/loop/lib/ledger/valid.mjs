@@ -14,9 +14,9 @@ const SHAPES = {
     step: maybe((value) => object(value) && whole(value.n)), reviews: maybe(list), others: maybe(list), replaces: maybe(text),
   },
   return: { dispatch: text, answer: (value) => object(value) && text(value.outcome) },
-  ruling: { question: text, decision: text, by: text, costIfWrong: text, task: maybe(whole), dispatch: maybe(text) },
+  ruling: { question: text, decision: text, by: text, costIfWrong: text, task: maybe(whole), dispatch: maybe(text), settles: maybe(list) },
   force: { task: whole, over: whole, said: text },
-  merged: { task: whole, pr: whole, commit: text },
+  merged: { task: whole, pr: whole, commit: text, files: maybe(list) },
   closed: { task: whole, why: text },
 };
 

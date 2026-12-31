@@ -72,6 +72,7 @@ export function confirmAreas(input, ctx) {
   const { errors, areas } = errorsOf(input, ctx);
   if (errors.length > 0) return { problems: errors.map((what) => ({ rule: 'areas', what })) };
   // What the person put in rest, so that the audit asks about what came after and not about this.
-  const accepted = input.rest === true ? uncoveredUnits(ctx.view, areas) : [];
-  return { problems: [], value: { areas, rest: input.rest === true, ...(accepted.length > 0 ? { accepted } : {}) } };
+  // Recorded even when empty: a record with no `accepted` is one made before the audit existed.
+  const rest = input.rest === true;
+  return { problems: [], value: { areas, rest, accepted: rest ? uncoveredUnits(ctx.view, areas) : [] } };
 }

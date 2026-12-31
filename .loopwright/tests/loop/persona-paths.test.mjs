@@ -48,6 +48,7 @@ const ROWS = [
   ['a time', 'The job runs at 12:30.', 0],
   ['a URL with a path of the repo in it', 'See https://github.com/x/y/blob/main/src/gone.ts for it.', 0],
   ['an import path of Go', 'It imports github.com/x/y and nothing else.', 0],
+  ['an import path of Go that ends like a file', 'It imports github.com/x/y.go and nothing else.', 0],
   ['a scoped package', 'It uses @scope/pkg and @scope/pkg/src/gone.ts.', 0],
   ['a command with its arguments', 'Prove it with `go test ./...`.', 0],
   ['a command in plain text', 'Prove it with go test ./... and then stop.', 0],
