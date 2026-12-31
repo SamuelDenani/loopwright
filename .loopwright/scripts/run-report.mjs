@@ -15,7 +15,7 @@
  */
 import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { isMain } from './lib/is-main.mjs';
 import { HOST_ROOT, REPORTS_DIR, CONFIG_PATH } from './lib/paths.mjs';
 import { ADAPTERS } from './adapters/index.mjs';
 import { runShell, writeReport, REPORT_FILES } from './lib/shell.mjs';
@@ -51,4 +51,4 @@ export function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (isMain(import.meta.url)) main();

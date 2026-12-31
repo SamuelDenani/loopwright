@@ -19,7 +19,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isMain } from './lib/is-main.mjs';
 import { CONFIG_PATH, HOST_ROOT, LOOPWRIGHT_DIR, REPORTS_DIR, SCRIPTS_DIR } from './lib/paths.mjs';
 
 export const LOCAL_CONTEXT = 'Quality gate (local)';
@@ -128,7 +128,7 @@ export function localGate({ prePush = false, remote = 'origin', stdin = '', run 
   return prePush || report.verdict === 'pass' ? 0 : 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const prePush = process.argv[2] === '--pre-push';
   process.exitCode = localGate({ prePush, remote: process.argv[3], stdin: prePush ? readFileSync(0, 'utf8') : '' });
 }

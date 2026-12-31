@@ -10,7 +10,7 @@
  */
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isMain } from './lib/is-main.mjs';
 import { LOOPWRIGHT_DIR, HOST_ROOT, CONFIG_PATH } from './lib/paths.mjs';
 
 const CANDIDATE_ROOTS = ['src', 'app', 'pages', 'lib', 'components', 'server', 'tests', '__tests__', 'test'];
@@ -122,4 +122,4 @@ function main() {
   console.log('config.json written — review it, then record a baseline.');
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+if (isMain(import.meta.url)) main();

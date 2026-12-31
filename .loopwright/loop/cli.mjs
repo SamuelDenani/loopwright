@@ -17,6 +17,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isMain } from '../scripts/lib/is-main.mjs';
 import { HOST_ROOT } from '../scripts/lib/paths.mjs';
 
 const COMMANDS_DIR = join(import.meta.dirname, 'commands');
@@ -26,8 +27,12 @@ const load = (dir, name) => import(pathToFileURL(join(dir, `${name}${EXTENSION}`
 
 async function commandList(dir, names) {
   const width = Math.max(...names.map((name) => name.length));
-  const commands = await Promise.all(names.map((name) => load(dir, name)));
-  const lines = names.map((name, index) => `  ${name.padEnd(width)}  ${commands[index].summary}`);
+  // A file that does not load is named in the list: one bad command must not hide the others.
+  const summaries = await Promise.all(names.map((name) => load(dir, name).then(
+    (command) => command.summary,
+    (error) => `does not load: ${error.message.split('\n')[0]}`,
+  )));
+  const lines = names.map((name, index) => `  ${name.padEnd(width)}  ${summaries[index]}`);
   return ['Usage: node .loopwright/loop/cli.mjs <command>', '', ...lines].join('\n');
 }
 
@@ -47,7 +52,7 @@ export async function runLoop([name, ...argv], ctx, dir = COMMANDS_DIR) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const stdin = () => readFileSync(0, 'utf8');
   const { code, out } = await runLoop(process.argv.slice(2), { root: HOST_ROOT, home: homedir(), now: new Date(), stdin });
   console.log(out);
