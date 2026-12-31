@@ -178,6 +178,9 @@ gh pr create --draft --base <default branch> --head chore/onboarding --title "ch
 
 Leave `--draft` out only when `node .loopwright/loop/cli.mjs commands` lists a
 gate. The person merges; you never do. With no remote, skip the push and say so.
+Push plain, always. Only when it is refused because the earlier PR of the branch
+was squash merged or rebased (it is merged and none is open), use
+`git push --force-with-lease -u origin chore/onboarding`. Never `-f`.
 The body, from `map.yml` and `contradicts` in `status --json`:
 
 - **Areas**: each with its paths and what it does.

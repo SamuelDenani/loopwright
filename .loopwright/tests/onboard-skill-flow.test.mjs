@@ -126,6 +126,14 @@ describe('CLAUDE.md in the commits of /onboard', () => {
 });
 
 describe('the PR of /onboard', () => {
+  it('pushes plain, and uses the lease only when the earlier PR was squash merged or rebased, and never -f', () => {
+    const text = section(8);
+    expect(text).toMatch(/Push plain, always/);
+    expect(text).toMatch(/Only when it is refused because the earlier PR of the branch was squash merged or rebased \(it is merged and none is open\), use `git push --force-with-lease -u origin chore\/onboarding`/);
+    expect(text).toMatch(/Never `-f`/);
+    expect(read()).not.toMatch(/git push (-f\b|--force(?!-))/);
+  });
+
   it('opens the PR as a draft, and settles a proposal before it, by the choice of the person only', () => {
     const text = section(8);
     expect(text).toMatch(/gh pr create --draft /);
