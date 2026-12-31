@@ -62,10 +62,11 @@ node .loopwright/loop/cli.mjs status --rfc <RFC>
 ```
 
 What is merged or closed is finished and off the table. A task that `status`
-shows as running may have merged or closed while nobody watched: for each, ask
-`gh pr list --head <its branch> --state all --json number,state,mergeCommit` and,
-before `next`, record `ledger merged` (`commit` is `mergeCommit.oid`) or
-`ledger closed` as in section 2, and close its issue as `/babysit-pr` does.
+shows as anything but `waiting`, `merged` or `closed` may have merged or closed
+while nobody watched: ask, for each,
+`gh pr list --head <its branch> --state all --json number,state,mergeCommit` (`[]`
+is no PR yet) and, before `next`, record `ledger merged` or `ledger closed` as in
+section 2, and close its issue as `/babysit-pr` does.
 
 That is the whole of resuming, in a fresh session or after a compaction:
 
@@ -83,7 +84,7 @@ That is the whole of resuming, in a fresh session or after a compaction:
 ## 2. Register the tasks
 
 Skip when `status` lists every open sub-issue. Otherwise record the approved set
-that `/grill-rfc` wrote into the issues: `paths` from the `Paths:` line (each path
+that `/grill-rfc` wrote: `paths` from the `Paths:` line (each path
 in backticks, which come off), `criteria` from the `**A<n>**` lines, `blockedBy`
 from the native edges.
 
@@ -124,7 +125,7 @@ with `node .loopwright/loop/cli.mjs ledger force --rfc <RFC> --input <file>`
 (`{ "task", "over", "said" }`); never write them for them.
 
 For each task that starts, make its worktree and start its lead with the task,
-RFC and base. Keep one native task (TaskCreate) per task and plan step, for the
+RFC and base. Keep a native task (TaskCreate) per task and step for the
 person's view; `status` is the record.
 
 ```bash
@@ -140,7 +141,7 @@ with `Closes #<RFC>`, a draft until every sub-issue is merged.
 
 ## 4. A dispatch
 
-Every agent is opened this way, in the worktree of the task. The brief is JSON (a
+Every agent is opened so, in the task's worktree. The brief is JSON (a
 coder has `step` or `fix`, a reviewer `reviews`, `diff` and `scope`):
 
 ```json
@@ -168,7 +169,7 @@ node .loopwright/loop/cli.mjs ledger return --rfc <RFC> --dispatch <id> --input 
 ```
 
 Exit 1: the `REFUSED` lines go back to the same agent, at most twice; then the task
-stops and the person is told which dispatch and which lines.
+stops and the person is told which dispatch and lines.
 
 ## 5. The four ways back
 

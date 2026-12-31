@@ -28,7 +28,7 @@ describe('/execute-issue in a session that goes on', () => {
 
   it('records a PR that merged or closed while nobody watched, before next, and closes the issue', () => {
     const text = section(1);
-    expect(text).toMatch(/shows as running may have merged or closed while nobody watched/);
+    expect(text).toMatch(/shows as anything but `waiting`, `merged` or `closed` may have merged or closed while nobody watched/);
     expect(text).toMatch(/gh pr list --head <its branch> --state all --json number,state,mergeCommit/);
     expect(text.indexOf('ledger merged')).toBeGreaterThan(-1);
     expect(text).toMatch(/before `next`, record `ledger merged`.*`ledger closed`.*close its issue as `\/babysit-pr` does/);
