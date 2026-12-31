@@ -1,0 +1,109 @@
+/**
+ * What loopwright ships to a host (the agents, the skills and the CLAUDE.md
+ * section, as install.sh copies them) holds the method and no fact about the
+ * host or its language. The facts come from `loop commands`, `loop shortcuts`
+ * and, later, the personas.
+ */
+import { describe, it, expect } from 'vitest';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { SHORTCUTS } from '../scripts/lib/shortcuts.mjs';
+import { KINDS, hostFacts } from './host-facts.mjs';
+
+const ROOT = resolve(import.meta.dirname, '../..');
+const SECTION = '.loopwright/claude-md-section.md';
+const read = (path) => readFileSync(join(ROOT, path), 'utf8');
+
+/** The same set install.sh copies: all of .claude, and the section. */
+const SHIPPED = [
+  ...['.claude/agents', '.claude/skills'].flatMap((dir) =>
+    readdirSync(join(ROOT, dir), { recursive: true })
+      .filter((path) => path.endsWith('.md'))
+      .map((path) => `${dir}/${path}`),
+  ),
+  SECTION,
+];
+
+describe('what install.sh ships', () => {
+  it('still copies all of .claude and the section, which is what SHIPPED mirrors', () => {
+    const installer = read('install.sh');
+    expect(installer).toMatch(/find \.claude\b/);
+    expect(installer).toContain('claude-md-section.md');
+    expect(SHIPPED).toEqual(expect.arrayContaining(['.claude/agents/coder.md', '.claude/skills/execute-issue/SKILL.md', SECTION]));
+  });
+});
+
+describe('a shipped agent or skill', () => {
+  it.each(SHIPPED)('%s states no fact about a host or a language', (path) => {
+    expect(hostFacts(path, read(path))).toEqual([]);
+  });
+
+  it.each(KINDS.map(({ kind, sample }) => [kind, sample]))('is caught when it holds %s, as in "%s"', (kind, sample) => {
+    expect(hostFacts('a.md', `fine\n${sample}`).filter((found) => found.endsWith(`(${kind})`))).not.toEqual([]);
+  });
+
+  it('is caught with the file, the line and the word', () => {
+    expect(hostFacts('a.md', 'fine\nRun npm run lint, then fix it.\nfine')).toEqual(['a.md:2: npm run (package manager or script)']);
+  });
+
+  it.each([
+    ['npx vitest', 'npx vitest run', 'npx'],
+    ['a focused test', 'it.only(name, fn)', '.only'],
+    ['a skipped test in Go', 'call t.Skip(reason)', 't.Skip'],
+    ['a type escape', 'cast it as any', 'as any'],
+    ['a Python suppression', 'x = f()  # type: ignore', '# type: ignore'],
+    ['a path', 'in src/foo.ts', 'src/foo.ts'],
+    ['a rule of the codebase', 'money is integer cents', 'money'],
+  ])('is caught for %s, by the word that does it', (_, line, word) => {
+    expect(hostFacts('a.md', line).join('\n')).toContain(`: ${word}`);
+  });
+
+  it.each([
+    'node .loopwright/scripts/run-report.mjs --all',
+    'node .loopwright/loop/cli.mjs shortcuts',
+    'A new clone needs `npm ci --prefix .loopwright` once.',
+    'Run git push and gh pr create. Read docs/specs/issue-<N>.md and docs/loopwright/principles.md.',
+    '`verdict.local` and `audit.ignore` in .loopwright/config.json, and the collectors.',
+  ])('may use what the engine itself needs: %s', (line) => {
+    expect(hostFacts('a.md', line)).toEqual([]);
+  });
+
+  it('points only at docs that exist', () => {
+    const docs = SHIPPED.flatMap((path) => read(path).match(/\bdocs\/[\w/-]+\.md/g) ?? []);
+    expect(docs).toContain('docs/loopwright/quality-gate.md');
+    expect(docs.filter((doc) => !existsSync(join(ROOT, doc)))).toEqual([]);
+  });
+});
+
+/** The bullets, one line each, that follow the line which says "seven acts". */
+function actsListed(text) {
+  const lines = text.split('\n').map((line) => line.trim());
+  const rest = lines.slice(lines.findIndex((line) => /seven acts/i.test(line)) + 1);
+  const bullets = rest.slice(Math.max(rest.findIndex((line) => line.startsWith('- ')), 0));
+  const end = bullets.findIndex((line) => !line.startsWith('- '));
+  return end < 0 ? bullets : bullets.slice(0, end);
+}
+
+describe('the seven acts', () => {
+  const words = Object.values(SHORTCUTS).map(({ act }) => act.split(',')[0].toLowerCase());
+
+  it.each(['.claude/agents/coder.md', '.claude/agents/reviewer.md', SECTION])('are named in %s, all of them in the gate order and nothing else among them', (path) => {
+    const listed = actsListed(read(path)).map((line) => line.slice(2).toLowerCase());
+    expect(listed.map((line, index) => line.startsWith(words[index]))).toEqual(words.map(() => true));
+    expect(listed).toHaveLength(words.length);
+  });
+});
+
+describe('the method that every shipped agent holds', () => {
+  it.each(['coder', 'planner', 'reviewer'])('%s lets the method win over a persona, and never opens another agent', (name) => {
+    const text = read(`.claude/agents/${name}.md`).replace(/\s+/g, ' ');
+    expect(text).toMatch(/method wins/);
+    expect(text).toMatch(/never opens? or ends? another agent/i);
+  });
+});
+
+describe('the section in this repo', () => {
+  it('is the same as the one the installer writes into a host', () => {
+    expect(read('CLAUDE.md')).toContain(`<!-- loopwright:start -->\n${read(SECTION)}<!-- loopwright:end -->`);
+  });
+});

@@ -29,6 +29,8 @@ merged PR (the `/grill-rfc`, `/execute-issue`, and `/babysit-pr` skills).
 node .loopwright/scripts/run-report.mjs --all   # collect all reports
 node .loopwright/scripts/quality-gate.mjs       # run the gate (what CI runs)
 node .loopwright/scripts/quality-gate.mjs --update-baseline
+node .loopwright/loop/cli.mjs commands          # what this repo runs to check itself
+node .loopwright/loop/cli.mjs shortcuts         # the forbidden acts, as spelled here
 ```
 
 ### Working on a PR
@@ -58,15 +60,24 @@ When the gate is red:
 
 ### Do not do these
 
-The gate exists because these are the shortcuts that turn a build green without
-making the code correct. Each one is itself gated and will block the PR:
+A green build is earned. Seven acts buy one instead, and none of them is ever a
+way out:
 
-- skipping, focusing (`.only`) or deleting a failing test instead of fixing it
+- skipping a test
+- focusing a test, so that the others do not run
 - writing a test with no assertion
-- adding `/* v8 ignore */` or `/* istanbul ignore */` to lift coverage
-- adding `@ts-ignore`, `@ts-expect-error` or `as any` to silence a type error
-- adding an inline `eslint-disable` to silence a rule
-- swallowing an error in an empty `catch`
+- hiding code from the coverage
+- silencing the type checker
+- silencing the linter inline
+- swallowing an error
+
+`node .loopwright/loop/cli.mjs shortcuts` prints how this repo spells each one,
+and which spellings the gate measures. A spelling it does not measure is just as
+forbidden.
+
+Also forbidden:
+
+- deleting a failing test instead of fixing it
 - regenerating `.loopwright/baseline.json` to make a regression disappear
 - adding an `audit.ignore` entry for an advisory that does have a fix available
 - pushing with `--no-verify`, or posting a `Quality gate` status by hand

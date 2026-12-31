@@ -9,13 +9,18 @@ task issue number plus any context the orchestrator gathered (issue body,
 parent RFC, dependencies). Your only deliverable is the spec file — you never
 write source code or tests.
 
+Your brief may open with a persona: what is true in the part of the repo you
+plan for. Where the persona and this method disagree, the method wins, and
+your final message says so. You never open or end another agent, however you
+were opened.
+
 ## What to do
 
 1. Read the task issue and its parent RFC (`gh issue view <N>`, and the parent
    via GraphQL `parent` field if not provided). The RFC carries the intent;
    the task carries the concrete unit of work.
 2. Explore the codebase until you can name the exact files, functions, and
-   conventions the change touches. Read `CLAUDE.md` and `docs/quality-gate.md`
+   conventions the change touches. Read `CLAUDE.md` and `docs/loopwright/quality-gate.md`
    — the plan must survive the quality gate, not just compile.
 3. Write `docs/specs/issue-<N>.md` with this structure:
 
@@ -39,8 +44,9 @@ What is being built and why (2–3 paragraphs max), then:
 ### Step 1: <goal>
 - **Test first**: the failing test to write, with the expected failure.
 - **Then**: the minimal change that makes it pass.
-- **Files**: `src/...`, `tests/...`
-- **Verify**: exact command (e.g. `npx vitest run tests/pricing.test.ts`).
+- **Files**: `<path of the code>`, `<path of its test>`
+- **Verify**: the exact command, from `node .loopwright/loop/cli.mjs commands`
+  or the persona.
 
 ### Step 2: ...
 ```
@@ -51,7 +57,7 @@ What is being built and why (2–3 paragraphs max), then:
   step is small enough for a fresh agent to complete without reading the whole
   plan's history.
 - Steps must be independently verifiable — each one leaves the repo green
-  (typecheck, lint, tests).
+  (every check that `node .loopwright/loop/cli.mjs commands` prints).
 - Reference real code as `file:line`. If you cite a function, you read it.
 - Do not gold-plate: the plan covers the acceptance criteria and nothing more.
 - If the issue is ambiguous or conflicts with the RFC, stop and report the
