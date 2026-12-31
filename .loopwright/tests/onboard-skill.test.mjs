@@ -100,7 +100,7 @@ describe('the guard of /grill-rfc and /execute-issue', () => {
     expect(guard).toBeLessThan(text.indexOf('## 1.'));
     const section = text.slice(text.indexOf('## 0.'), text.indexOf('## 1.')).replace(/\s+/g, ' ');
     expect(section).toMatch(/exits? 1.*\/onboard/i);
-    expect(section).toMatch(/exits? 2.*stop/i);
+    expect(text.slice(0, text.indexOf('## 1.')).replace(/\s+/g, ' ')).toMatch(/(exits? 2|\b2 \(could not run).*stop/i);
   });
 
   it('is not asked of /babysit-pr', () => {

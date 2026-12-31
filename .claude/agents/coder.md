@@ -29,6 +29,11 @@ were opened.
    the test with, stop and ask for it: never commit code that nothing ran.
 6. Commit the step: conventional message, e.g. `feat: <step goal> (#<N>)`.
 
+The end of your prompt may carry what the ledger records: the findings and the
+criteria that the last review of your step, or the last branch reviews, did not
+find met. Those are what you fix. If the step text says that an agent before you
+left uncommitted edits, read them with `git diff` and keep or undo each one.
+
 For fix requests (gate blockers, review findings): reproduce the problem
 first (run the failing check, or write a test that captures the bug), then
 fix, then re-run. Commit as `fix: <what> (#<N>)`.

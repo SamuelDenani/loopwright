@@ -61,11 +61,16 @@ Ready PR, gate green, reviews addressed → merge
   `task/<N>-<slug>`.
 - **The ledger** is `~/.loopwright/ledgers/<owner>/<repo>/rfc-<N>.jsonl`, written
   only through `loop ledger`, which refuses what is not proven. A fresh session
-  reads `loop status --rfc <N>` and dispatches nothing that is finished.
+  reads `loop status --rfc <N>` and dispatches nothing that is finished. Each
+  dispatch prompt carries what the ledger knows of the work: the base branch,
+  the findings and unmet criteria that a review asked for, the step under
+  review, the rulings. A blocker that was closed without a merge keeps what
+  waits for it waiting, until the person's words are recorded with
+  `loop ledger force`.
 - **Closing keywords only fire on the default branch**: task PRs against a
   feature branch say `Part of #<task>`, and the babysit loop closes the task
   issue explicitly when its PR merges into the feature branch. "Unblocked"
-  therefore always means the same thing: all blocker issues closed. The
+  therefore always means the same thing: all blocker issues merged. The
   feature→main PR carries `Closes #<RFC>`.
 - **Draft until ready**: PRs open as drafts. The quality gate runs on drafts
   (cheap, mechanical signal for the babysitting loop); the Claude review

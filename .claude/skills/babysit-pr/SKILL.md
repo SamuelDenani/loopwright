@@ -50,7 +50,8 @@ computed is a green build that was bought.
 
 A PR is a task's when its body has `Part of #<N>` **or** its branch is
 `task/<N>-...`: `<N>` is the task, and its RFC is the `Parent RFC: #<N>` line at
-the top of its issue. Any other PR has no ledger.
+the top of its issue. If that RFC has no ledger, section 2 of
+`/execute-issue` registers it first. Any other PR has none.
 
 ## Act — first matching rule wins
 
@@ -61,11 +62,13 @@ the top of its issue. Any other PR has no ledger.
      `gh pr view <pr> --json mergeCommit`). Into a feature branch, close the task
      issue too, since closing keywords only fire on the default branch:
      `gh issue close <task> -c "done in #<pr>, merged into <feature-branch>"`.
-     Then `/execute-issue <RFC>` starts the next wave.
-   - **Closed, not merged**: read what waits for it first, in the `waitsOn` of
-     `node .loopwright/loop/cli.mjs status --rfc <RFC> --json`, then
-     `node .loopwright/loop/cli.mjs ledger closed --rfc <RFC> --input <file>` with
-     `{ "task", "why" }`. Tell the person which tasks waited.
+     The coordinator session then runs `/execute-issue <RFC>` for the next wave:
+     this tick, if it is that session, else the report says so.
+   - **Closed, not merged**: read what waits for it first (the tasks whose
+     `waitsOn` has it, in `node .loopwright/loop/cli.mjs status --rfc <RFC> --json`),
+     then `node .loopwright/loop/cli.mjs ledger closed --rfc <RFC> --input <file>`
+     with `{ "task", "why" }`. Tell the person which tasks waited. They do not
+     start until the person answers, with words that `ledger force` records.
 2. **Checks still running** → no action; wait about one CI duration.
 3. **Quality gate red** → every blocker is listed with `file:line` in the sticky
    PR comment and the `quality-reports-*` artifact (CI verdict), or in
@@ -85,8 +88,9 @@ the top of its issue. Any other PR has no ledger.
    on the head, **and** `node .loopwright/loop/cli.mjs ready --rfc <RFC> --task <task>`
    at exit 0, run in the worktree of the task with the head checked out. A green
    gate with `ready` refused leaves the PR a draft, and so does a task that is
-   not registered. Each `REFUSED ready:` line is a thing to do: dispatch the
-   review that is missing, or the fix of what a review asked for. Then
+   not registered. Each `REFUSED ready:` line is a thing to do: the review that is
+   missing is dispatched as in section 8 of `/execute-issue`, and the fix of what
+   a review asked for as in rule 3. Then
    `gh pr ready <N>`.
    With the Claude review turned on, this starts the `claude-review` check within
    a minute and rule 2 waits for it; skipped or absent on a ready PR, it is off.
@@ -96,16 +100,14 @@ the top of its issue. Any other PR has no ledger.
      PR body in place of an earlier one, or at the end. Never replace the rest of
      the body, `Part of #<N>` above all. With no such block in the output (a task
      that is not registered), paste nothing.
-   - **No gate** (`node .loopwright/loop/cli.mjs commands` says that this repo
-     has no gate): there is no verdict, so rules 3 and 7 do not apply, this rule
-     is never met and the PR stays a draft. Say why in a comment on the PR, keep
-     the block above in its body, and tell the person what they have to judge:
-     the criteria, and what was not checked.
-   - A PR that is no task's has no `ready` to run: it is promoted on the gate
-     alone.
+   - **No gate** (`node .loopwright/loop/cli.mjs commands` says this repo has
+     none): there is no verdict, so rules 3 and 7 do not apply and the PR stays a
+     draft. Say why in one comment, once per head, keep the block above in its
+     body, tell the person what to judge (the criteria, what was not checked),
+     and drop the PR from the list.
+   - A PR that is no task's has no `ready`: the gate alone promotes it.
 5. **Unaddressed review findings** (Claude review or human) → triage each:
-   - Real problem → a coder `fix` dispatch as in rule 3, push, reply to the
-     comment with what changed.
+   - Real problem → a coder `fix` as in rule 3, push, reply with what changed.
    - Disagree → reply with why, and evidence. Never silently ignore a finding,
      and never change code to appease a review you believe is wrong.
 6. **This loop pushed fixes nobody else has read**, because no `claude-review`

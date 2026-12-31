@@ -9,13 +9,20 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { QUESTIONS } from '../loop/lib/answers.mjs';
 import { TYPES } from '../loop/lib/ledger/file.mjs';
-import { AGENTS, COMMANDS, LOOP, ROOT, SKILLS, callsIn, flat, read, sourceOf } from './skills-support.mjs';
+import { AGENTS, COMMANDS, LOOP, ROOT, SKILLS, callsIn, flat, mentionsOf, read, sourceOf } from './skills-support.mjs';
 
 const FILES = [...SKILLS, ...AGENTS];
 const calls = FILES.flatMap((file) => callsIn(read(file)).map((call) => ({ file, ...call })));
 const shown = ({ file, words }) => `${file}: ${words.join(' ')}`;
 
 describe('the calls of the loop CLI in the skills and the agents', () => {
+  it('are all found: every mention of the CLI is a call, whether it is on a line of a fence, continued with a backslash, or in a span of prose that wraps', () => {
+    const missed = FILES.filter((file) => mentionsOf(read(file)) !== callsIn(read(file)).length);
+    expect(missed).toEqual([]);
+    expect(callsIn('```bash\nnode .loopwright/loop/cli.mjs ledger return \\\n  --rfc 1 --dispatch d1\n```').map(({ words }) => words)).toEqual([['ledger', 'return', '--rfc', '1', '--dispatch', 'd1']]);
+    expect(callsIn('see `node .loopwright/loop/cli.mjs ledger merged --rfc 1\n--input f` now').map(({ words }) => words)).toEqual([['ledger', 'merged', '--rfc', '1', '--input', 'f']]);
+  });
+
   it('are many, and each names a command that exists', () => {
     expect(calls.length).toBeGreaterThan(30);
     expect(calls.filter(({ command }) => !COMMANDS.includes(command)).map(shown)).toEqual([]);
@@ -52,12 +59,42 @@ describe('the calls of the loop CLI in the skills and the agents', () => {
   });
 });
 
+/** The question that the person used to be asked, in any wording and either order: a skill never asks it, since `next` decides. */
+const OLD_QUESTION = [
+  /parallelize|parallelise/i,
+  /\b(?:asks?|asked|asking)\b[^.]{0,60}\b(?:parallel|concurrent\w*|sequential\w*|side by side|one after the other)/i,
+  /\b(?:in parallel|parallel|concurrently|sequentially|side by side|one after the other)\b[^.]{0,30}\b(?:or|vs\.?|versus)\b[^.]{0,30}\b(?:in parallel|parallel|concurrently|sequentially|side by side|one after the other)\b/i,
+];
+const asksOld = (text) => OLD_QUESTION.some((one) => one.test(text));
+
+describe('the old question about parallel work', () => {
+  it.each([
+    'Ask the author whether to parallelize.',
+    'Ask the user: should the tasks run side by side or one after the other?',
+    'Run them sequentially or in parallel?',
+    'Do they go concurrently, or sequentially?',
+    'One after the other or side by side, as you prefer.',
+    'The person is asked whether they run concurrently.',
+  ])('is caught: %s', (text) => {
+    expect(asksOld(text)).toBe(true);
+  });
+
+  it.each([
+    'The coordinator plays every lead, and the leads run side by side.',
+    'A wave is what `next` says: tasks whose paths are apart run in parallel.',
+    'The tasks of a wave run concurrently, under loop.maxParallel.',
+    'The person is asked nothing.',
+  ])('does not catch a text that says how the leads run: %s', (text) => {
+    expect(asksOld(text)).toBe(false);
+  });
+});
+
 describe('what an old install left behind', () => {
   const DOCS = ['README.md', ...['loop-harness', 'principles', 'quality-gate'].map((name) => `docs/loopwright/${name}.md`)];
 
   it.each([...FILES, ...DOCS])('%s has neither the old ledger folder nor the old question', (file) => {
     expect(read(file)).not.toContain('loop-ledgers');
-    expect(flat(file)).not.toMatch(/parallelize|parallel or sequential|\bsequentially\b|asks? the (?:user|author|person) .{0,40}parallel/i);
+    expect(asksOld(flat(file))).toBe(false);
   });
 
   it('is looked for in files that exist', () => {

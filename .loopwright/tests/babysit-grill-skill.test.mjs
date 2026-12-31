@@ -51,7 +51,7 @@ describe('/babysit-pr on the ledger', () => {
   it('records a merge, closes the task issue, and starts the next wave', () => {
     expect(calls).toEqual(expect.arrayContaining(['ledger merged', 'ledger closed', 'status --rfc', 'ready --rfc', 'pr-body --rfc']));
     expect(rule(1)).toMatch(/`gh issue close <task>/);
-    expect(rule(1)).toMatch(/`\/execute-issue <RFC>` starts the next wave/);
+    expect(rule(1)).toMatch(/coordinator session then runs `\/execute-issue <RFC>` for the next wave/);
   });
 
   it('tells the person which tasks waited for a PR that closed with no merge', () => {
@@ -92,8 +92,8 @@ describe('/grill-rfc drafts', () => {
 });
 
 describe('the size of the skills', () => {
-  // The lines each skill had before #54 moved them onto the CLI: prose that a command holds does not come back.
-  it.each([[EXECUTE, 256], [BABYSIT, 144], [GRILL, 404]])('%s is shorter than %i lines', (file, before) => {
-    expect(read(file).split('\n').length - 1).toBeLessThan(before);
+  // The words each skill had before #54 moved them onto the CLI: prose that a command holds does not come back. Lines only measure the wrapping.
+  it.each([[EXECUTE, 1993], [BABYSIT, 1440], [GRILL, 2805]])('%s has fewer than %i words', (file, before) => {
+    expect(read(file).split(/\s+/).filter(Boolean).length).toBeLessThan(before);
   });
 });

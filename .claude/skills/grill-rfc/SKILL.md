@@ -82,16 +82,21 @@ are the user's — put each to them and wait.
 
 A question about the code goes to a read-only agent (no write tools) sent as the
 builder of the area it is about (the areas are in `.loopwright/map.yml`). Write
-the brief as JSON (`role` investigator, `task` the RFC, the area's `paths`, the
-question as `symptom`, one criterion that says what the answer must show) and
-open the agent with the prompt that this prints; `cause` in its answer holds
-where the fact is and what it is:
+the brief as JSON, every field needed (`symptom` is the question, the one
+criterion says what the answer must show), and open the agent with the prompt that
+this prints; `cause` in its answer holds where the fact is and what it is:
+
+```json
+{ "role": "investigator", "task": 33, "title": "...", "symptom": "...",
+  "paths": ["dir/**"], "outside": ["Changing any file."], "done": "The question is answered.",
+  "criteria": [{ "id": "A1", "action": "...", "effect": "...", "check": "..." }] }
+```
 
 ```bash
 node .loopwright/loop/cli.mjs brief --input <brief file>
 ```
 
-Exit 1: the lines name every gap in the brief; fix it. Nothing is recorded.
+Exit 1: fix the brief as the lines say; nothing is recorded.
 
 The grill is done when the frontier is empty: every branch of the design tree
 visited, nothing left silently assumed. The user may explicitly defer a
@@ -286,7 +291,8 @@ A draft is correctly sized when all three hold:
 
 Draft body, in this order: a first line `Parent RFC: #<N>` (`/babysit-pr` finds
 the RFC by it), then `Paths:` (the paths it expects to touch, each `dir/**` or an
-exact file) and `Areas:` (the areas of `.loopwright/map.yml` that those paths
+exact file in backticks, separated by commas: ``Paths: `a/**`, `b/notes.md` ``;
+`/execute-issue` takes the backticks off) and `Areas:` (the areas of `.loopwright/map.yml` that those paths
 belong to, `rest` for what none covers), then goal, acceptance criteria
 (checkboxes), pointers into the RFC, and which drafts it is blocked by.
 
@@ -345,7 +351,8 @@ Present the final set for approval — titles, one-line goals, dependency edges,
 paths and areas, and any residual findings you parked — as waves: what starts
 now, and what waits and for what. A task waits for its blockers, and for any
 task of the wave with paths that overlap its own; no more than `loop.maxParallel`
-of `.loopwright/config.json` start together.
+of `.loopwright/config.json` start together. `next` has the last word once the issues
+exist: it also counts shared files and other RFCs.
 
 ```
 wave 1   catalog page     catalog     a/**

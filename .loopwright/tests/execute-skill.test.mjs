@@ -18,7 +18,7 @@ describe('how /execute-issue starts', () => {
   });
 
   it('makes a dispatch again with a reason when its session ended, and answers a question that waits', () => {
-    expect(section(1)).toMatch(/still open from a session that ended is made again with `--reason`/);
+    expect(section(1)).toMatch(/open from a session that ended is made again with `--reason`/);
     expect(section(1)).toMatch(/a question that waits is answered/);
   });
 
@@ -46,7 +46,7 @@ describe('a wave of /execute-issue', () => {
   });
 
   it('has two levels, and the coordinator plays every lead where the host does not let an agent open agents', () => {
-    expect(text).toMatch(/The \*\*coordinator\*\*.*writes no code and reviews none/);
+    expect(text).toMatch(/The \*\*coordinator\*\*.*writes and reviews no code/);
     expect(text).toMatch(/With one task, one session plays both/);
     expect(text).toMatch(/Where the host does not let an agent open agents, the coordinator plays every lead/);
   });
@@ -59,7 +59,7 @@ describe('a wave of /execute-issue', () => {
 describe('a dispatch of /execute-issue', () => {
   it('goes through `ledger dispatch` and `ledger return`, with the prompt whole, the model and the label', () => {
     expect(used).toEqual(expect.arrayContaining(['ledger dispatch', 'ledger return']));
-    expect(section(4)).toMatch(/text of the prompt file, whole and unchanged/);
+    expect(section(4)).toMatch(/text of the prompt file, whole, as its prompt/);
     expect(section(4)).toMatch(/that `model`, and that `label` as its description/);
   });
 
@@ -72,7 +72,7 @@ describe('a dispatch of /execute-issue', () => {
   });
 
   it('keeps what the coordinator may rule, and what goes to the person', () => {
-    expect(section(5)).toMatch(/What changes the product goes to the person/);
+    expect(section(5)).toMatch(/A product change goes to the person/);
     expect(section(5)).toMatch(/never into this one in silence/);
   });
 });
@@ -87,11 +87,11 @@ describe('the task flow of /execute-issue', () => {
   it('keeps the step loop: five rounds, a fresh and more capable coder from the fourth, the same step for a finding', () => {
     expect(section(7)).toMatch(/Five at most;/);
     expect(section(7)).toMatch(/from the fourth the coder is fresh and more capable \(`model` with `modelReason`\)/);
-    expect(section(7)).toMatch(/the same `step` again; `fix` is for what belongs to no step/);
+    expect(section(7)).toMatch(/the same `step` again, and its prompt already carries the findings of the last review; `fix` is for what belongs to no step/);
   });
 
   it('has one reviewer per area that the diff touches, all at once, with scope branch', () => {
-    expect(section(8)).toMatch(/\*\*reviewer\*\* per area, all at the same time, each with `scope: branch`/);
+    expect(section(8)).toMatch(/\*\*reviewer\*\* per area at once, each with `scope: branch`/);
     expect(section(8)).toMatch(/spec \(`docs\/specs\/issue-<N>\.md`\) is no area's file: nobody reviews it, and each reviewer reads it \(`readFirst`\)/);
     expect(section(8)).toMatch(/Together they answer every criterion/);
   });

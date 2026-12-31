@@ -12,15 +12,30 @@ export const SKILLS = names('.claude/skills', (name) => existsSync(join(ROOT, '.
 export const AGENTS = names('.claude/agents', (name) => name.endsWith('.md')).map((name) => `.claude/agents/${name}`);
 export const COMMANDS = names('.loopwright/loop/commands', (name) => name.endsWith('.mjs')).map((name) => name.replace(/\.mjs$/, ''));
 
-const CALL = /node \.loopwright\/loop\/cli\.mjs ([^\n`|]*)/g;
+const CLI = 'node \\.loopwright/loop/cli\\.mjs';
+const FENCE = /^```.*\n([\s\S]*?)^```/gm;
+
+/** The words of every call, in the order of the text: in a fence, a line (with its `\` continuations joined) that holds one; in prose, a call that is a span of code, which may wrap. */
+function rawCalls(text) {
+  const joined = text.replace(FENCE, (fence) => fence.replace(/\\\n\s*/g, ' '));
+  const found = [...joined.matchAll(FENCE)].flatMap((fence) => (
+    [...fence[0].matchAll(new RegExp(`${CLI} ([^\`|#\\n]*)`, 'g'))].map((call) => [fence.index + call.index, call[1]])
+  ));
+  const prose = joined.replace(FENCE, (fence) => ' '.repeat(fence.length));
+  found.push(...[...prose.matchAll(new RegExp(`\`${CLI} ([^\`|]*)\``, 'g'))].map((call) => [call.index, call[1]]));
+  return found.sort(([a], [b]) => a - b).map(([, rest]) => rest);
+}
 
 /** `{ command, sub, words }` for every call of the CLI in the text. `sub` is the word after `onboard` or `ledger`. */
-export const callsIn = (text) => [...text.matchAll(CALL)].map(([, rest]) => {
+export const callsIn = (text) => rawCalls(text).map((rest) => {
   const words = rest.trim().split(/\s+/);
   const [command, second] = words;
   const takesSub = ['onboard', 'ledger'].includes(command);
   return { command, sub: takesSub && second && !second.startsWith('-') ? second : null, words };
 });
+
+/** How many times the text names the CLI: each has to be a call that `callsIn` found. */
+export const mentionsOf = (text) => [...text.matchAll(/loop\/cli\.mjs/g)].length;
 
 /** The text of a file of the loop and of every file that it imports, so that a flag read by a helper is found. */
 export function closure(file, seen = new Set()) {
