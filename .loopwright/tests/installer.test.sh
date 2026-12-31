@@ -46,6 +46,16 @@ node .loopwright/scripts/run-report.mjs --all
 node .loopwright/scripts/quality-gate.mjs || true   # verdict may be block; we assert it RAN
 [ -f .loopwright/reports/quality-gate.json ] || { echo "FAIL: gate produced no verdict"; exit 1; }
 
+# A clone gets the hooks from installing the engine, and from nothing else.
+[ "$(git config core.hooksPath)" = .githooks ] || { echo "FAIL: install.sh left the hooks off"; exit 1; }
+git add -A
+git -c user.name=t -c user.email=t@example.com commit -qm 'install loopwright' --no-verify
+git clone -q . clone
+[ -z "$(git -C clone config --local core.hooksPath)" ] || { echo "FAIL: the clone came with hooks on, so this proves nothing"; exit 1; }
+(cd clone && npm ci --prefix .loopwright)
+[ "$(git -C clone config core.hooksPath)" = .githooks ] || { echo "FAIL: npm ci in a clone left the hooks off"; exit 1; }
+rm -rf clone
+
 # Idempotency: second run must not duplicate the CLAUDE.md section or gitignore lines
 LOOPWRIGHT_SOURCE="$SOURCE" bash "$SOURCE/install.sh"
 [ "$(grep -c 'loopwright:start' CLAUDE.md)" = "1" ] || { echo "FAIL: CLAUDE.md section duplicated"; exit 1; }

@@ -95,7 +95,7 @@ else
   node .loopwright/scripts/detect-stack.mjs
 fi
 (cd .loopwright && npm ci)
-git config core.hooksPath .githooks
+node .loopwright/scripts/wire-hooks.mjs   # again, for an npm that ignores scripts
 echo
 echo "Done. Next: review .loopwright/config.json, then run ./setup.sh (needs gh auth)"
 echo "to configure labels, branch protection and record the initial baseline."

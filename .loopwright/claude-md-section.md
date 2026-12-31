@@ -28,6 +28,8 @@ A verdict is the CI check `Quality gate` or, when `verdict.local` is true in
 `.loopwright/config.json`, the `Quality gate (local)` status that `git push`
 computes on this machine and publishes on the commit. Such a push takes as long
 as the gate. If it is refused for having no verdict, fix the cause it names.
+A new clone needs `npm ci --prefix .loopwright` once, or its pushes carry no
+verdict and nothing warns.
 
 When the gate is red:
 

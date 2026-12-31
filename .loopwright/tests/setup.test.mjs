@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 
@@ -28,7 +28,8 @@ beforeEach(() => {
   out = mkdtempSync(join(tmpdir(), 'lw-setup-'));
   spawnSync('git', ['init', '-q', out]);
   mkdirSync(join(out, 'bin'));
-  mkdirSync(join(out, '.loopwright'));
+  cpSync(resolve(import.meta.dirname, '../scripts'), join(out, '.loopwright/scripts'), { recursive: true });
+  mkdirSync(join(out, '.githooks'));
   writeFileSync(join(out, '.loopwright/baseline.json'), '{}');
   writeFileSync(join(out, 'bin/gh'), GH);
   chmodSync(join(out, 'bin/gh'), 0o755);
@@ -48,6 +49,15 @@ describe('setup.sh', () => {
   it('creates the label that asks CI for a verdict', () => {
     setup({});
     expect(readFileSync(join(out, 'labels'), 'utf8')).toContain('run-gate');
+  });
+
+  it('turns the hooks on, and keeps the ones the project already has', () => {
+    const hooksPath = () => spawnSync('git', ['-C', out, 'config', '--local', 'core.hooksPath'], { encoding: 'utf8' }).stdout.trim();
+    expect(setup({}).stdout).toMatch(/hooks ok/);
+    expect(hooksPath()).toBe('.githooks');
+    spawnSync('git', ['-C', out, 'config', 'core.hooksPath', '.husky']);
+    expect(setup({}).stdout).toMatch(/not active/);
+    expect(hooksPath()).toBe('.husky');
   });
 
   it('finishes and says what is missing when the plan has no branch protection', () => {

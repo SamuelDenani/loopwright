@@ -37,6 +37,17 @@ gh api graphql -F query='query { repository(owner:"<owner>", name:"<repo>") { is
 - **`rfc` label** → RFC mode, section 2.
 - Neither label, or a `task` with no parent RFC → stop and report.
 
+**Then check this clone, before anything is pushed.** When `verdict.local` is
+true in `.loopwright/config.json`, `git config core.hooksPath` has to print
+`.githooks`. Git does not clone that setting, and a push without it leaves with
+no verdict and no warning.
+
+- It prints nothing → run `npm ci --prefix .loopwright` and check again.
+- It prints another folder → the project has hooks of its own. If its pre-push
+  does not call `.githooks/pre-push`, run
+  `node .loopwright/scripts/local-gate.mjs` after each push instead. Do not
+  change the project's hooks, and say so in the PR body.
+
 ## 2. RFC mode
 
 Map the open sub-issues and their dependency edges.
