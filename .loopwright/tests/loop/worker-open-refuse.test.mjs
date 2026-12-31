@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { beforeAll, describe, it, expect } from 'vitest';
 import { noAgentop } from '../support/fake-agentop.mjs';
@@ -14,6 +14,11 @@ const write = (shop, path, text) => {
   writeFileSync(join(shop.wt, path), text);
 };
 
+const link = (shop, name) => {
+  renameSync(join(shop.wt, name), join(shop.wt, `${name}-real`));
+  symlinkSync(join(shop.wt, `${name}-real`), join(shop.wt, name));
+};
+
 // Each step that can fail before the start: what to break, how to open, and what the refusal says.
 const BEFORE_THE_START = [
   ['the setting says subagent', () => {}, { args: [] }, 'subagent'],
@@ -24,6 +29,18 @@ const BEFORE_THE_START = [
   ['the worktree is on another branch', (shop) => git(shop.wt, 'checkout', '-q', '-b', 'other'), {}, 'task/61-'],
   ['the agent file is not there', (shop) => forget(shop, '.claude/agents/coder.md'), {}, '.claude/agents/coder.md'],
   ['the packages of .loopwright are not installed', (shop) => forget(shop, '.loopwright/node_modules'), {}, 'npm ci --prefix .loopwright'],
+  ['the id is of a dispatch that came back', () => {}, { id: 'd1', reviewed: true }, 'is not open: it came back done'],
+  ['git tracks a file under the run folder', (shop) => {
+    write(shop, '.loopwright/run/old/x.txt', 'x');
+    git(shop.wt, 'add', '-f', '.loopwright/run/old/x.txt');
+  }, {}, 'tracked by git'],
+  ['the run folder of this dispatch is not ours', (shop) => write(shop, '.loopwright/run/d1/notes.txt', 'mine'), {}, '.loopwright/run/d1'],
+  ['a .gitignore negates the run folder', (shop) => write(shop, '.gitignore', '!/.loopwright/run/\n'), {}, 'not ignored by git'],
+  ['a .gitignore negates the settings file', (shop) => write(shop, '.gitignore', '!/.claude/settings.local.json\n'), {}, 'not ignored by git'],
+  ['.claude is a link', (shop) => link(shop, '.claude'), {}, '.claude is a symbolic link'],
+  ['.loopwright is a link', (shop) => link(shop, '.loopwright'), {}, '.loopwright is a symbolic link'],
+  ['.loopwright/run is a dangling link', (shop) => symlinkSync(join(shop.wt, 'nowhere'), join(shop.wt, '.loopwright/run')), {}, '.loopwright/run is a symbolic link'],
+  ['the settings file is a dangling link', (shop) => symlinkSync(join(shop.wt, 'nowhere'), join(shop.wt, '.claude/settings.local.json')), {}, `${'.claude/settings.local.json'} is a symbolic link`],
   ['git tracks the settings file', (shop) => {
     write(shop, '.claude/settings.local.json', '{}');
     git(shop.wt, 'add', '-f', '.claude/settings.local.json');
@@ -31,17 +48,18 @@ const BEFORE_THE_START = [
 ];
 
 describe('a refusal before the start (A2)', () => {
-  it.each(BEFORE_THE_START)('%s: no session, no run folder, no settings file of this call, no worker line', async (_name, breakIt, { id = 'd1', args, root, env } = {}, said) => {
-    const shop = await workerShop();
+  it.each(BEFORE_THE_START)('%s: no session, nothing written by this call, no worker line', async (_name, breakIt, { id = 'd1', args, root, env, reviewed } = {}, said) => {
+    const shop = await workerShop({ reviewers: reviewed ? 1 : 0 });
     await breakIt(shop);
     const had = existsSync(settingsOf(shop));
+    const hadRun = existsSync(join(shop.wt, '.loopwright/run'));
     const { code, out } = await open(shop, id, { args, root: root === 'main' ? shop.root : shop.wt, env });
     expect(code).toBe(1);
     expect(out).toMatch(/^REFUSED worker-(open|check): /);
     expect(out).toContain(said);
     expect(starts(shop)).toEqual([]);
     expect(workerEvents(shop)).toEqual([]);
-    expect(existsSync(join(shop.wt, '.loopwright/run'))).toBe(false);
+    expect(existsSync(join(shop.wt, '.loopwright/run'))).toBe(hadRun);
     expect(existsSync(settingsOf(shop))).toBe(had);
   });
 
@@ -50,6 +68,19 @@ describe('a refusal before the start (A2)', () => {
     forget(shop, '.claude/agents/coder.md');
     forget(shop, '.loopwright/node_modules');
     expect((await open(shop)).out.split('\n')).toHaveLength(2);
+  });
+});
+
+describe('a refusal that comes from a throw', () => {
+  it('takes away what was written, and says exit 2', async () => {
+    const shop = await workerShop();
+    const exclude = git(shop.wt, 'rev-parse', '--path-format=absolute', '--git-path', 'info/exclude').trim();
+    rmSync(exclude, { force: true });
+    mkdirSync(exclude);
+    expect((await open(shop)).code).toBe(2);
+    expect(existsSync(join(shop.wt, '.loopwright/run'))).toBe(false);
+    expect(existsSync(settingsOf(shop))).toBe(false);
+    expect(starts(shop)).toEqual([]);
   });
 });
 

@@ -1,7 +1,7 @@
 /** Shared by the tests of `loop worker open`: a shop with a task and its dispatch, a linked worktree on the task's branch, and a fake agentop. */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fakeAgentop } from '../support/fake-agentop.mjs';
 import { onboarded } from './brief-support.mjs';
 import { CODER_DONE, RFC, approve, coderBrief, dispatchOf, eventsOf, ledger, returns, reviewBrief, taskOf } from './ledger-support.mjs';
@@ -10,16 +10,17 @@ import { callLoop, git } from './support.mjs';
 const WORKER = resolve(import.meta.dirname, 'fixtures/worker.mjs');
 const AGENT = '---\nname: agent\n---\nA specialist.\n';
 
-/** A shop, a linked worktree on `task/61-gift` with the packages in place, and `d1`, a coder, open. `reviewer`: d1 came back, and `d2` is its reviewer. */
-export async function workerShop({ reviewer = false, steps = 1 } = {}) {
+/** A shop, a linked worktree on `task/61-gift` with the packages in place, and `d1`, a coder, open. `reviewers`: d1 came back, and `d2` (and `d3`, with 2) review it. */
+export async function workerShop({ reviewers = 0, steps = 1 } = {}) {
   const root = await onboarded({ '.gitignore': '.home/\n.loopwright/node_modules/\n', '.claude/agents/coder.md': AGENT, '.claude/agents/reviewer.md': AGENT });
   await ledger(root, 'tasks', { base: 'main', tasks: [taskOf(61)] });
   await approve(root, 61);
   for (let n = 1; n <= steps; n += 1) await dispatchOf(root, coderBrief(n));
-  if (reviewer) {
+  if (reviewers > 0) {
     await returns(root, 'd1', CODER_DONE);
     await dispatchOf(root, reviewBrief(['d1']));
   }
+  if (reviewers > 1) await dispatchOf(root, reviewBrief(['d1'], { scope: 'step' }));
   git(root, 'add', '-A');
   git(root, 'commit', '-q', '-m', 'shop');
   const wt = realpathSync(root).concat('-wt');
@@ -29,6 +30,22 @@ export async function workerShop({ reviewer = false, steps = 1 } = {}) {
   const home = join(root, '.home');
   const ledgerEvents = () => eventsOf(root);
   return { root, wt, home, fake, ledgerEvents, env: fake.env };
+}
+
+/** A row in the fake's list, as a session that an earlier call started would be. */
+export function addRow(shop, row) {
+  const file = join(dirname(shop.env.PATH), 'state.json');
+  const state = JSON.parse(readFileSync(file, 'utf8'));
+  state.rows.push({ harness: 'claude', status: 'running', ...row });
+  writeFileSync(file, JSON.stringify(state));
+}
+
+/** A second linked worktree, on another branch of the same task, with the packages in place. */
+export function secondWorktree(shop) {
+  const wt = `${shop.wt}2`;
+  git(shop.root, 'worktree', 'add', '-q', wt, '-b', 'task/61-other');
+  mkdirSync(join(wt, '.loopwright/node_modules'), { recursive: true });
+  return wt;
 }
 
 export const OPEN = (id, ...extra) => ['worker', 'open', id, '--rfc', String(RFC), ...extra];
