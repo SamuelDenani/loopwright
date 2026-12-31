@@ -10,7 +10,7 @@ import { shellCommands } from './shell-split.mjs';
 const LOOP_OK = ['survey', 'commands', 'shortcuts', 'brief', 'answer', 'status', 'next', 'paths', 'ready', 'pr-body', 'audit'];
 const WORKER_OK = ['return', 'check', 'status', 'guard'];
 const TRACKER_OK = ['which', 'check', 'show', 'text', 'trailer'];
-const WRAPPERS = new Set(['env', 'command', 'exec', 'nohup', 'sudo', 'doas', 'xargs', 'nice', 'ionice', 'timeout', 'npx', 'bunx', 'setsid', 'stdbuf', 'watch', 'builtin', 'caffeinate', 'parallel', 'unbuffer', 'strace', 'time', 'coproc']);
+const WRAPPERS = new Set(['env', 'command', 'exec', 'nohup', 'sudo', 'doas', 'xargs', 'nice', 'ionice', 'timeout', 'npx', 'bunx', 'setsid', 'stdbuf', 'watch', 'builtin', 'caffeinate', 'parallel', 'unbuffer', 'strace', 'time', 'coproc', 'busybox', 'toybox']);
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'fish', 'dash', 'ksh', 'su', 'script']);
 const RUNTIMES = new Set(['node', 'nodejs', 'bun', 'tsx']);
 const SKIPPED = new Set(['{', '}', '!', 'if', 'then', 'elif', 'else', 'do', 'while', 'until']);
@@ -30,7 +30,8 @@ function commandStart(words) {
   let i = 0;
   while (i < words.length) {
     const word = words[i];
-    if (ASSIGNMENT.test(word) || SKIPPED.has(word)) i += 1;
+    if (word === 'function') i += 2;
+    else if (ASSIGNMENT.test(word) || SKIPPED.has(word)) i += 1;
     else if (REDIRECT.test(word)) i += OPERATOR_ONLY.test(word) ? 2 : 1;
     else break;
   }
@@ -78,6 +79,7 @@ function shellReason(name, all) {
 }
 
 function wrapperReason(name, args) {
+  if (name === 'command' && /^-[vV]$/.test(args[0] ?? '')) return null; // only asks where a program is
   // `env -S 'cmd args'` and `find -exec cmd args \;` carry a command that this scan would not see as one.
   const split = args.findIndex((arg) => /^(-S|--split-string)/.test(arg));
   if (name === 'env' && split !== -1) return bashReason([args[split].replace(/^(-S|--split-string=?)/, ''), ...args.slice(split + 1)].join(' '));
