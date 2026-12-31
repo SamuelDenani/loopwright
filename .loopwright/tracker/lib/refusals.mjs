@@ -1,6 +1,7 @@
 // What a refusal of the board means, in one line that says what a person can do. A code that is not here is printed as it came.
 import { BoardRefusal } from './board.mjs';
 import { TrackerError } from './errors.mjs';
+import { safe } from './safe.mjs';
 
 const MEANING = {
   done_needs_session: 'The board does not close a task that has no session filed on it. Pass --session <id> of the session that did the work, then run finish again.',
@@ -13,15 +14,14 @@ const MEANING = {
   no_such_session: 'The board does not know this session id. Check --session, or AGENTOP_MANAGED_ID.',
   no_such_subtask: 'The board has no such task on that card. Check the board and the RFC folder of this checkout.',
 };
-const MERGE_STANDS = 'The merge stands: the PR stays merged, only the board was not updated, and nothing was forced.';
+export const MERGE_STANDS = 'The merge stands: the PR stays merged, only the board was not updated, and nothing was forced.';
 
-/** Text the board sent, cut and made printable before it reaches a terminal. */
-export const shown = (text) => String(text).slice(0, 120).replace(/[^ -~]/g, '?');
+export const shown = (text) => safe(text, 120);
 
 const meaning = ({ reason, body }) => {
   const { code, message } = body.guard ?? {};
   if (code) return `The board's guard ${shown(code)} refused this${message ? `: ${shown(message)}` : ''}. Settle that on the board, then run this again.`;
-  if (reason !== 'blocked') return MEANING[reason];
+  if (reason !== 'blocked') return Object.hasOwn(MEANING, reason) ? MEANING[reason] : undefined;
   return `The task is still waiting for tasks that are not done${Array.isArray(body.blockedBy) ? ` (${body.blockedBy.map(shown).join(', ')})` : ''}. Finish those first.`;
 };
 

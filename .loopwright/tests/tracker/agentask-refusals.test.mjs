@@ -40,6 +40,17 @@ describe('the refusals of the board (A7)', () => {
     expect(piece(board, tasks[0]).status).not.toBe('done');
   });
 
+  it.each(['toString', 'constructor', '__proto__'])('a code named like a key of every object, %s, is printed as it came', async (code) => {
+    const board = await boardCtx({ gh: { 'GET pulls/9': PULL } });
+    const { tasks } = await rfcWithTasks(board, 'One');
+    board.fake.addSession('sess-1');
+    board.ctx.env.AGENTOP_MANAGED_ID = 'sess-1';
+    board.fake.answerNext(ON_PIECE, 422, { ok: false, message: code });
+    const result = await board.run('finish', tasks[0], '--pr', '9');
+    expect(result.out).toContain(`HTTP 422: ${code}`);
+    expect(result.out).not.toMatch(/function|native code|\[object/);
+  });
+
   it('a refusal on another command has its meaning and no note about a merge', async () => {
     const board = await boardCtx();
     const { tasks } = await rfcWithTasks(board, 'One');

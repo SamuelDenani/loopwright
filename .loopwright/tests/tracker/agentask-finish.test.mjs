@@ -104,3 +104,42 @@ describe('a second run of finish', () => {
     expect([filings(board).length, sessionPosts(board).length, piece(board, tasks[0]).status]).toEqual([1, 1, 'done']);
   });
 });
+
+describe('finish and the status a person gave the piece', () => {
+  const setUp = async (status) => {
+    const board = await withPull(true);
+    const { tasks } = await rfcWithTasks(board, 'One');
+    board.fake.addSession('sess-1');
+    board.ctx.env.AGENTOP_MANAGED_ID = 'sess-1';
+    piece(board, tasks[0]).status = status;
+    return { board, task: tasks[0] };
+  };
+
+  it('refuses a piece that a person abandoned, writes nothing, and says the merge stands', async () => {
+    const { board, task } = await setUp('abandoned');
+    const before = posts(board).length;
+    const result = await finish(board, task);
+    expect([result.code, posts(board).length, piece(board, task).status]).toEqual([1, before, 'abandoned']);
+    expect(result.out).toMatch(/abandoned.*reopen it there first/i);
+    expect(result.out).toMatch(/the merge stands/i);
+  });
+
+  it('closes a piece with a status that a person added: the merge is the proof', async () => {
+    const { board, task } = await setUp('waiting_review');
+    expect((await finish(board, task)).code).toBe(0);
+    expect(piece(board, task).status).toBe('done');
+  });
+});
+
+describe('finish that takes a session from another piece', () => {
+  it('says so on a line of its own', async () => {
+    const board = await withPull(true);
+    const { rfc, tasks } = await rfcWithTasks(board, 'One', 'Two');
+    board.fake.addSession('sess-1');
+    board.ctx.env.AGENTOP_MANAGED_ID = 'sess-1';
+    await send(board.fake, 'POST', `/api/tasks/${rfc}/sessions`, { sessionId: 'sess-1', subtaskId: tasks[1] });
+    const result = await finish(board, tasks[0]);
+    expect(result.code).toBe(0);
+    expect(result.out.split('\n')).toContain(`The session was moved here from ${rfc} (${tasks[1]}).`);
+  });
+});

@@ -22,13 +22,20 @@ async function take({ ctx, board }, card, lost) {
   }
 }
 
+// Why this is not started, or null. A card that is closed closes the pieces under it.
+function notStartable(read, ref, piece) {
+  const own = piece ? pieceOn(read, piece).status : read.card.status;
+  if (!OPEN.includes(read.card.status)) return `${ref}${piece ? ` is on ${read.card.id}, which` : ''} is ${shown(read.card.status)} on the board`;
+  return OPEN.includes(own) ? null : `${ref} is ${shown(own)} on the board`;
+}
+
 export async function start(env, ref) {
   const { card, piece } = locate(env.ctx, ref);
   const read = await env.board.card(card);
-  const status = piece ? pieceOn(read, piece).status : read.card.status;
-  if (!OPEN.includes(status)) throw new TrackerError(`${ref} is ${shown(status)} on the board, so it is not started. A task that is done or abandoned stays closed: reopen it on the board if there is more to do.`, 1);
+  const why = notStartable(read, ref, piece);
+  if (why) throw new TrackerError(`${why}, so it is not started. Something done or abandoned stays closed: reopen it on the board if there is more to do.`, 1);
   const until = await take(env, card);
-  if (piece && status !== 'in_progress') await env.board.editPiece(card, piece, { status: 'in_progress' });
+  if (piece && pieceOn(read, piece).status !== 'in_progress') await env.board.editPiece(card, piece, { status: 'in_progress' });
   return `${ref}: leased until ${until}\n${env.url}/tasks/${card}`;
 }
 

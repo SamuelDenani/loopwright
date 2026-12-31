@@ -58,6 +58,15 @@ describe('start that is not for a free task', () => {
     expect([result.code, result.out.includes(status), posts(board).length]).toEqual([1, true, before]);
   });
 
+  it.each(['done', 'abandoned'])('refuses a piece of a card that is %s, before the lease', async (status) => {
+    const board = await boardCtx();
+    const { tasks } = await rfcWithTasks(board, 'One');
+    board.fake.book.cards[0].card.status = status;
+    const before = posts(board).length;
+    const result = await board.run('start', tasks[0]);
+    expect([result.code, result.out.includes(status), posts(board).length, piece(board, tasks[0]).status]).toEqual([1, true, before, 'todo']);
+  });
+
   it('running start again for a piece that is in progress writes the lease only', async () => {
     const board = await boardCtx();
     const { rfc, tasks } = await rfcWithTasks(board, 'One');

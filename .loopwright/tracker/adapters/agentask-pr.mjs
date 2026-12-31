@@ -30,8 +30,8 @@ export async function block({ ctx, board, url }, ref, { reason }) {
   if (!OPEN.includes(status)) throw new TrackerError(`${piece} is ${shown(status)} on the board, so it is not blocked. Reopen it on the board first if it is not finished.`, 1);
   const body = `Blocked: ${reason}`;
   const last = read.comments.filter((comment) => comment.subtaskId === piece).at(-1);
-  // Run again after a lost answer, the same words are not said twice.
-  const said = status === 'blocked' && last?.author === AUTHOR && last.body === body;
+  // The comment goes first and the status after it, so a run that died between them is finished by the next one without a second comment.
+  const said = last?.author === AUTHOR && last.body === body;
   if (!said) await board.comment(card, { author: AUTHOR, body, subtaskId: piece });
   if (status !== 'blocked') await board.editPiece(card, piece, { status: 'blocked' });
   return `${piece}: blocked\n${url}/tasks/${card}`;

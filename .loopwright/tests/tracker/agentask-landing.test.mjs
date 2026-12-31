@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { boardCtx, rfcWithTasks, piece, posts } from './board-ctx.mjs';
+import { addTask, boardCtx, rfcIndex, rfcWithTasks, piece, posts } from './board-ctx.mjs';
 import { ok } from './fake-gh.mjs';
 
 const pull = (base) => ok({ number: 9, merged: true, base: { ref: base }, html_url: 'https://github.com/o/r/pull/9' });
@@ -45,5 +45,37 @@ describe('finish the RFC on the board (A6)', () => {
     const before = posts(board).length;
     const result = await finish(board, rfc);
     expect([result.code, result.out.includes(tasks[1]), result.out.includes(tasks[0]), posts(board).length - before]).toEqual([1, true, false, 1]);
+  });
+});
+
+describe('the landing piece taken off the board', () => {
+  const without = (board, landing) => {
+    const entry = board.fake.book.cards[0];
+    entry.pieces = entry.pieces.filter((p) => p.id !== landing);
+  };
+
+  it('refuses a task and the RFC, with the merge standing and the way back, and writes nothing', async () => {
+    const { board, rfc, tasks, landing } = await twoTasks('main');
+    without(board, landing);
+    const before = posts(board).length;
+    for (const ref of [tasks[0], rfc]) {
+      const result = await finish(board, ref);
+      expect(result.code).toBe(1);
+      expect(result.out).toMatch(/the merge stands/i);
+      expect(result.out).toContain(landing);
+      expect(result.out).toMatch(/tracker add-task .*same title and text/i);
+    }
+    expect([posts(board).length, piece(board, tasks[0]).status]).toEqual([before, 'todo']);
+  });
+
+  it('is made again by add-task for a task the RFC has, and then finish passes and the card stays open', async () => {
+    const { board, rfc, tasks, landing } = await twoTasks('main');
+    without(board, landing);
+    expect((await finish(board, tasks[0])).code).toBe(1);
+    expect((await addTask(board, rfc, 'One')).code).toBe(0);
+    const made = rfcIndex(board).landing;
+    expect(made).not.toBe(landing);
+    for (const task of tasks) expect((await finish(board, task)).code).toBe(0);
+    expect([cardStatus(board), piece(board, made).status, piece(board, made).blockedBy]).toEqual(['in_progress', 'todo', tasks]);
   });
 });

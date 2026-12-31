@@ -1,6 +1,6 @@
 // Reading the board: the part of the board adapter that never writes. State comes from the board, labels from index.json.
-import { TrackerError } from '../lib/errors.mjs';
 import { findByCard, findByPiece, missing } from '../lib/rfc-folder.mjs';
+import { pieceOn } from './agentask-where.mjs';
 
 const AS_IS = ['in_progress', 'in_review', 'blocked', 'done', 'abandoned'];
 
@@ -42,8 +42,7 @@ export async function showPiece(board, ctx, url, ref) {
   const hit = findByPiece(ctx.root, ref);
   if (!hit) throw missing(ref);
   const { card, pieces } = await board.card(hit.index.card);
-  const piece = pieces.find((p) => p.id === ref);
-  if (!piece) throw new TrackerError(`${ref} is no longer on the card ${card.id} on the board. Check the board, or the branch that carries the RFC.`, 1);
+  const piece = pieceOn({ card, pieces }, ref);
   const found = await entry(piece, { pieces, stateOf: stateReader(board), folder: hit });
   return {
     ref, tracker: 'agentask', kind: 'task', ...found, url: `${url}/tasks/${card.id}`, labels: hit.task?.labels ?? [],

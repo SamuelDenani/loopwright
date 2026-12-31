@@ -77,6 +77,16 @@ describe('block on the board', () => {
     expect(board.fake.book.cards[0].comments.map((c) => c.body)).toEqual(['Blocked: a', 'Blocked: b']);
   });
 
+  it('a run that died between the comment and the status adds no second comment: the comment goes first', async () => {
+    const board = await boardCtx();
+    const { tasks } = await rfcWithTasks(board, 'One');
+    board.fake.answerNext(/subtasks$/, 422, { ok: false, message: 'criteria_open' });
+    expect((await board.run('block', tasks[0], '--reason', 'a')).code).toBe(1);
+    expect([board.fake.book.cards[0].comments.length, piece(board, tasks[0]).status]).toEqual([1, 'todo']);
+    expect((await board.run('block', tasks[0], '--reason', 'a')).code).toBe(0);
+    expect([board.fake.book.cards[0].comments.length, piece(board, tasks[0]).status]).toEqual([1, 'blocked']);
+  });
+
   it('refuses a piece that is done, and writes nothing', async () => {
     const board = await boardCtx();
     const { tasks } = await rfcWithTasks(board, 'One');

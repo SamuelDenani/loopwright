@@ -155,6 +155,6 @@ export function createBoard({ url: address, fetch: doFetch, timeoutMs = 10_000 }
       return need(isText(id), id);
     },
     editComment: async (ref, id, body) => void (await post(`${card(ref)}/comments`, { id, body })),
-    ...leaseRoutes({ post, card, need }),
+    ...leaseRoutes({ post, card, need, isText }),
   };
 }
