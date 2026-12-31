@@ -1,5 +1,20 @@
 # loopwright
 
+## 0.3.0
+
+### Minor Changes
+
+- fix: New clones score their pushes once the engine is installed.
+  pt: Clones novos pontuam o push depois de instalar o motor.
+- fix: The gate names the failing test instead of blaming missing coverage.
+  pt: O portão diz qual teste falhou em vez de culpar a cobertura.
+  breaking: A failing test now blocks, and refuses a new baseline, whatever the policies in `metrics` say. Fix the test.
+- fix: CI runs the gate on the Node version your project declares.
+  pt: O CI roda o portão na versão do Node que o projeto pede.
+- feat: The Claude review spends no Actions minutes until you turn it on.
+  pt: A review do Claude não gasta minutos do Actions até você ligar.
+  breaking: Claude no longer reviews PRs in CI by default. To keep it, run `gh variable set CLAUDE_REVIEW --body on`. An existing install keeps reviewing until you replace its files, as `docs/loopwright/loop-harness.md` says.
+
 ## 0.2.0
 
 ### Minor Changes
