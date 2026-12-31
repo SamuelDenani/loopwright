@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { saveLeftover } from '../../loop/lib/worker/leftover.mjs';
 import { git, writeFiles } from './support.mjs';
-import { BRANCH, gitThatCannotApply, stopsHalfDone, taskRepo, tmp } from './worker-leftover-support.mjs';
+import { BRANCH, conflictPaths, gitThatCannotApply, stopsHalfDone, taskRepo, tmp } from './worker-leftover-support.mjs';
 
 // Whatever is refused leaves the work exactly where it was: the edit is in the file, and no patch exists.
 function untouched(root, patch) {
@@ -32,17 +32,31 @@ describe('a worktree that is not put back', () => {
     untouched(root, patch);
   });
 
+});
+
+describe('a worktree that is in the middle of something', () => {
+  it('refuses paths that are in conflict, with no merge or rebase to say so', () => {
+    const root = taskRepo();
+    conflictPaths(root);
+    dirty(root);
+    const patch = join(tmp(), 'left.patch');
+    expect(() => saveLeftover({ cwd: root, branch: BRANCH, patch })).toThrow(/conflicts/);
+    untouched(root, patch);
+  });
+
   it.each([
     ['a merge', ['merge', 'side'], /merge/],
     ['a rebase', ['rebase', 'side'], /rebase/],
+    ['a rebase that applies patches', ['rebase', '--apply', 'side'], /rebase/],
     ['a cherry-pick', ['cherry-pick', 'side'], /cherry-pick/],
     ['a revert', ['revert', 'HEAD~1'], /revert/],
-  ])('refuses %s that stopped half done', (_, args, said) => {
+  ])('refuses %s that stopped half done, by what git left, and not as a detached HEAD', (_, args, said) => {
     const root = taskRepo();
     stopsHalfDone(root, ...args);
     dirty(root);
     const patch = join(tmp(), 'left.patch');
     expect(() => saveLeftover({ cwd: root, branch: BRANCH, patch })).toThrow(said);
+    expect(() => saveLeftover({ cwd: root, branch: BRANCH, patch })).toThrow(/half done/);
     untouched(root, patch);
   });
 

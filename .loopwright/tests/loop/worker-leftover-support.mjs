@@ -64,10 +64,39 @@ export const stopsHalfDone = (root, ...args) => {
   expect(attempt(root, ...args).status).not.toBe(0);
 };
 
-/** A folder with a `git` first on the PATH that fails `apply` and runs the real one for everything else. */
-export function gitThatCannotApply() {
+/** The env of a person whose global git config is `config`, and no other. */
+export function envWith(config) {
+  const file = join(tmp(), 'gitconfig');
+  writeFileSync(file, config);
+  return { ...process.env, GIT_CONFIG_GLOBAL: file, GIT_CONFIG_NOSYSTEM: '1' };
+}
+
+/** An env with a `git` first on the PATH that runs the real one, and then `after` (shell) when its words include `word`. */
+function gitWrapped(word, { before = '', after = '' }) {
   const bin = tmp();
   const real = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
-  writeFileSync(join(bin, 'git'), `#!/bin/sh\nfor word in "$@"; do [ "$word" = apply ] && exit 1; done\nexec ${real} "$@"\n`, { mode: 0o755 });
+  const script = `#!/bin/sh\nfor w in "$@"; do if [ "$w" = ${word} ]; then found=1; fi; done\n${before}\n${real} "$@"; code=$?\nif [ -n "$found" ] && [ $code -eq 0 ]; then ${after || ':'}; fi\nexit $code\n`;
+  writeFileSync(join(bin, 'git'), script, { mode: 0o755 });
   return { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+}
+
+/** A `git` that fails `apply` and runs the real one for everything else. */
+export const gitThatCannotApply = () => gitWrapped('apply', { before: 'if [ -n "$found" ]; then exit 1; fi' });
+
+/** A `git` that, once `apply` has worked, writes a file in the worktree: the work changed after it was proven. */
+export const gitThatWritesAfterApply = () => gitWrapped('apply', { after: 'echo late >> late.txt' });
+
+/** A submodule `sub` of the repo, committed, from a repo of its own. */
+export function addSubmodule(root) {
+  const source = makeRepo({ 'lib.txt': 'lib\n' });
+  git(root, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', source, 'sub');
+  git(root, 'commit', '-qm', 'sub');
+}
+
+/** Paths that are in conflict in the index, with no merge or rebase to say so. */
+export function conflictPaths(root) {
+  const blob = git(root, 'hash-object', '-w', 'a.txt').trim();
+  const input = `100644 ${blob} 1\ta.txt\n100644 ${blob} 2\ta.txt\n`;
+  const { status } = spawnSync('git', ['update-index', '--index-info'], { cwd: root, input });
+  expect(status).toBe(0);
 }

@@ -4,15 +4,17 @@
  * the last commit, it has to give the tree that `git add -A` would commit now. No stash, which every worktree shares.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join, relative, resolve } from 'node:path';
+import { join, parse, relative, resolve } from 'node:path';
+import { keepAnswer } from './keep-answer.mjs';
 
 // What git leaves in its folder while one of its commands waits for a person.
 const HALF_DONE = [['MERGE_HEAD', 'merge'], ['rebase-merge', 'rebase'], ['rebase-apply', 'rebase'], ['CHERRY_PICK_HEAD', 'cherry-pick'], ['REVERT_HEAD', 'revert']];
 
 const run = (cwd, env, args) => {
-  const { status, stdout, stderr, error } = spawnSync('git', args, { cwd, env, maxBuffer: 1 << 30 });
+  // A person's `submodule.recurse` would send reset and read-tree into the submodules, and what is in them is not ours to touch.
+  const { status, stdout, stderr, error } = spawnSync('git', ['-c', 'submodule.recurse=false', ...args], { cwd, env, maxBuffer: 1 << 30 });
   if (error) throw error;
   return { ok: status === 0, out: stdout, err: stderr.toString().trim() };
 };
@@ -39,21 +41,15 @@ function snapshot(cwd, env, scratch) {
   const own = { ...env, GIT_INDEX_FILE: join(scratch, 'now') };
   must(cwd, own, ['read-tree', 'HEAD']);
   must(cwd, own, ['add', '-A']);
-  const diff = must(cwd, own, ['diff', '--cached', '--binary', '--no-renames', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', 'HEAD']);
+  const diff = must(cwd, own, ['diff', '--cached', '--binary', '--no-renames', '--no-ext-diff', '--no-textconv', '--no-color', '--src-prefix=a/', '--dst-prefix=b/', 'HEAD']);
   return { tree: must(cwd, own, ['write-tree']).toString().trim(), diff };
-}
-
-function write(path, bytes) {
-  const partial = `${path}.${process.pid}.tmp`;
-  writeFileSync(partial, bytes);
-  renameSync(partial, path);
 }
 
 /** The patch on disk applied on the last commit, in an index of its own, has to give `tree`. */
 function prove(cwd, env, scratch, patch, tree) {
   const own = { ...env, GIT_INDEX_FILE: join(scratch, 'proof') };
   must(cwd, own, ['read-tree', 'HEAD']);
-  must(cwd, own, ['apply', '--cached', patch]);
+  must(cwd, own, ['apply', '--cached', '--whitespace=nowarn', patch]);
   if (must(cwd, own, ['write-tree']).toString().trim() !== tree) throw new Error(`the patch ${patch} does not give the tree of the worktree.`);
 }
 
@@ -66,32 +62,71 @@ function checkPlace(cwd, env, patch) {
   }
 }
 
+/** Every path that is not clean, untracked files one by one; a repository inside this one is a single path that ends in a slash. */
+function dirtyPaths(cwd, env) {
+  const tokens = must(cwd, env, ['status', '--porcelain', '-z', '--untracked-files=all']).toString().split('\0').filter(Boolean);
+  const paths = [];
+  for (let at = 0; at < tokens.length; at += 1) {
+    paths.push(tokens[at].slice(3));
+    // A rename or a copy is followed by the name it came from, which has no status of its own.
+    if (/^[RC]|^.[RC]/.test(tokens[at])) at += 1;
+  }
+  return paths;
+}
+
+/** The dirty paths that are a repository of their own: a submodule, or a folder with a .git that this one does not track. */
+function nestedRepos(cwd, env, paths) {
+  const links = [['ls-files', '-s'], ['ls-tree', '-r', 'HEAD']]
+    .flatMap((args) => must(cwd, env, [...args, '-z']).toString().split('\0'))
+    .flatMap((entry) => (entry.startsWith('160000 ') ? [entry.slice(entry.indexOf('\t') + 1)] : []));
+  return paths.filter((path) => path.endsWith('/') || links.includes(path));
+}
+
+/** The first of `patch`, `name.2.ext`, `name.3.ext`... that is free, and kept there whole: a patch of an earlier call is never replaced. */
+function keep(cwd, env, patch, diff) {
+  const { dir, name, ext } = parse(resolve(patch));
+  const realDir = realpathSync(dir);
+  for (let n = 1; ; n += 1) {
+    const base = n === 1 ? `${name}${ext}` : `${name}.${n}${ext}`;
+    checkPlace(cwd, env, join(realDir, base));
+    if (keepAnswer(join(dir, base), diff)) return join(dir, base);
+  }
+}
+
 /**
- * `cwd`: a git worktree with `branch` checked out. Saves what is not committed as a patch at `patch`, and puts the
- * worktree back on its last commit. `{ patch, head }`: `patch` is null, and no file is written, for a clean tree.
- * Throws, having reset nothing, when the worktree cannot be put back or the patch cannot be written and proven.
+ * `cwd`: a git worktree with `branch` checked out. Saves what is not committed as a patch at `patch`, or at the next
+ * free `name.2.ext` when an earlier patch is there, and puts the worktree back on its last commit. `{ patch, head }`:
+ * `patch` is null, and no file is written, for a clean tree. Throws, having reset nothing, when the worktree cannot be
+ * put back or the patch cannot be written and proven.
  */
 export function saveLeftover({ cwd, branch, patch, env = process.env }) {
   const why = refusal(cwd, env, branch);
   if (why) throw new Error(why);
   const head = must(cwd, env, ['rev-parse', 'HEAD']).toString().trim();
-  if (must(cwd, env, ['status', '--porcelain']).length === 0) return { patch: null, head };
+  const dirty = dirtyPaths(cwd, env);
+  if (dirty.length === 0) return { patch: null, head };
+  const nested = nestedRepos(cwd, env, dirty);
+  if (nested.length > 0) {
+    throw new Error(`${nested.join(', ')} in ${cwd} ${nested.length > 1 ? 'are repositories' : 'is a repository'} of their own, and a patch of this one cannot hold what is in them. Commit it inside (git -C <folder> add -A, then git -C <folder> commit), or move the folder out of ${cwd}, then run this again. Nothing was touched.`);
+  }
   mkdirSync(resolve(patch, '..'), { recursive: true });
-  const file = join(realpathSync(resolve(patch, '..')), basename(patch));
-  checkPlace(cwd, env, file);
   const scratch = mkdtempSync(join(tmpdir(), 'leftover-'));
+  let made = null;
   try {
     const { tree, diff } = snapshot(cwd, env, scratch);
-    write(file, diff);
-    prove(cwd, env, scratch, file, tree);
+    made = keep(cwd, env, patch, diff);
+    prove(cwd, env, scratch, made, tree);
+    // shortcut: a file written after this second look and before the reset is lost; a worker that is gone writes nothing, upgrade with a lock if one ever does.
+    if (snapshot(cwd, env, scratch).tree !== tree) throw new Error('the worktree changed while the patch was made');
   } catch (error) {
-    rmSync(file, { force: true });
-    throw new Error(`${error.message}. The worktree was not reset, and no patch was kept.`, { cause: error });
+    // Only a file that this call made: an earlier patch may be the one copy of an earlier worker's work.
+    if (made !== null) rmSync(made, { force: true });
+    throw new Error(`${error.message}. The worktree was not reset, and no patch was kept by this call.`, { cause: error });
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
   must(cwd, env, ['reset', '--hard', 'HEAD']);
   must(cwd, env, ['clean', '-fd']);
-  if (must(cwd, env, ['status', '--porcelain']).length > 0) throw new Error(`${cwd} is still not clean after the reset; the patch is at ${patch}. Look at git status.`);
-  return { patch, head };
+  if (dirtyPaths(cwd, env).length > 0) throw new Error(`${cwd} is still not clean after the reset; the patch is at ${made}. Look at git status.`);
+  return { patch: made, head };
 }
