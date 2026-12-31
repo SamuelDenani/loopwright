@@ -18,6 +18,10 @@ describe('the investigator agent', () => {
     expect(flat(FILE)).toMatch(/scratch file.*outside the repo/);
   });
 
+  it('removes what a reproduction leaves behind, untracked files too, so that git status is as it was', () => {
+    expect(flat(FILE)).toMatch(/What a reproduction leaves behind, untracked files too, is removed.*`git status --short` is as it was before you answer/);
+  });
+
   it('reproduces first, goes to the line or the event, and rules out the obvious alternative with a check', () => {
     const text = flat(FILE);
     expect(text.search(/Reproduce first/)).toBeGreaterThan(-1);

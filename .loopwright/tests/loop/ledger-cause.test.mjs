@@ -78,7 +78,7 @@ describe('what is not an earlier fix', () => {
   it('is not the fix that this very dispatch replaces, and is one that is still open and is not replaced', () => {
     const same = { fix: 'Fix it.', cause: CAUSE };
     expect(whys([fixOf('d1', same)], fixOf('d2', { ...same, reason: 'The agent is gone.' }))).toEqual([]);
-    expect(whys([fixOf('d1', same)], fixOf('d2', { cause: CAUSE }))).toEqual([expect.stringContaining('d1 fixed it under the cause')]);
+    expect(whys([fixOf('d1', same)], fixOf('d2', { cause: CAUSE }))).toEqual([expect.stringContaining('d1 is fixing it under the cause')]);
   });
 });
 
@@ -92,7 +92,7 @@ describe('the investigation that a fix names', () => {
   it.each([
     ['one that is not there', [], 'and there is no such dispatch'],
     ['one of another task', [looked('d1', { task: 2 }), back('d1', found())], 'is a dispatch of task #2'],
-    ['a coder', [fixOf('d1'), back('d1', { outcome: 'done' })], 'is a coder, and investigation names an investigator'],
+    ['a coder', [fixOf('d1'), back('d1', { outcome: 'done' })], 'd1 is a coder, not an investigator'],
     ['one still open', [looked('d1')], 'it is still open'],
     ['one that came back blocked', [looked('d1'), back('d1', { outcome: 'blocked', waitsFor: 'The log.' })], 'it came back blocked'],
     ['one that was replaced', [looked('d1'), looked('d2', { replaces: 'd1' })], 'it was replaced by d2'],

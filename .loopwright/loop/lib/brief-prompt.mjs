@@ -52,11 +52,13 @@ const repoFacts = ({ never = [], offLimits = [] }) => [
     : [],
 ];
 
+const findingLines = (finding) => (Array.isArray(finding) && finding.length > 1 ? ['Findings:', ...list(finding)] : [`Finding: ${[finding].flat()[0]}`]);
+
 /** What each role's brief says of its own work: the step or the fix and its cause, the symptom, or what is reviewed. */
 const workLines = ({ step, fix, finding, cause, symptom, reviews, scope, diff }) => [
   step ? quote(`Step ${step.n} of ${step.of}:`, step.text) : [],
   fix ? quote('Fix:', fix) : [],
-  finding ? [`Finding: ${finding}`] : [],
+  finding ? findingLines(finding) : [],
   cause ? [`Cause: ${cause.at}: ${cause.what}`] : [],
   symptom ? quote('Symptom:', symptom) : [],
   reviews ? ['Reviews:', ...list(reviews)] : [],

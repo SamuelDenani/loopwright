@@ -64,3 +64,24 @@ describe('the prompt of a coder who has a finding', () => {
     expect(promptFor('coder')).not.toMatch(/^(Finding|Cause):/m);
   });
 });
+
+describe('a finding that is a list of lines', () => {
+  const LIST = ['src/pay.go: the card is taken off twice', 'TestTotal fails with a gift card'];
+
+  it('is kept as the list, in a fix and in a step', () => {
+    expect(check(asFix({ finding: LIST }))).toMatchObject({ problems: [], brief: { finding: LIST } });
+    expect(check(asStep({ finding: LIST }))).toMatchObject({ problems: [], brief: { finding: LIST } });
+  });
+
+  it('has at least one line, each of them one line, and none twice by the words of the ledger', () => {
+    expect(problemsOf(check(asFix({ finding: [] })))).toEqual(['brief.finding needs at least 1']);
+    expect(problemsOf(check(asFix({ finding: ['a\nb'] })))).toEqual(['brief.finding[0] must be one line']);
+    expect(problemsOf(check(asFix({ finding: [LIST[0], LIST[0].toUpperCase().concat('.')] })))).toEqual([expect.stringMatching(/brief\.finding: .* is there twice/)]);
+  });
+
+  it('is named line by line in the prompt, and one line as before', () => {
+    const text = promptFor('coder', { step: undefined, fix: 'Take the card off once.', finding: LIST });
+    expect(text).toContain(`Findings:\n- ${LIST[0]}\n- ${LIST[1]}`);
+    expect(promptFor('coder', { step: undefined, fix: 'x', finding: [LIST[0]] })).toContain(`Finding: ${LIST[0]}`);
+  });
+});

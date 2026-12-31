@@ -16,7 +16,9 @@ were opened.
 
 You have no editor, and you write nothing in the repo: what you run must not
 change a tracked file, and a scratch file goes outside the repo, in the
-temporary folder. Say what you ran, so that somebody can run it again.
+temporary folder. What a reproduction leaves behind, untracked files too, is
+removed, and `git status --short` is as it was before you answer. Say what you
+ran, so that somebody can run it again.
 
 ## Method
 

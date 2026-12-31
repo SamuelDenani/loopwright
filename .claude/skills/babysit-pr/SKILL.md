@@ -78,8 +78,8 @@ the top of its issue. If that RFC has no ledger, section 2 of
    as in `/execute-issue` section 4: the area of the failing file leads. One whose
    cause is unknown goes to an **investigator** first, and the coder names it in
    `investigation`. Before a second fix of the same finding, always an
-   **investigator**. The `finding` of a fix is one line that stays the same between
-   rounds: the test's name, or the gate's metric and file. Verify locally with
+   **investigator**. Each fix names its `finding` as in `/execute-issue` section 7
+   step 4. Verify locally with
    `node .loopwright/scripts/run-report.mjs --all && node .loopwright/scripts/quality-gate.mjs`,
    push. Never "fix" a blocker with one of the seven acts that buy a green build
    (`node .loopwright/loop/cli.mjs shortcuts` lists them, and the spellings that
@@ -108,7 +108,8 @@ the top of its issue. If that RFC has no ledger, section 2 of
      and keep watching the PR for its merge or its close.
    - A PR that is no task's has no `ready`: the gate alone promotes it.
 5. **Unaddressed review findings** (Claude review or human) → triage each:
-   - Real problem → a coder `fix` as in rule 3, push, reply with what changed.
+   - Real problem → a coder `fix` as in rule 3, its `finding` as in `/execute-issue`
+     section 7, push, reply with what changed.
    - Disagree → reply with why, and evidence. Never silently ignore a finding,
      and never change code to appease a review you believe is wrong.
 6. **This loop pushed fixes nobody else has read**, because no `claude-review`

@@ -1,6 +1,6 @@
 import { beforeAll, describe, it, expect } from 'vitest';
 import { briefOf } from './brief-support.mjs';
-import { CODER_DONE, SLOW, dispatchOf, eventsOf, registered, returns, textOf, warm } from './ledger-support.mjs';
+import { CODER_DONE, SLOW, coderBrief, dispatchOf, eventsOf, registered, returns, reviewBrief, reviewDone, textOf, warm } from './ledger-support.mjs';
 import { prompt } from './prompt-facts-support.mjs';
 import { callLoop } from './support.mjs';
 
@@ -45,6 +45,24 @@ describe('a fix after an investigation', () => {
     const text = await prompt(root, fixOf({ cause: CAUSE }));
     expect(text).toContain('Cause: src/checkout/totals.ts:1: The card is taken off twice.');
     expect(text).not.toContain('The investigation');
+  });
+});
+
+describe('an investigation with more than one reproduction and alternative', () => {
+  it('lists each reproduction and each alternative that was ruled out, one per line, and puts them before the review of the step', async () => {
+    const root = await registered();
+    await dispatchOf(root, coderBrief(1));
+    await returns(root, 'd1', CODER_DONE);
+    await dispatchOf(root, reviewBrief(['d1'], { scope: 'step' }));
+    await returns(root, 'd2', reviewDone('changes', { findings: ['Total can go negative.'] }));
+    await dispatchOf(root, briefOf('investigator'));
+    const more = { evidence: [...FOUND.evidence, { command: 'go vet ./...', showed: 'clean' }], ruledOut: [...FOUND.ruledOut, { alternative: 'The data', check: 'Read the fixture.' }] };
+    await returns(root, 'd3', { ...FOUND, ...more });
+    const text = await prompt(root, coderBrief(1, { investigation: 'd3', finding: FINDING }));
+    expect(text).toContain('It reproduced the failure with:\n> go test ./... -run TestTotal: FAIL: total is -100\n> go vet ./...: clean\n');
+    expect(text).toContain('It ruled out:\n> A stale cache: Cleared it, same result.\n> The data: Read the fixture.\n');
+    expect(text.indexOf('The investigation d3 found')).toBeGreaterThan(-1);
+    expect(text.indexOf('The investigation d3 found')).toBeLessThan(text.indexOf('The last review of step 1 (d2) asked for changes'));
   });
 });
 

@@ -98,8 +98,9 @@ from the native edges.
 `feat/rfc-<RFC>-<slug>` with several tasks or an edge (made from the default
 branch and pushed, if absent), else the default branch, read with
 `git symbolic-ref --short refs/remotes/origin/HEAD` (without `origin/`), which
-the ledger reads too when `base` is left out, and refuses when there is none: ask
-the person. Never assume `main`.
+the ledger reads too when `base` is left out; with no `origin/HEAD`,
+`gh repo view --json defaultBranchRef`; with no remote: ask the person. Never
+assume `main`.
 
 ```bash
 node .loopwright/loop/cli.mjs ledger tasks --rfc <RFC> --input <file>
@@ -157,14 +158,12 @@ investigator `symptom`):
 node .loopwright/loop/cli.mjs ledger dispatch --rfc <RFC> --input <brief file>
 ```
 
-- Exit 1: fix the brief as the lines say, and run it again.
 - Exit 0: it prints `id`, `prompt`, `model` and `label`. Open the generic agent of
   the role (`planner`, `coder`, `investigator` or `reviewer`) with the text of the prompt file,
   whole, as its prompt, that `model`, and that `label` as its description.
-- A coder's `finding` (needed with `fix`, and with `step` when the round fixes
-  one) is one line that stays the same between rounds. Its cause goes in
-  `investigation`, the id of an investigation of this task that came back `done`:
-  the prompt carries what it found. A plain cause goes in `cause`, never both.
+- A coder's cause goes in `investigation`, the id of an investigation of this task
+  that came back `done` (the prompt carries what it found), or, when plain, in
+  `cause`, never both. `finding` is defined in section 7 step 4.
 - Work that is open or finished is refused until `--reason <why>`: give one only
   when its agent is gone, or a review or the person asks for it again.
 
@@ -217,9 +216,14 @@ For each step of the plan, in order:
 3. Dispatch the **reviewer** with `scope: step`, `reviews` the coder's id and
    `diff` the range (`git diff <noted commit>..HEAD`).
 4. A failed check, or a blocker or major finding, is a round. Dispatch a coder with the same `step`,
-   whose `text` has your failed check, and then a review of the fix. If the cause is
-   unknown, an **investigator** goes first, and always before a second fix of the same
-   finding; a failure that names its own cause (an error with its line) goes straight on. Five at most; from the fourth the coder
+   whose `text` has your failed check, and then a review of the fix. A round that
+   fixes a finding names it in `finding`, in a `step` as in a `fix`: one line per finding:
+   `<file>: <what breaks>` with no line number, or the test's name, or the gate's
+   metric and file. When a finding comes back, copy its line from `status --rfc`.
+   If the cause is unknown, an **investigator** goes first, and always before a second
+   fix of the same finding; a failure that names its own cause (an error with its
+   line) goes straight on. A repeated finding goes with its investigation; the others
+   go in the same dispatch only when that cause is theirs too, else in another. Five at most; from the fourth the coder
    is fresh and more capable (`model` with `modelReason`). At the cap, rule on each
    open finding: park it, or, if it shows a defect in the plan, rule on the
    correction and carry it into the next step. A minor finding is ruled deferred.
@@ -245,7 +249,8 @@ node .loopwright/loop/cli.mjs ready --rfc <RFC> --task <N>
   `diff` as `git diff <base>...HEAD`, `reviews` the ids of the task's coder
   dispatches that came back done, and the paths of that area in the diff.
   Together they answer every criterion: give each its part.
-- Findings: ONE coder dispatch for the whole list (`finding` names it), the
+- Findings: ONE coder dispatch for the whole list, a `finding` for each as in
+  section 7 step 4, the
   gate again, the reviews again. Five rounds at most, as in section 7: at the cap
   the PR stays a draft and the person gets the open findings. `ready` at exit 0
   ends this section.
