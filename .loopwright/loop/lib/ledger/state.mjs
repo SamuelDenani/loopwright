@@ -6,7 +6,7 @@
 import { dispatchOf, keyOf } from './keys.mjs';
 import { settle } from './settle.mjs';
 
-const fresh = (id) => ({ id, registered: false, title: null, paths: [], blockedBy: [], criteria: [], labels: [], merged: null, closed: null, dispatches: [], branch: {}, steps: {} });
+const fresh = (id) => ({ id, registered: false, title: null, paths: [], blockedBy: [], criteria: [], labels: [], textHash: null, merged: null, closed: null, dispatches: [], branch: {}, steps: {} });
 const taskOf = (state, id) => (state.tasks[id] ??= fresh(id));
 
 /** A review that came back done moves what is approved; work that came back done takes the approval of what it changed. */
@@ -27,7 +27,7 @@ const APPLY = {
   tasks(state, { base, tasks }) {
     state.base = base;
     for (const task of tasks) {
-      Object.assign(taskOf(state, task.id), task, { registered: true });
+      Object.assign(taskOf(state, task.id), { textHash: null }, task, { registered: true });
       if (!state.taskOrder.includes(task.id)) state.taskOrder.push(task.id);
     }
   },

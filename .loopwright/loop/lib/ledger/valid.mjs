@@ -7,7 +7,7 @@ const object = (value) => value !== null && typeof value === 'object' && !Array.
 const list = Array.isArray;
 const maybe = (check) => (value) => value === undefined || check(value);
 
-const TASK = (value) => object(value) && isTask(value.id) && text(value.title) && [value.paths, value.blockedBy, value.criteria, value.labels].every(list);
+const TASK = (value) => object(value) && isTask(value.id) && text(value.title) && [value.paths, value.blockedBy, value.criteria, value.labels].every(list) && maybe(text)(value.textHash);
 
 const SHAPES = {
   tasks: { base: text, tasks: (value) => list(value) && value.every(TASK) },
