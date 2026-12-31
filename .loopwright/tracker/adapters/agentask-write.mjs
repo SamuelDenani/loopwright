@@ -1,9 +1,11 @@
 // The other writes of the board adapter: the card of an RFC, its text in the repo, and comments.
-import { BoardRefusal, checkVersion } from '../lib/board.mjs';
+import { BoardRefusal, checkVersion, safe } from '../lib/board.mjs';
 import { TrackerError } from '../lib/errors.mjs';
 import { repoName } from '../lib/repo.mjs';
 import { findByCard, findByPiece, missing, writeRfc } from '../lib/rfc-folder.mjs';
 
+// The one name this adapter writes comments under, and the only one it will edit.
+const AUTHOR = 'loopwright';
 const SUMMARY_MAX = 300;
 const OWN_PREFIX = /^([\w.-]+\/[\w.-]+): /;
 
@@ -68,6 +70,9 @@ export async function write({ ctx, board }, ref, { body, slug }) {
 // A comment id is the board's, and the board does not tie it to a card: check that it is this ref's own before overwriting it.
 async function own(board, cardRef, ref, id) {
   const found = (await board.card(cardRef)).comments.find((c) => c.id === id);
+  if (found && found.author !== AUTHOR) {
+    throw new TrackerError(`Comment ${JSON.stringify(id)} was written by "${safe(found.author)}", not by ${AUTHOR}, so nothing was edited. Only comments posted by this command can be replaced.`, 1);
+  }
   if (found && (found.subtaskId ?? null) === (ref === cardRef ? null : ref)) return;
   throw new TrackerError(`${JSON.stringify(id)} is not a comment of ${ref} on the board, so nothing was edited. Check the id: it is the first line printed when the comment was posted.`, 1);
 }
@@ -79,7 +84,7 @@ export async function comment({ ctx, board, url }, ref, { body, replace }) {
   if (piece && !hit) throw missing(ref);
   const cardRef = hit ? hit.index.card : ref;
   let id = replace;
-  if (replace === undefined) id = await board.comment(cardRef, { author: 'loopwright', body, subtaskId: piece ? ref : undefined });
+  if (replace === undefined) id = await board.comment(cardRef, { author: AUTHOR, body, subtaskId: piece ? ref : undefined });
   else {
     await own(board, cardRef, ref, replace);
     await board.editComment(cardRef, replace, body);

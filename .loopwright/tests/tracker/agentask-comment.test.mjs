@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { send } from '../support/fake-board.mjs';
 import { boardCtx, makeRfc, addTask } from './board-ctx.mjs';
 
 const comment = (board, ref, text, ...more) => board.run('comment', ref, '--body-file', board.file(text), ...more);
@@ -38,6 +39,17 @@ describe('comment --replace on the board', () => {
     await comment(board, task, 'two, edited', '--replace', onPiece);
     expect(edited.out).toBe(`${onCard}\n${board.fake.url}/tasks/${rfc}`);
     expect(board.fake.book.cards[0].comments.map((c) => c.body)).toEqual(['one, edited', 'two, edited']);
+  });
+
+  it('refuses a comment that somebody else wrote on the same card, says who, and leaves it as it was', async () => {
+    const board = await boardCtx();
+    const rfc = await makeRfc(board);
+    const theirs = await send(board.fake, 'POST', `/api/tasks/${rfc}/comments`, { author: 'bob', body: 'their words' });
+    const before = posts(board);
+    const result = await comment(board, rfc, 'my words', '--replace', theirs.body.id);
+    expect([result.code, /bob/.test(result.out), /loopwright/.test(result.out)]).toEqual([1, true, true]);
+    expect(posts(board)).toBe(before);
+    expect(board.fake.book.cards[0].comments[0].body).toBe('their words');
   });
 
   it.each([

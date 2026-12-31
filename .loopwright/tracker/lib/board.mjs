@@ -33,7 +33,7 @@ function refusalReason(body) {
 }
 
 const compare = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
-const safe = (text) => String(text).slice(0, 40).replace(/[^ -~]/g, '?');
+export const safe = (text) => String(text).slice(0, 40).replace(/[^ -~]/g, '?');
 
 /** `current` is what the board says it is, so it is shown as data and never run. */
 export function checkVersion(current) {
@@ -55,14 +55,16 @@ const isReadCard = (task) =>
 const NEVER_SENT = ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH'];
 const strangeAnswer = 'its answer is not in the shape of the Agentistics board';
 
-// One JSON request, and the three outcomes kept apart: the answer, a refusal of the board, or a board that cannot be used.
-function transport(url, doFetch, timeoutMs) {
-  const down = (what) =>
-    new TrackerError(`Cannot use the board at ${url}: ${what}. Start Agentistics or fix tracker.agentask.url in ~/.loopwright/config.yml, or use --tracker github for a new RFC.`, 3);
+const errorsFor = (url) => ({
+  down: (what) =>
+    new TrackerError(`Cannot use the board at ${url}: ${what}. Start Agentistics or fix tracker.agentask.url in ~/.loopwright/config.yml, or use --tracker github for a new RFC.`, 3),
+  // A write that was sent and got no answer, or a 5xx, may have been done: asking the user to start another tracker would be wrong.
+  unsure: (what) =>
+    new TrackerError(`The board at ${url} did not complete this change (${what}). The change may have gone through: look at the board, then run the same command again.`, 3),
+});
 
-  const unsure = (what) =>
-    new TrackerError(`The board at ${url} did not answer this change (${what}). The change may have gone through: look at the board, then run the same command again.`, 3);
-  async function send(method, path, body) {
+function sender(url, doFetch, timeoutMs, { down, unsure }) {
+  return async (method, path, body) => {
     const init = { method, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs), headers: { accept: 'application/json' } };
     if (body !== undefined) Object.assign(init, { body: JSON.stringify(body), headers: { ...init.headers, 'content-type': 'application/json' } });
     try {
@@ -72,21 +74,31 @@ function transport(url, doFetch, timeoutMs) {
       const code = error?.cause?.code;
       const timedOut = error?.name === 'TimeoutError';
       const what = timedOut ? `no answer within ${timeoutMs / 1000} seconds` : code === 'ECONNREFUSED' ? 'the connection was refused, so nothing is listening there' : `the connection failed (${safe(code ?? error?.message)})`;
-      // A write that was sent and got no answer may have been done: asking the user to start another tracker would be wrong.
       if (method !== 'GET' && (timedOut || !NEVER_SENT.includes(code))) throw unsure(what);
       throw down(what);
     }
-  }
+  };
+}
+
+// One JSON request, and the three outcomes kept apart: the answer, a refusal of the board, or a board that cannot be used.
+function transport(url, doFetch, timeoutMs) {
+  const errors = errorsFor(url);
+  const { down, unsure } = errors;
+  const send = sender(url, doFetch, timeoutMs, errors);
+
+  const parsed = (text, status) => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw down(`it answered with something that is not JSON (HTTP ${status}), so this is not the board`);
+    }
+  };
 
   async function request(method, path, body) {
     const { status, text } = await send(method, path, body);
     if (status >= 300 && status < 400) throw down(`it answered with a redirect (HTTP ${status}), which is not followed`);
-    let json = null;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      throw down(`it answered with something that is not JSON (HTTP ${status}), so this is not the board`);
-    }
+    if (status >= 500 && method !== 'GET') throw unsure(`it answered HTTP ${status}`);
+    const json = parsed(text, status);
     if (status >= 200 && status < 300) {
       if (!isObject(json)) throw down(strangeAnswer);
       return json;
