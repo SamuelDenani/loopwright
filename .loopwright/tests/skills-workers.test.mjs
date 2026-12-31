@@ -11,7 +11,8 @@ const PART = /^### Open the agent\n[\s\S]*?(?=^## )/m;
 function workerLines(file) {
   const text = read(file);
   const allowed = [PART.exec(text)?.[0] ?? '', ...text.split(/\n\s*\n/).filter((paragraph) => paragraph.includes('worker check'))].join('\n');
-  const said = (lines) => lines.split('\n').filter((line) => /worker/i.test(line));
+  // The flag `--workers` is an argument of the skill, so a line may name it anywhere: only another word of worker is an opener.
+  const said = (lines) => lines.split('\n').filter((line) => /worker/i.test(line.replaceAll('--workers', '')));
   return { all: said(text), outside: said(text).filter((line) => !allowed.includes(line)) };
 }
 const workerCalls = SKILLS.flatMap((file) => callsIn(read(file)).filter(({ command }) => command === 'worker').map(({ words }) => ({ file, words: words.slice(1) })));
@@ -30,7 +31,7 @@ describe('the opening step of the skills (A1)', () => {
     expect(flat(BABYSIT)).toMatch(/dispatch \(and open, section 4 of `\/execute-issue`\) a fresh \*\*reviewer\*\*/);
   });
 
-  it.each(['open', 'wait', 'ask', 'end', 'close'])('has one call of `worker %s`', (sub) => {
+  it.each(['open', 'status', 'wait', 'ask', 'end', 'close'])('has one call of `worker %s`', (sub) => {
     expect(workerCalls.filter(({ words }) => words[0] === sub).map(({ file }) => file)).toEqual([EXECUTE]);
   });
 
@@ -61,7 +62,7 @@ describe('the openers of section 4', () => {
   it('say what the worker does: the coordinator leads, no room waits, a person is never answered for, and a ruling is told', () => {
     expect(part).toMatch(/the coordinator plays every lead/);
     expect(part).toMatch(/Exit 1: its `REFUSED` line says why; for no room the dispatch waits: go on with what runs, and open it again after the next answer/);
-    expect(part).toMatch(/`needs-person`: tell the person which window; never answer for them/);
+    expect(part).toMatch(/`needs-person`: tell the person which window, never answer for them/);
     expect(part).toMatch(/`toldByPerson` in an answer is a ruling; a changed criterion is a changed text, approved again/);
   });
 
