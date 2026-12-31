@@ -43,7 +43,12 @@ Then tell the person the line that says which tracker is in use:
 
 ```bash
 node .loopwright/tracker/cli.mjs which
+node .loopwright/loop/cli.mjs worker check
 ```
+
+Tell the person the line of `worker check` too: it says who opens the agents
+(`--workers <value>` when the person gave one). Exit 1: say what it printed and
+stop; never change the opener yourself.
 
 ## 1. Resolve the argument, then read the ledger
 
@@ -184,9 +189,7 @@ investigator `symptom`):
 node .loopwright/loop/cli.mjs ledger dispatch --rfc <RFC> --input <brief file>
 ```
 
-- Exit 0: it prints `id`, `prompt`, `model` and `label`. Open the generic agent of
-  the role (`planner`, `coder`, `investigator` or `reviewer`) with that `model` and `label`,
-  and tell it to read the prompt file and follow it: never paste the text.
+- Exit 0: it prints `id`, `prompt`, `model` and `label`. Open the agent, below.
 - A coder's cause goes in `investigation`, the id of an investigation of this task
   that came back `done` (the prompt carries what it found), or, when plain, in
   `cause`, never both. `finding` is defined in section 7 step 4.
@@ -196,7 +199,28 @@ node .loopwright/loop/cli.mjs ledger dispatch --rfc <RFC> --input <brief file>
   lasts 30 minutes). Exit 1: finish the running step, start nothing else, tell the
   person. Exit 3: go on, and say it once.
 
-When the agent ends, put its last message, whole, in a file:
+### Open the agent
+
+Every agent of sections 6 to 8 and of `/babysit-pr` is opened here, as the line
+of `worker check` says: `workers: subagent`, or the other.
+
+- **Subagent**: open the generic agent of the role (`planner`, `coder`, `investigator` or
+  `reviewer`) with that `model` and `label`, and tell it to read the prompt file and follow
+  it: never paste the text. When it ends, put its last message, whole, in a file
+  and record it, below.
+- **Worker**: the coordinator plays every lead. In the task's worktree, `node .loopwright/loop/cli.mjs worker open <id> --rfc <RFC>`
+  (`--workers <value>` too, when the person gave one). Exit 1 for no room: the dispatch
+  waits; go on with what runs, and open it again after the next answer. Then, in any
+  worktree, `node .loopwright/loop/cli.mjs worker wait --rfc <RFC>` until it names one,
+  and do what its line says. `answered`: record it, with `--input` the file it
+  names, and `node .loopwright/loop/cli.mjs worker close <id> --rfc <RFC>`.
+  `needs-person`: tell the person which window; never answer for them. `silent`:
+  `node .loopwright/loop/cli.mjs worker ask <id> --rfc <RFC>` prints the message to send.
+  `ended` or `lost`: `node .loopwright/loop/cli.mjs worker end <id> --rfc <RFC>`, then a new dispatch.
+  `toldByPerson` in an answer is a ruling; a changed criterion is a changed text,
+  approved again.
+
+Recording, in the task's worktree:
 
 ```bash
 node .loopwright/loop/cli.mjs ledger return --rfc <RFC> --dispatch <id> --input <message file>
@@ -221,7 +245,7 @@ stops and the person is told which dispatch and lines.
 
 ## 6. Plan
 
-Dispatch the **planner**: it writes `docs/specs/issue-<N>.md` and returns `spec`
+Dispatch the **planner**, and open it (section 4): it writes `docs/specs/issue-<N>.md` and returns `spec`
 and `paths`. Send the plan back if steps contradict each other or the criteria,
 mandate what the gate treats as a defect, or touch files that an earlier step creates.
 
@@ -238,7 +262,7 @@ it with `node .loopwright/tracker/cli.mjs comment <N> --body-file <file>`.
 
 For each step of the plan, in order:
 
-1. Note `git rev-parse HEAD`, then dispatch a fresh **coder** with the `step`. A
+1. Note `git rev-parse HEAD`, then dispatch and open (section 4) a fresh **coder** with the `step`. A
    fix of a finding in a step is the same `step` again, and its prompt already
    carries the findings of the last review; `fix` is for what belongs to no step.
 2. Check it yourself: the step's verification command, then those of
@@ -275,7 +299,7 @@ node .loopwright/loop/cli.mjs ready --rfc <RFC> --task <N>
   the lines say to regenerate, and is reviewed again.
 - `ready` names each area that the diff touches and has no review of this commit,
   `rest` too. The task's own spec (`docs/specs/issue-<N>.md`) is no area's file:
-  nobody reviews it, and each reviewer reads it (`readFirst`). Dispatch one
+  nobody reviews it, and each reviewer reads it (`readFirst`). Dispatch and open (section 4) one
   **reviewer** per area at once, each with `scope: branch`, `area`,
   `diff` as `git diff <ref>...HEAD`, `<ref>` being the one that `paths --diff` says it changed against, `reviews` the ids of the task's coder
   dispatches that came back done, and the paths of that area in the diff.

@@ -11,7 +11,9 @@ apply the rule table once, then report and (under `/loop`) schedule the next tic
 for the soonest thing you wait on; CI takes minutes, so never poll every 60s. A PR
 that reaches a terminal rule (1 or 7) leaves the list; the loop stops when it is
 empty. At the start, tell the person the line that says which tracker is in use:
-`node .loopwright/tracker/cli.mjs which`. A `tracker` command exits 3 when the
+`node .loopwright/tracker/cli.mjs which`, and the line of `node .loopwright/loop/cli.mjs worker check`
+(`--workers <value>` when the person gave one; exit 1: say what it printed and stop). Every agent
+below is opened as section 4 of `/execute-issue` says. A `tracker` command exits 3 when the
 tracker could not be asked: `which` and `text` say what they printed and stop;
 `renew`, `release` and `reconcile` say it once, and the tick goes on (the audit
 lines still reach the person); `comment`, `block`, `pr` and `finish` say "queued"
@@ -131,7 +133,7 @@ section 4 of `/execute-issue`.
    - Disagree → reply with why, and evidence. Never silently ignore a finding,
      and never change code to appease a review you believe is wrong.
 6. **This loop pushed fixes nobody else has read**, because no `claude-review`
-   succeeded on the current head (it is off, or it failed) → dispatch a fresh
+   succeeded on the current head (it is off, or it failed) → dispatch (and open, section 4 of `/execute-issue`) a fresh
    **reviewer** (`scope: step`, `reviews` the fix dispatches, `diff` their range)
    on those fix commits only, with the spec path (the RFC body, for a feature
    branch into the default branch) and the answers already given to earlier
