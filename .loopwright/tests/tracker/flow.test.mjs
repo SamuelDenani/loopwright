@@ -1,0 +1,122 @@
+import { describe, it, expect } from 'vitest';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { queueFile } from '../../tracker/lib/queue.mjs';
+import { prOf } from './fake-pulls.mjs';
+import { cardStatus, first, piece, scene } from './flow-support.mjs';
+
+const CRITERION = { id: 'A1', action: 'Pay with a card', effect: 'The total drops', check: 'A test pays with one' };
+const draft = (rfc, paths) => `Parent RFC: ${rfc}\nPaths: \`${paths}\`\n\nGoal.\n\n- [ ] **A1** Pay with a card → The total drops\n      Check: A test pays with one\n`;
+
+/** /grill-rfc: an RFC, its architecture, its text, two tasks with an edge, and the folder on the feature branch. */
+async function grill({ board, ctx, state, git, tracker }) {
+  const { file } = board;
+  expect((await tracker('grill', 'which')).out).toMatch(/^tracker: agentask/);
+  const rfc = first(await tracker('grill', 'create-rfc', '--title', 'Gift cards', '--body-file', file('Deliberation.', 'deliberation.md')));
+  expect(JSON.parse((await tracker('grill', 'show', rfc)).out)).toMatchObject({ kind: 'rfc', tasks: [] });
+  expect(first(await tracker('grill', 'comment', rfc, '--body-file', file('flowchart LR', 'architecture.md')))).toMatch(/^c-/);
+  expect((await tracker('grill', 'write', rfc, '--body-file', file('# Gift cards\n\nRefined.', 'refined.md'))).code).toBe(0);
+  const a = first(await tracker('grill', 'add-task', rfc, '--title', 'Balance', '--body-file', file(draft(rfc, 'src/a/**'), 'a.md')));
+  const b = first(await tracker('grill', 'add-task', rfc, '--title', 'Pay', '--body-file', file(draft(rfc, 'src/b/**'), 'b.md'), '--blocked-by', a));
+  expect((await tracker('grill', 'write', rfc, '--body-file', file('# Gift cards\n\nRefined, with the breakdown.', 'refined.md'))).code).toBe(0);
+  expect(git(ctx.root, 'status', '--porcelain', 'docs/rfcs')).not.toBe('');
+  const feat = `feat/rfc-${rfc}-gift-cards`;
+  git(ctx.root, 'switch', '-c', feat);
+  git(ctx.root, 'add', 'docs/rfcs');
+  git(ctx.root, 'commit', '-q', '-m', 'docs: the text of the RFC');
+  Object.assign(state.bases, { 11: feat, 12: feat, 13: 'main' });
+  state.pulls = [[11, a, feat], [12, b, feat], [13, rfc, 'main']].map(([number, ref, base]) => prOf(number, { merged: true, base, body: `Loopwright-Task: agentask:${ref}` }));
+  return { rfc, a, b, feat };
+}
+
+/** /execute-issue, sections 1 and 2 and 3: read, register from `show` and `text`, and ask what starts. */
+async function register({ tracker, loop }, { rfc, feat }) {
+  expect((await tracker('execute', 'which')).code).toBe(0);
+  const shown = JSON.parse((await tracker('execute', 'show', rfc)).out);
+  const tasks = [];
+  for (const entry of shown.tasks.filter((one) => !one.landing)) {
+    const paths = /Paths: `([^`]+)`/.exec((await tracker('execute', 'text', entry.ref)).out)[1];
+    tasks.push({ id: entry.ref, title: entry.title, paths: [paths], blockedBy: entry.blockedBy.map((one) => one.ref), criteria: [CRITERION], labels: entry.labels });
+  }
+  expect((await loop('execute', ['ledger', 'tasks', '--rfc', rfc, '--input', '-'], { base: feat, tasks })).code).toBe(0);
+  return JSON.parse((await loop('execute', ['next', '--rfc', rfc, '--json'])).out);
+}
+
+/** A task on its own branch: the worktree, the lease, the work, and the PR as a draft. */
+async function open(s, { rfc, feat }, task, pr) {
+  const { ctx, git, tracker } = s;
+  const tree = `${ctx.root}-${task}`;
+  git(ctx.root, 'worktree', 'add', '-q', tree, '-b', `task/${task}-work`, feat);
+  expect((await tracker('execute', 'start', task)).code).toBe(0);
+  expect((await tracker('execute', 'renew', rfc)).code).toBe(0);
+  writeFileSync(join(tree, `${task}.txt`), 'work\n');
+  git(tree, 'add', '-A');
+  git(tree, 'commit', '-q', '-m', 'work');
+  const link = (await tracker('execute', 'trailer', task, '--base', feat)).out;
+  expect([link, (await tracker('execute', 'pr', task, '--url', `https://github.com/o/r/pull/${pr}`, '--state', 'open')).code]).toEqual([`Loopwright-Task: agentask:${task}`, 0]);
+  return tree;
+}
+
+/** /babysit-pr: ready, then merged: the ledger, the merge in git, and the task finished. */
+async function merge(s, { rfc }, task, pr) {
+  const { ctx, git, tracker, loop } = s;
+  expect((await tracker('babysit', 'pr', task, '--url', `https://github.com/o/r/pull/${pr}`, '--state', 'ready')).code).toBe(0);
+  git(ctx.root, 'merge', '-q', '--no-ff', '-m', `merge ${task}`, `task/${task}-work`);
+  const commit = git(ctx.root, 'rev-parse', 'HEAD');
+  expect((await loop('babysit', ['ledger', 'merged', '--rfc', rfc, '--input', '-'], { task, pr, commit, files: [`${task}.txt`] })).code).toBe(0);
+  return tracker('babysit', 'finish', task, '--pr', String(pr));
+}
+
+/** The feature branch into the default branch: its line, the merge, and the RFC finished and released. */
+async function land(s, { rfc, feat }) {
+  const { ctx, git, tracker } = s;
+  expect((await tracker('execute', 'trailer', rfc, '--base', 'main')).out).toBe(`Loopwright-Task: agentask:${rfc}`);
+  git(ctx.root, 'switch', '-q', 'main');
+  git(ctx.root, 'merge', '-q', '--no-ff', '-m', 'merge the RFC', feat);
+  expect(cardStatus(s.board)).not.toBe('done');
+  expect((await tracker('babysit', 'finish', rfc, '--pr', '13')).code).toBe(0);
+  expect((await tracker('babysit', 'release', rfc)).code).toBe(0);
+  expect((await tracker('babysit', 'reconcile', rfc)).code).toBe(0);
+}
+
+describe('the three skills, from the card to the merge into the default branch (A4)', () => {
+  it('has a command for every step, and the card closes only at the end', async () => {
+    const s = await scene();
+    const ids = await grill(s);
+    const wave = await register(s, ids);
+    expect([wave.start.map(({ id }) => id), wave.wait.map(({ id }) => id)]).toEqual([[ids.a], [ids.b]]);
+    await open(s, ids, ids.a, 11);
+    expect((await merge(s, ids, ids.a, 11)).code).toBe(0);
+    expect([piece(s.board, ids.a).status, cardStatus(s.board)]).toEqual(['done', 'in_progress']);
+    const next = JSON.parse((await s.loop('execute', ['next', '--rfc', ids.rfc, '--json'])).out);
+    expect(next.start.map(({ id }) => id)).toEqual([ids.b]);
+    await open(s, ids, ids.b, 12);
+    expect((await merge(s, ids, ids.b, 12)).code).toBe(0);
+    expect(cardStatus(s.board)).not.toBe('done');
+    await land(s, ids);
+    expect([piece(s.board, ids.b).status, cardStatus(s.board)]).toEqual(['done', 'done']);
+    expect(JSON.parse((await s.loop('execute', ['next', '--rfc', ids.rfc, '--json'])).out).finished).toBe(true);
+  });
+});
+
+describe('the board stopped after a task started (A5)', () => {
+  it('lets the skill go on, queues the changes in order, and replays them when the board is back', async () => {
+    const s = await scene();
+    const ids = await grill(s);
+    await register(s, ids);
+    await open(s, ids, ids.a, 11);
+    await s.board.fake.stop();
+    expect((await s.tracker('execute', 'renew', ids.rfc)).code).toBe(3);
+    const queued = [await s.tracker('execute', 'pr', ids.a, '--url', 'https://github.com/o/r/pull/11', '--state', 'open'), await s.tracker('execute', 'comment', ids.a, '--body-file', s.board.file('spec', 'spec.md'))];
+    expect(queued.map((one) => [one.code, first(one).startsWith('queued:')])).toEqual([[0, true], [0, true]]);
+    expect((await merge(s, ids, ids.a, 11)).code).toBe(0);
+    expect((await s.tracker('execute', 'start', ids.b)).code).toBe(3);
+    const lines = readFileSync(queueFile(s.ctx), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+    expect(lines.map(({ command }) => command)).toEqual(['pr', 'comment', 'pr', 'finish']);
+    await s.board.fake.restart();
+    expect((await s.tracker('execute', 'start', ids.b)).code).toBe(0);
+    expect(existsSync(queueFile(s.ctx)) ? readFileSync(queueFile(s.ctx), 'utf8').trim() : '').toBe('');
+    expect([piece(s.board, ids.a).status, piece(s.board, ids.b).status]).toEqual(['done', 'in_progress']);
+    expect(s.board.fake.book.cards[0].comments.map(({ body }) => body)).toContain('spec');
+  });
+});
