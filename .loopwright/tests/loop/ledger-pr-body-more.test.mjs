@@ -1,7 +1,7 @@
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { beforeAll, describe, it, expect } from 'vitest';
 import { briefOf } from './brief-support.mjs';
-import { EVIDENCE, SLOW, coderBrief, dispatchOf, ledger, ledgerFile, returns, taskOf, textOf, warm } from './ledger-support.mjs';
+import { EVIDENCE, SLOW, approve, coderBrief, dispatchOf, ledger, ledgerFile, returns, taskOf, textOf, warm } from './ledger-support.mjs';
 import { CHECKOUT, MET, commit, coded, prBody, reviewed, taskShop } from './ready-support.mjs';
 
 beforeAll(warm, SLOW);
@@ -96,6 +96,7 @@ describe('the rulings of the body', () => {
   it('are those of this task, named or through a dispatch of it, and not those of another task', async () => {
     const root = await taskShop();
     expect((await ledger(root, 'tasks', { base: 'main', tasks: [taskOf(61), taskOf(62)] })).code).toBe(0);
+    await approve(root, 62);
     await dispatchOf(root, coderBrief(1));
     await dispatchOf(root, coderBrief(1, { task: 62 }));
     const rule = (question, extra) => ledger(root, 'ruling', { question, decision: 'Yes.', by: 'author', costIfWrong: 'A day.', ...extra });

@@ -61,6 +61,7 @@ describe('loop ledger approval of a task', () => {
 describe('loop ledger approval of a plan', () => {
   it('writes the acceptance of a planner that came back done, with no hash', async () => {
     const root = await bare();
+    await approve(root);
     await dispatchOf(root, briefOf('planner'));
     await returns(root, 'd1', PLAN);
     const { code } = await ledger(root, 'approval', { dispatch: 'd1', by: 'agent', who: 'coordinator', where: 'the plan has no contradiction' });
@@ -97,6 +98,7 @@ describe('loop ledger approval, when it refuses', () => {
 
   it('refuses a task that has ended, and a dispatch that is not a plan that came back done', async () => {
     const root = await bare();
+    await approve(root);
     await dispatchOf(root, briefOf('coder', { step: { n: 1, of: 1, text: 'Do it.' } }));
     expect((await tried(root, { dispatch: 'd1', ...LOOSE })).lines).toEqual(['REFUSED approval: d1 is a coder: only the dispatch of a planner has a plan to accept']);
     await dispatchOf(root, briefOf('planner'));

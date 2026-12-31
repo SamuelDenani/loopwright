@@ -6,6 +6,7 @@ import { checkDispatch } from '../../loop/lib/ledger/check-dispatch.mjs';
 import { render, viewOf } from '../../loop/lib/ledger/status.mjs';
 import { stateOf } from '../../loop/lib/ledger/state.mjs';
 import { MAP, TRACKED, briefOf, promptFor, without } from './brief-support.mjs';
+import { approvals } from './ledger-written.mjs';
 import { force, nextJson, out, shop, taskOf, tasksEvent } from './next-support.mjs';
 
 const AT = '2026-01-02T03:04:05.000Z';
@@ -18,14 +19,14 @@ const back = (dispatch) => ({ type: 'return', at: AT, dispatch, answer: { outcom
 
 describe('a cause of several lines', () => {
   it('is on one line in the refusal of a second fix', () => {
-    const state = stateOf([tasks, fixOf('d1', { cause: LONG }), back('d1')]);
+    const state = stateOf([tasks, ...approvals(tasks), fixOf('d1', { cause: LONG }), back('d1')]);
     const [what, ...more] = checkDispatch(state, fixOf('d2', { cause: { at: LONG.at, what: 'Else.' } })).map((one) => one.what);
     expect(more).toEqual([]);
     expect(what).toContain('under the cause "src/totals.ts:12: The card is taken off twice."');
   });
 
   it('is on one line in the finding of loop status', () => {
-    const state = stateOf([tasks, fixOf('d1', { cause: LONG }), back('d1')]);
+    const state = stateOf([tasks, ...approvals(tasks), fixOf('d1', { cause: LONG }), back('d1')]);
     const text = render(viewOf({ state, torn: [] }, { rfc: 12, file: '/f' }), new Date(AT));
     expect(text.split('\n')).toContain(`  finding "${FINDING}": d1 done, cause "src/totals.ts:12: The card is taken off twice."`);
   });

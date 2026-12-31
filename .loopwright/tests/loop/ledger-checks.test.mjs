@@ -3,6 +3,7 @@ import { checkDispatch } from '../../loop/lib/ledger/check-dispatch.mjs';
 import { checkEvent } from '../../loop/lib/ledger/checks.mjs';
 import { keyOf, sameWork } from '../../loop/lib/ledger/keys.mjs';
 import { stateOf } from '../../loop/lib/ledger/state.mjs';
+import { approvals } from './ledger-written.mjs';
 
 const AT = '2026-01-02T03:04:05.000Z';
 const A = [{ id: 'A1', action: 'a', effect: 'e', check: 'c' }];
@@ -11,7 +12,7 @@ const work = (id, extra) => ({ type: 'dispatch', at: AT, id, task: 1, role: 'cod
 const back = (dispatch, answer) => ({ type: 'return', at: AT, dispatch, answer, head: 'h' });
 const done = { outcome: 'done' };
 const verdict = (v) => ({ outcome: 'done', verdict: v, findings: [] });
-const whys = (events, event) => checkDispatch(stateOf([tasks, ...events]), event).map(({ what }) => what);
+const whys = (events, event) => checkDispatch(stateOf([tasks, ...approvals(tasks), ...events]), event).map(({ what }) => what);
 const reviewOf = (id, area, scope, reviews = ['d1']) => work(id, { role: 'reviewer', area, scope, reviews, step: undefined });
 
 describe('what is the same dispatch', () => {
@@ -30,7 +31,7 @@ describe('what is the same dispatch', () => {
     ['another fix', { step: undefined, fix: 'The other one.' }],
   ])('is not so for %s', (_, extra) => {
     const second = { ...tasks, tasks: [...tasks.tasks, { ...tasks.tasks[0], id: 2 }] };
-    expect(checkDispatch(stateOf([second, open]), work('d2', extra)).map(({ what }) => what)).toEqual([]);
+    expect(checkDispatch(stateOf([second, ...approvals(second), open]), work('d2', extra)).map(({ what }) => what)).toEqual([]);
   });
 
   it('compares the text of a fix, and a fix with another text is not it', () => {

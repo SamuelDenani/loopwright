@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { callLoop, makeRepo } from './support.mjs';
 import { onboarded } from './brief-support.mjs';
-import { coderBrief, ledgerFile, taskOf } from './ledger-support.mjs';
+import { PERSON, coderBrief, ledgerFile, taskOf } from './ledger-support.mjs';
 
 const CALL = resolve(import.meta.dirname, 'fixtures/call.mjs');
 
@@ -20,7 +20,9 @@ function together(root, calls) {
 }
 /** The setup goes through the same home as the processes: the root of the repo. */
 async function started(root) {
-  await callLoop(['ledger', 'tasks', '--rfc', '12', '--input', '-'], { root, home: root, stdin: JSON.stringify({ base: 'main', tasks: [taskOf(1), taskOf(61)] }) });
+  const call = (event, body) => callLoop(['ledger', event, '--rfc', '12', '--input', '-'], { root, home: root, stdin: JSON.stringify(body) });
+  await call('tasks', { base: 'main', tasks: [taskOf(1), taskOf(61)] });
+  for (const task of [1, 61]) await call('approval', { task, ...PERSON });
   return root;
 }
 const linesOf = (root) => readFileSync(ledgerFile(root, root), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
@@ -32,8 +34,8 @@ describe('ten processes that write at the same time (A5)', () => {
     const results = await together(root, Array.from({ length: 10 }, (_, n) => ruling(n)));
     expect(results.map(({ code }) => code)).toEqual(Array(10).fill(0));
     const events = linesOf(root);
-    expect(events).toHaveLength(11);
-    expect(new Set(events.slice(1).map(({ question }) => question)).size).toBe(10);
+    expect(events).toHaveLength(13);
+    expect(new Set(events.slice(3).map(({ question }) => question)).size).toBe(10);
   });
 
   it('refuse what the order makes wrong, and only that: ten that close one task close it once', { timeout: 60_000 }, async () => {
