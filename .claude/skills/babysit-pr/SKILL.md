@@ -57,8 +57,10 @@ the top of its issue. If that RFC has no ledger, section 2 of
 1. **PR merged or closed** → report the outcome and drop the PR from the list.
    For a task's PR, first:
    - **Merged**: `node .loopwright/loop/cli.mjs ledger merged --rfc <RFC> --input <file>`
-     with `{ "task", "pr", "commit" }` (the commit is in
-     `gh pr view <pr> --json mergeCommit`). Into a feature branch, close the task
+     with `{ "task", "pr", "commit", "files" }`: the commit is in
+     `gh pr view <pr> --json mergeCommit`, and `files` are the names of the PR, from
+     `gh api repos/{owner}/{repo}/pulls/<pr>/files --paginate --jq '.[] | .filename, (.previous_filename // empty)'`
+     (`gh pr view --json files` stops at 100 files and has no old name of a rename). Into a feature branch, close the task
      issue too, since closing keywords only fire on the default branch:
      `gh issue close <task> -c "done in #<pr>, merged into <feature-branch>"`.
      The coordinator session then runs `/execute-issue <RFC>` for the next wave:
@@ -68,14 +70,18 @@ the top of its issue. If that RFC has no ledger, section 2 of
      then `node .loopwright/loop/cli.mjs ledger closed --rfc <RFC> --input <file>`
      with `{ "task", "why" }`. Tell the person which tasks waited. They do not
      start until the person answers, with words that `ledger force` records.
+   - **The last task of its RFC** (`status --rfc <RFC> --json` shows every task
+     merged or closed): run `node .loopwright/loop/cli.mjs audit --rfc <RFC>` once
+     and put its lines in the report to the person. It never blocks, and nothing in
+     it is fixed here.
 2. **Checks still running** → no action; wait about one CI duration.
 3. **Quality gate red** → every blocker is listed with `file:line` in the sticky
    PR comment and the `quality-reports-*` artifact (CI verdict), or in
    `.loopwright/reports/quality-gate.json` (local; run
    `node .loopwright/scripts/local-gate.mjs` if it is gone). Check out the branch.
    A blocker that names its own cause (a lint or type error with its line) goes
-   straight to a **coder** with a `fix` per blocker (or one for related blockers),
-   as in `/execute-issue` section 4: the area of the failing file leads. One whose
+   straight to a **coder** with a `fix` per blocker (or one for related ones), as
+   in `/execute-issue` section 4: the area of the failing file leads. One whose
    cause is unknown goes to an **investigator** first, and the coder names it in
    `investigation`. Before a second fix of the same finding, always an
    **investigator**. Each fix names its `finding` as in `/execute-issue` section 7
@@ -85,8 +91,8 @@ the top of its issue. If that RFC has no ledger, section 2 of
    (`node .loopwright/loop/cli.mjs shortcuts` lists them, and the spellings that
    the gate does not measure are as forbidden). The gate does not catch a deleted
    or edited `.loopwright/baseline.json` (it evaluates as a fresh baseline and
-   passes): the pre-commit hook and review do. A PR that regenerates it must
-   justify it in the description.
+   passes): the pre-commit hook and review do. A PR that regenerates it justifies
+   it in the description.
 4. **Draft PR, with the gate green or no gate** → with a gate, promote it only with both: the gate green
    on the head, **and** `node .loopwright/loop/cli.mjs ready --rfc <RFC> --task <task>`
    at exit 0, run in the worktree of the task with the head checked out. A task that
@@ -103,9 +109,9 @@ the top of its issue. If that RFC has no ledger, section 2 of
      that is not registered), paste nothing.
    - **No gate** (`node .loopwright/loop/cli.mjs commands` says this repo has
      none): there is no verdict, so rules 3 and 7 do not apply and the PR stays a
-     draft. Say why in one comment that names the short hash of the head (a hash that a comment names gets no second one), keep the block above in its
-     body, tell the person what to judge (the criteria, what was not checked),
-     and keep watching the PR for its merge or its close.
+     draft. Say why in one comment that names the short hash of the head, keep the
+     block above in its body, tell the person what to judge (the criteria, what
+     was not checked), and keep watching the PR for its merge or its close.
    - A PR that is no task's has no `ready`: the gate alone promotes it.
 5. **Unaddressed review findings** (Claude review or human) → triage each:
    - Real problem → a coder `fix` as in rule 3, its `finding` as in `/execute-issue`
@@ -118,7 +124,7 @@ the top of its issue. If that RFC has no ledger, section 2 of
    on those fix commits only, with the spec path (the RFC body, for a feature
    branch into the default branch) and the answers already given to earlier
    findings. Post its result as a PR comment that names the commit it read; the
-   next round starts after that commit, and there is none while it is the head.
+   next round starts after it.
    Only blocker and major findings go through rule 5. After two rounds, stop and
    report what is open.
 7. **Gate green, not draft, reviews addressed** → first settle whether this
@@ -132,8 +138,7 @@ the top of its issue. If that RFC has no ledger, section 2 of
      talks about payments or a spending limit) → the Actions quota is gone: do
      not ask again. The local verdict stands in: comment on the PR that it is
      ready on a local verdict only and why, and say so in the report. If branch
-     protection still requires the CI check, only an admin can merge it: the
-     user's call.
+     protection still requires the CI check, only an admin can merge: the user's call.
    - **Not needed, or green** → the PR is ready: report it as mergeable, with a
      paragraph that names the verdict it stands on (CI or local).
      **Merging is the user's decision — never merge.**

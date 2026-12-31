@@ -92,8 +92,8 @@ describe('/grill-rfc drafts', () => {
 });
 
 describe('the size of the skills', () => {
-  // The words each skill had before #54 moved them onto the CLI, and what #55 added for the investigator, after it cut what a command holds. Lines only measure the wrapping.
-  it.each([[EXECUTE, 2140], [BABYSIT, 1489], [GRILL, 2824]])('%s has fewer than %i words', (file, before) => {
+  // The words each skill had before #54 moved them onto the CLI, and what #55 added for the investigator, after it cut what a command holds. #56 raised babysit-pr from 1489 to 1550 (+61): the files of a merge and the audit at the end of an RFC, after cutting about 25 words elsewhere. Lines only measure the wrapping.
+  it.each([[EXECUTE, 2140], [BABYSIT, 1550], [GRILL, 2824]])('%s has fewer than %i words', (file, before) => {
     expect(read(file).split(/\s+/).filter(Boolean).length).toBeLessThan(before);
   });
 });

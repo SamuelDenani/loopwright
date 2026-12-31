@@ -19,8 +19,7 @@ With one task, one session plays both. Where the host does not let an agent
 open agents, the coordinator plays every lead, and the ledger keeps the tasks apart.
 
 Every command exits 0 (fine), 1 (refused: the `REFUSED` lines say what to fix,
-nothing was written) or 2 (could not run: report and stop). A wave runs without
-asking the person anything. Stop for a destructive, irreversible or
+nothing was written) or 2 (could not run: report and stop). Stop for a destructive, irreversible or
 security-sensitive action, and for a product change that the RFC, the map and the
 code do not settle.
 
@@ -64,8 +63,8 @@ node .loopwright/loop/cli.mjs status --rfc <RFC>
 A task that `status`
 shows as anything but `waiting`, `merged` or `closed` may have merged or closed
 while nobody watched: ask, for each,
-`gh pr list --head <its branch> --state all --json number,state,mergeCommit` (`[]`
-is no PR yet) and, before `next`, record `ledger merged`, or
+`gh pr list --head <its branch> --state all --json number,state,mergeCommit` and,
+before `next`, record `ledger merged` (`files` as /babysit-pr rule 1), or
 `node .loopwright/loop/cli.mjs ledger closed --rfc <RFC> --input <file>`
 (`{ "task", "why" }`), tell the person which tasks waited for it, and close its issue as `/babysit-pr` does.
 
@@ -109,9 +108,9 @@ node .loopwright/loop/cli.mjs ledger tasks --rfc <RFC> --input <file>
 A task with no `Paths:` line is registered with `paths: []`, and so runs alone.
 A sub-issue that is already closed (a blocker too) is registered, then recorded
 with `node .loopwright/loop/cli.mjs ledger merged --rfc <RFC> --input <file>`
-(`{ "task", "pr", "commit" }`, found with
+(`{ "task", "pr", "commit", "files" }`, found with
 `gh pr list --state merged --search "#<N>" --json number,mergeCommit`; `commit` is
-`mergeCommit.oid`), so that what it blocks is free. `/execute-issue <task>` with no
+`mergeCommit.oid`, `files` as /babysit-pr rule 1), to free what it blocks. `/execute-issue <task>` with no
 ledger registers that task alone, under its RFC; if a blocker of it is open,
 stop and report; never leave an edge out to get past a refusal.
 
