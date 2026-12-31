@@ -59,7 +59,7 @@ describe('/babysit-pr on the ledger', () => {
   });
 
   it('sends its fixes through the dispatch of /execute-issue, to the builder of the area of the failing file', () => {
-    expect(rule(3)).toMatch(/dispatch a \*\*coder\*\* with a `fix`.*as in `\/execute-issue` section 4: the area of the failing file leads/);
+    expect(rule(3)).toMatch(/straight to a \*\*coder\*\* with a `fix`.*as in `\/execute-issue` section 4: the area of the failing file leads/);
   });
 
   it('finds the RFC by the Parent RFC line, and stays a draft with no gate', () => {
@@ -78,7 +78,7 @@ describe('/grill-rfc drafts', () => {
   });
 
   it('send what looks something up as the builder of the area, read only', () => {
-    expect(text).toMatch(/read-only agent .* sent as the builder of the area/);
+    expect(text).toMatch(/\*\*investigator\*\*, sent as the builder of the area/);
     expect(callsIn(read(GRILL)).map(({ command }) => command)).toContain('brief');
   });
 
@@ -92,8 +92,8 @@ describe('/grill-rfc drafts', () => {
 });
 
 describe('the size of the skills', () => {
-  // The words each skill had before #54 moved them onto the CLI: prose that a command holds does not come back. Lines only measure the wrapping.
-  it.each([[EXECUTE, 1993], [BABYSIT, 1440], [GRILL, 2805]])('%s has fewer than %i words', (file, before) => {
+  // The words each skill had before #54 moved them onto the CLI, and what #55 added for the investigator, after it cut what a command holds. Lines only measure the wrapping.
+  it.each([[EXECUTE, 2084], [BABYSIT, 1493], [GRILL, 2824]])('%s has fewer than %i words', (file, before) => {
     expect(read(file).split(/\s+/).filter(Boolean).length).toBeLessThan(before);
   });
 });

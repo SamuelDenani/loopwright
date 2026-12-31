@@ -22,7 +22,10 @@ const OPTIONAL = ['readFirst', 'area', 'model', 'modelReason'];
 export const CRITERION = objectOf({ id: line, action: line, effect: line, check: line });
 const BY_ROLE = {
   planner: {},
-  coder: { step: objectOf({ n: count, of: count, text: lines }), fix: lines },
+  coder: {
+    step: objectOf({ n: count, of: count, text: lines }), fix: lines,
+    finding: line, investigation: line, cause: objectOf({ at: line, what: line }),
+  },
   reviewer: { reviews: listOf(line, 1), diff: lines, scope: oneOf('step', 'branch') },
   investigator: { symptom: lines },
 };
@@ -95,6 +98,16 @@ function leadArea({ paths, area: wanted }, map, tracked) {
   return { errors: [], area: wanted, others: order.filter((id) => touched.has(id) && id !== wanted) };
 }
 
+/** A fix names its finding, and so does a cause: the ledger counts the fixes of one finding. */
+function causeProblems({ role, fix, finding, cause, investigation }) {
+  if (role !== 'coder') return [];
+  const why = [[fix, 'a fix names the finding it fixes'], [cause, 'a cause is the cause of a finding'], [investigation, 'an investigation is of a finding']].find(([field]) => field !== undefined)?.[1];
+  return [
+    ...(why !== undefined && finding === undefined ? [`brief.finding is missing: ${why}, one line that stays the same between rounds`] : []),
+    ...(cause !== undefined && investigation !== undefined ? ['brief: a coder brief carries investigation or cause, never both'] : []),
+  ];
+}
+
 /** The problems between fields that are fine alone. */
 function acrossFields(input, value, bad) {
   const ids = bad.includes('criteria') ? [] : value.criteria.map(({ id }) => id);
@@ -103,6 +116,7 @@ function acrossFields(input, value, bad) {
   const { model, modelReason } = input;
   return [
     ...(role === 'coder' && (input.step === undefined) === (input.fix === undefined) ? ['brief: a coder brief carries exactly one of step and fix'] : []),
+    ...causeProblems(input),
     ...(repeated.length > 0 ? [`brief.criteria: ${[...new Set(repeated)].join(', ')} is used twice`] : []),
     ...(step?.n > step?.of ? [`brief.step: n is ${step.n}, above of, which is ${step.of}`] : []),
     ...(model !== undefined && model !== MODELS[role] && modelReason === undefined
@@ -119,7 +133,7 @@ export function checkBrief(input, ctx) {
   const refuse = (errors) => ({ problems: errors.map((what) => ({ rule: 'brief', what })) });
   if (!isObject(input)) return refuse(['the brief must be a JSON object']);
   if (!ROLES.includes(input.role)) return refuse([`brief.role must be one of ${ROLES.join(', ')}`]);
-  const optional = input.role === 'coder' ? [...OPTIONAL, 'step', 'fix'] : OPTIONAL;
+  const optional = input.role === 'coder' ? [...OPTIONAL, 'step', 'fix', 'finding', 'investigation', 'cause'] : OPTIONAL;
   const { errors, value, bad } = objectOf(shapeOf(input.role, ctx, foldersOf(ctx.tracked)), optional)(input, 'brief');
   const lead = bad.includes('paths') ? { errors: [] } : leadArea(value, ctx.map, ctx.tracked);
   const all = [...errors, ...acrossFields(input, value, bad), ...lead.errors];

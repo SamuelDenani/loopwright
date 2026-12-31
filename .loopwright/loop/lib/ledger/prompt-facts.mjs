@@ -29,6 +29,17 @@ const doneBy = (state, ids) => ids.flatMap((id) => {
   return one?.fix ? [quote(`The fix that ${id} did:`, one.fix)] : [];
 });
 
+/** What an investigation that the fix names found: its cause, how it saw the failure, and what it ruled out. */
+function investigationBlock(state, event) {
+  const { id, returned: { answer } } = dispatchOf(state, event.investigation);
+  const pairs = (items, left, right) => items.map((one) => `${one[left]}: ${one[right]}`).join('\n');
+  return blocks(
+    quote(`The investigation ${id} found this cause. Fix it; if it proves wrong, stop and say so:`, `${answer.cause.at}: ${answer.cause.what}`),
+    quote('It reproduced the failure with:', pairs(answer.evidence, 'command', 'showed')),
+    quote('It ruled out:', pairs(answer.ruledOut, 'alternative', 'check')),
+  );
+}
+
 const rulingsOf = (state, task) => state.rulings.filter((one) => one.task === task.id || dispatchOf(state, one.dispatch)?.task === task.id);
 
 /**
@@ -40,9 +51,12 @@ export function factsOf(state, event) {
   const byRole = {
     coder: () => {
       const reviews = reviewsOf(state, task);
-      if (event.step) return lastChange(reviews, (one) => stepsOf(one, state.dispatches).includes(event.step.n)).map((one) => changesOf(one, `The last review of step ${event.step.n}`));
+      const investigated = event.investigation === undefined ? [] : [investigationBlock(state, event)];
       const areas = [...new Set(reviews.filter((one) => one.scope === 'branch').map((one) => one.area))];
-      return areas.flatMap((area) => lastChange(reviews, (one) => one.scope === 'branch' && one.area === area)).map((one) => changesOf(one, `The last branch review of ${one.area}`));
+      const asked = event.step
+        ? lastChange(reviews, (one) => stepsOf(one, state.dispatches).includes(event.step.n)).map((one) => changesOf(one, `The last review of step ${event.step.n}`))
+        : areas.flatMap((area) => lastChange(reviews, (one) => one.scope === 'branch' && one.area === area)).map((one) => changesOf(one, `The last branch review of ${one.area}`));
+      return [...investigated, ...asked];
     },
     reviewer: () => {
       if (event.scope === 'step') return doneBy(state, event.reviews ?? []);

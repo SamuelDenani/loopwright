@@ -7,7 +7,7 @@ import { trackedFiles } from './tracked.mjs';
 
 export const MAX_REST = 200;
 
-const AGENTS = ['area-mapper', 'boundary-reviewer', 'coder', 'persona-writer', 'planner', 'reviewer', 'set-reviewer', 'sub-issue-reviewer'];
+const AGENTS = ['area-mapper', 'boundary-reviewer', 'coder', 'investigator', 'persona-writer', 'planner', 'reviewer', 'set-reviewer', 'sub-issue-reviewer'];
 const SKILLS = ['babysit-pr', 'execute-issue', 'grill-rfc', 'onboard'];
 /** The files of `.claude` that the installer copies. A host may have agents and skills of its own beside them. */
 export const SHIPPED = [...AGENTS.map((name) => `.claude/agents/${name}.md`), ...SKILLS.map((name) => `.claude/skills/${name}/SKILL.md`)];

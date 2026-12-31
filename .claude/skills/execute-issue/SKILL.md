@@ -61,7 +61,7 @@ run `node .loopwright/scripts/local-gate.mjs` after each push, and say so in the
 node .loopwright/loop/cli.mjs status --rfc <RFC>
 ```
 
-What is merged or closed is finished and off the table. A task that `status`
+A task that `status`
 shows as anything but `waiting`, `merged` or `closed` may have merged or closed
 while nobody watched: ask, for each,
 `gh pr list --head <its branch> --state all --json number,state,mergeCommit` (`[]`
@@ -97,9 +97,9 @@ from the native edges.
 `base` is the branch that task PRs go into: the feature branch
 `feat/rfc-<RFC>-<slug>` with several tasks or an edge (made from the default
 branch and pushed, if absent), else the default branch, read with
-`git symbolic-ref --short refs/remotes/origin/HEAD` (without `origin/`), else
-`gh repo view --json defaultBranchRef`, else the one local branch, else ask the
-person. Never assume `main`.
+`git symbolic-ref --short refs/remotes/origin/HEAD` (without `origin/`), which
+the ledger reads too when `base` is left out, and refuses when there is none: ask
+the person. Never assume `main`.
 
 ```bash
 node .loopwright/loop/cli.mjs ledger tasks --rfc <RFC> --input <file>
@@ -143,7 +143,8 @@ with `Closes #<RFC>`, a draft until every sub-issue is merged.
 ## 4. A dispatch
 
 Every agent is opened so, in the task's worktree. The brief is JSON (a
-coder has `step` or `fix`, a reviewer `reviews`, `diff` and `scope`):
+coder has `step` or `fix`, a reviewer `reviews`, `diff` and `scope`, an
+investigator `symptom`):
 
 ```json
 { "role": "coder", "task": 61, "title": "...", "step": { "n": 1, "of": 3, "text": "..." },
@@ -158,8 +159,12 @@ node .loopwright/loop/cli.mjs ledger dispatch --rfc <RFC> --input <brief file>
 
 - Exit 1: fix the brief as the lines say, and run it again.
 - Exit 0: it prints `id`, `prompt`, `model` and `label`. Open the generic agent of
-  the role (`planner`, `coder` or `reviewer`) with the text of the prompt file,
+  the role (`planner`, `coder`, `investigator` or `reviewer`) with the text of the prompt file,
   whole, as its prompt, that `model`, and that `label` as its description.
+- A coder's `finding` (needed with `fix`, and with `step` when the round fixes
+  one) is one line that stays the same between rounds. Its cause goes in
+  `investigation`, the id of an investigation of this task that came back `done`:
+  the prompt carries what it found. A plain cause goes in `cause`, never both.
 - Work that is open or finished is refused until `--reason <why>`: give one only
   when its agent is gone, or a review or the person asks for it again.
 
@@ -212,7 +217,9 @@ For each step of the plan, in order:
 3. Dispatch the **reviewer** with `scope: step`, `reviews` the coder's id and
    `diff` the range (`git diff <noted commit>..HEAD`).
 4. A failed check, or a blocker or major finding, is a round. Dispatch a coder with the same `step`,
-   whose `text` has your failed check, and then a review of the fix. Five at most; from the fourth the coder
+   whose `text` has your failed check, and then a review of the fix. If the cause is
+   unknown, an **investigator** goes first, and always before a second fix of the same
+   finding; a failure that names its own cause (an error with its line) goes straight on. Five at most; from the fourth the coder
    is fresh and more capable (`model` with `modelReason`). At the cap, rule on each
    open finding: park it, or, if it shows a defect in the plan, rule on the
    correction and carry it into the next step. A minor finding is ruled deferred.
@@ -221,7 +228,7 @@ For each step of the plan, in order:
 
 With a gate, run
 `node .loopwright/scripts/run-report.mjs --all && node .loopwright/scripts/quality-gate.mjs`
-and fix with a `fix` coder until it is green. With none, `commands` says so.
+and fix with a `fix` coder as in section 7 until it is green. With none, `commands` says so.
 
 ```bash
 node .loopwright/loop/cli.mjs paths --rfc <RFC> --task <N> --diff
@@ -238,7 +245,7 @@ node .loopwright/loop/cli.mjs ready --rfc <RFC> --task <N>
   `diff` as `git diff <base>...HEAD`, `reviews` the ids of the task's coder
   dispatches that came back done, and the paths of that area in the diff.
   Together they answer every criterion: give each its part.
-- Findings: ONE coder dispatch for the whole list (its prompt carries them), the
+- Findings: ONE coder dispatch for the whole list (`finding` names it), the
   gate again, the reviews again. Five rounds at most, as in section 7: at the cap
   the PR stays a draft and the person gets the open findings. `ready` at exit 0
   ends this section.

@@ -56,7 +56,7 @@ describe('a field that may have lines', () => {
 
   it.each([
     ['step.text', 'coder', { step: { n: 1, of: 2, text: HOSTILE } }],
-    ['fix', 'coder', { step: undefined, fix: HOSTILE }],
+    ['fix', 'coder', { step: undefined, fix: HOSTILE, finding: 'The gate is red' }],
     ['symptom', 'investigator', { symptom: HOSTILE }],
     ['diff', 'reviewer', { diff: HOSTILE }],
   ])('is printed as a quote in %s, so that no heading or fence in it is a part of the prompt', (_, role, extra) => {

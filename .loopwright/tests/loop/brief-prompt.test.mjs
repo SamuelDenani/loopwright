@@ -51,7 +51,7 @@ describe('the prompt of each role', () => {
   });
 
   it('has the fix of a coder in place of a step, and the branch scope of a reviewer', () => {
-    const fix = promptFor('coder', { step: undefined, fix: 'The gate is red in src/checkout/place.ts.' });
+    const fix = promptFor('coder', { step: undefined, fix: 'The gate is red in src/checkout/place.ts.', finding: 'The gate is red' });
     expect(outOfOrder(fix, ['Task #61', 'Fix:', '> The gate is red in src/checkout/place.ts.', 'Paths:'])).toEqual([]);
     expect(fix).not.toContain('Step 2 of 3');
     expect(promptFor('reviewer', { scope: 'branch' })).toContain('\nScope: branch, the whole branch against every criterion.\n');

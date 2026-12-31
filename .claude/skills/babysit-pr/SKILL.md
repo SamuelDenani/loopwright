@@ -72,10 +72,14 @@ the top of its issue. If that RFC has no ledger, section 2 of
 3. **Quality gate red** → every blocker is listed with `file:line` in the sticky
    PR comment and the `quality-reports-*` artifact (CI verdict), or in
    `.loopwright/reports/quality-gate.json` (local; run
-   `node .loopwright/scripts/local-gate.mjs` if it is gone). Check out the branch
-   and dispatch a **coder** with a `fix` per blocker (or one for related blockers),
-   as in `/execute-issue` section 4: the area of the failing file leads. Verify
-   locally with
+   `node .loopwright/scripts/local-gate.mjs` if it is gone). Check out the branch.
+   A blocker that names its own cause (a lint or type error with its line) goes
+   straight to a **coder** with a `fix` per blocker (or one for related blockers),
+   as in `/execute-issue` section 4: the area of the failing file leads. One whose
+   cause is unknown goes to an **investigator** first, and the coder names it in
+   `investigation`. Before a second fix of the same finding, always an
+   **investigator**. The `finding` of a fix is one line that stays the same between
+   rounds: the test's name, or the gate's metric and file. Verify locally with
    `node .loopwright/scripts/run-report.mjs --all && node .loopwright/scripts/quality-gate.mjs`,
    push. Never "fix" a blocker with one of the seven acts that buy a green build
    (`node .loopwright/loop/cli.mjs shortcuts` lists them, and the spellings that
@@ -85,12 +89,10 @@ the top of its issue. If that RFC has no ledger, section 2 of
    justify it in the description.
 4. **Draft PR, with the gate green or no gate** → with a gate, promote it only with both: the gate green
    on the head, **and** `node .loopwright/loop/cli.mjs ready --rfc <RFC> --task <task>`
-   at exit 0, run in the worktree of the task with the head checked out. A green
-   gate with `ready` refused leaves the PR a draft, and so does a task that is
-   not registered. Each `REFUSED ready:` line is a thing to do: the review that is
-   missing is dispatched as in section 8 of `/execute-issue`, and the fix of what
-   a review asked for as in rule 3. Then
-   `gh pr ready <N>`.
+   at exit 0, run in the worktree of the task with the head checked out. A task that
+   is not registered stays a draft. A review that a `REFUSED ready:` line asks for
+   is dispatched as in section 8 of `/execute-issue`, and the fix of what a review
+   asked for as in rule 3. Then `gh pr ready <N>`.
    With the Claude review turned on, this starts the `claude-review` check
    and rule 2 waits for it; skipped or absent on a ready PR, it is off.
    - **The body.** `node .loopwright/loop/cli.mjs pr-body --rfc <RFC> --task <task>`

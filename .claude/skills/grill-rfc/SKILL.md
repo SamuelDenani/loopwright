@@ -80,11 +80,13 @@ upstream library, existing issues), dispatch a sub-agent to find it. Don't block
 on it: only the questions downstream of it wait for the report. The _decisions_
 are the user's — put each to them and wait.
 
-A question about the code goes to a read-only agent (no write tools) sent as the
-builder of the area it is about (the areas are in `.loopwright/map.yml`). Write
-the brief as JSON, every field needed (`symptom` is the question, the one
-criterion says what the answer must show), and open the agent with the prompt that
-this prints; `cause` in its answer holds where the fact is and what it is:
+A question about the code goes to the **investigator**, sent as the builder of the
+area it is about (the areas are in `.loopwright/map.yml`). Write the brief as
+JSON, every field needed (`symptom` is the question, the one criterion says what
+the answer must show), and open the agent with the prompt that this prints.
+`cause` in its answer holds where the fact is and what it is, `reproduced` is that
+you saw it, `ruledOut` the other place that you checked; a fact that cannot be
+found comes back `blocked`:
 
 ```json
 { "role": "investigator", "task": 33, "title": "...", "symptom": "...",
