@@ -10,7 +10,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isMain } from './lib/is-main.mjs';
 import { HOST_ROOT } from './lib/paths.mjs';
 
 const HOOKS = '.githooks';
@@ -53,4 +53,4 @@ export function wireHooks() {
   console.log(`loopwright: hooks are on (core.hooksPath -> ${HOOKS}).`);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) wireHooks();
+if (isMain(import.meta.url)) wireHooks();
