@@ -107,6 +107,14 @@ describe('hooks the project already has', { timeout: 60_000 }, () => {
     expect(output).toContain('.githooks/pre-push "$@"');
   });
 
+  it('says nothing when the project already calls the loopwright hook', () => {
+    mkdirSync(join(clone, '.husky/_'), { recursive: true });
+    writeFileSync(join(clone, '.husky/pre-push'), '.githooks/pre-push "$@"\n');
+    git('config', 'core.hooksPath', '.husky/_');
+    expect(install().output).not.toMatch(/not active/);
+    expect(hooksPath()).toBe('.husky/_');
+  });
+
   it('does not switch off a hook that lives in .git/hooks', () => {
     writeFileSync(join(clone, '.git/hooks/pre-push'), '#!/bin/sh\n');
     const { status, output } = install();
