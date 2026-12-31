@@ -29,18 +29,24 @@ function parse(argv) {
   }
 }
 
-// The worktree: a linked one, on the branch of the task, with no other worker in it (two reviewers may share one).
+// The workers that keep this one out of the worktree: one role at a time, except reviewers.
+function rivalsOf(state, dispatch, cwd) {
+  return Object.entries(state.workers)
+    .filter(([other, one]) => other !== dispatch.id && OPEN_STATES.includes(one.state) && one.cwd === cwd)
+    .filter(([other]) => {
+      const rival = dispatchOf(state, other);
+      return rival && isOpen(rival) && !(dispatch.role === 'reviewer' && rival.role === 'reviewer');
+    })
+    .map(([other]) => `${other} is open in this worktree: one role at a time, except reviewers`);
+}
+
+// The worktree: a linked one, on the branch of the task, with no other worker in it.
 function worktreeProblems(state, dispatch, root, cwd) {
   const [dir, common] = (git(root, ['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir']) ?? '').split('\n');
   const found = [];
   if (!common || dir === common) found.push('this is not a linked worktree: open the worker in the worktree of its task, never in the main checkout');
   if (!(git(root, ['branch', '--show-current']) ?? '').startsWith(`task/${dispatch.task}-`)) found.push(`this worktree is not on a branch of ${shown(dispatch.task)} (task/${dispatch.task}-...)`);
-  for (const [other, one] of Object.entries(state.workers)) {
-    const rival = dispatchOf(state, other);
-    const both = dispatch.role === 'reviewer' && rival?.role === 'reviewer';
-    if (other !== dispatch.id && OPEN_STATES.includes(one.state) && one.cwd === cwd && rival && isOpen(rival) && !both) found.push(`${other} is open in this worktree: one role at a time, except reviewers`);
-  }
-  return found;
+  return [...found, ...rivalsOf(state, dispatch, cwd)];
 }
 
 function problemsOf(state, id, ctx, cwd) {

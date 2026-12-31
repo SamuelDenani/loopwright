@@ -23,6 +23,9 @@ describe('loop worker open, a coder (A1)', () => {
     expect(starts(shop).flat().filter((arg) => ['--force', '--shared-cwd', '--mode', '--wait'].includes(arg))).toEqual([]);
   });
 
+});
+
+describe('what loop worker open writes and says', () => {
   it('writes the settings of Claude Code, the prompt with the way to hand it in, and dispatch.json', async () => {
     const shop = await workerShop();
     await open(shop);
