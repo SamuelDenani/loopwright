@@ -129,8 +129,7 @@ describe('the fake agentop, when session claude does not start as it should', ()
     fake.set({ claude: 'hang', hangMs: 60_000 });
     const child = spawn('agentop', CLAUDE, { env: fake.env, stdio: 'ignore' });
     for (let waited = 0; fake.rows().length === 0 && waited < 20_000; waited += 25) await sleep(25);
-    expect(fake.rows()).toHaveLength(1);
-    expect(child.exitCode).toBe(null);
+    expect([fake.rows().length, child.exitCode]).toEqual([1, null]);
     expect(agentop('session', 'list', '--json').status).toBe(0);
     child.kill('SIGKILL');
   });
