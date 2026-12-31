@@ -6,6 +6,7 @@ import { findAgentistics } from '../lib/agentistics.mjs';
 import { readSettings, resolveSettings, sourceLabel } from '../lib/settings.mjs';
 
 export const summary = 'Say which tracker is in use, and which setting decided';
+export const spec = { positionals: [], options: { tracker: {} } };
 
 const HINT = `The Agentistics board is available on this machine. To track RFCs there, put this in ~/.loopwright/config.yml:
 

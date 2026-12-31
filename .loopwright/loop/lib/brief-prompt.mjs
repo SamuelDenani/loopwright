@@ -1,6 +1,7 @@
 /** The text of a dispatch: the persona, then what is true beyond its area, then the brief and the shape to answer in. */
 import { BREAKS, oneLine } from './fields.mjs';
 import { answerShape } from './outcome.mjs';
+import { shown } from './ledger/ids.mjs';
 
 // What a role is, and what its paths are for. Only a coder writes.
 const ROLE_LINE = {
@@ -70,7 +71,7 @@ function briefLines(brief, name) {
   const { role, task, title, paths, readFirst, criteria, outside, done } = brief;
   return blocks(
     [ROLE_LINE[role]],
-    [`Task #${task}: ${title}`],
+    [`Task ${shown(task)}: ${title}`],
     ...workLines(brief),
     role === 'coder' ? [`Commit as ${name}: git -c author.name="loopwright/${name}" commit. The e-mail stays the person's own.`] : [],
     [PATHS[role], ...list(paths)],

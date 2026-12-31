@@ -2,6 +2,7 @@
 import { oneLine } from '../fields.mjs';
 import { findingsOf } from './cause.mjs';
 import { roundsText } from './rounds.mjs';
+import { shown } from './ids.mjs';
 
 const WHAT = { branch: 'branch review', fix: 'fix', planner: 'the plan' };
 
@@ -39,7 +40,7 @@ export function ago(since, now) {
 }
 
 const ending = ({ status, waitsOn, closedBlockers, merged, closed }) => {
-  if (status === 'waiting' && waitsOn.length > 0) return ` on ${waitsOn.map((id) => `#${id}${closedBlockers.includes(id) ? ' (closed, not merged)' : ''}`).join(', ')}`;
+  if (status === 'waiting' && waitsOn.length > 0) return ` on ${waitsOn.map((id) => `${shown(id)}${closedBlockers.includes(id) ? ' (closed, not merged)' : ''}`).join(', ')}`;
   if (merged) return ` (PR ${merged.pr})`;
   return closed ? ` (${closed.why})` : '';
 };
@@ -59,7 +60,7 @@ const findingLine = ({ line, dispatches }) => `  finding "${line}": ${dispatches
 
 function taskLines(task, now) {
   return [
-    `#${task.id} ${task.title ?? '(no tasks line has it)'}: ${task.status}${ending(task)}`,
+    `${shown(task.id)} ${task.title ?? '(no tasks line has it)'}: ${task.status}${ending(task)}`,
     ...task.open.flatMap((one) => [`  ${one.dispatch} ${one.label}: ${one.work}, ${one.model}, since ${one.since} (${ago(one.since, now)})`, `    prompt: ${one.prompt}`]),
     ...(task.stopped ? [`  stopped after ${task.stopped}`] : []),
     ...task.findings.map(findingLine),
@@ -71,16 +72,16 @@ function taskLines(task, now) {
 }
 
 const section = (title, items) => (items.length > 0 ? ['', `${title}:`, ...items.map((item) => `  ${inside(item, '    ')}`)] : []);
-const aboutRuling = ({ task, dispatch }) => (task === undefined ? (dispatch === undefined ? '' : `${dispatch} `) : `#${task} `);
+const aboutRuling = ({ task, dispatch }) => (task === undefined ? (dispatch === undefined ? '' : `${dispatch} `) : `${shown(task)} `);
 
 export function render(view, now) {
   const base = view.base === null ? '' : ` · base ${view.base}`;
   return [
     `RFC ${view.rfc} · ${plural(view.tasks.length, 'task')}${base}`,
     ...view.tasks.flatMap((task) => taskLines(task, now)),
-    ...section('Waits on the person', view.waitingOnPerson.map(({ task, dispatch, outcome, text }) => `#${task} ${dispatch} ${outcome}: ${text}`)),
+    ...section('Waits on the person', view.waitingOnPerson.map(({ task, dispatch, outcome, text }) => `${shown(task)} ${dispatch} ${outcome}: ${text}`)),
     ...section('Rulings', view.rulings.map((one) => `${aboutRuling(one)}${one.question} ${one.decision} (${one.by}; if wrong: ${one.costIfWrong})`)),
-    ...section('Forced', view.forces.map(({ task, over, said }) => `#${task} over #${over}: ${said}`)),
+    ...section('Forced', view.forces.map(({ task, over, said }) => `${shown(task)} over ${shown(over)}: ${said}`)),
     ...(view.torn.length > 0 ? ['', `Torn lines: ${view.torn.map(({ line }) => line).join(', ')}`] : []),
   ].join('\n');
 }

@@ -18,7 +18,7 @@ describe('tracker show on GitHub issues', () => {
 
   it('A1: an RFC with three tasks, one closed, one blocked, in the shape of the contract', async () => {
     const tasks = [
-      issue(11),
+      issue(11, { labels: [label('task'), label('ops')] }),
       issue(12, { state: 'closed', state_reason: 'completed' }),
       issue(13, { issue_dependencies_summary: { total_blocked_by: 2 } }),
     ];
@@ -33,9 +33,9 @@ describe('tracker show on GitHub issues', () => {
       ref: '10', tracker: 'github', kind: 'rfc', title: 'Issue 10', state: 'open', url: 'https://github.com/o/r/issues/10',
       labels: ['rfc'], parent: null, blockedBy: [],
       tasks: [
-        { ref: '11', title: 'Issue 11', state: 'open', blockedBy: [] },
-        { ref: '12', title: 'Issue 12', state: 'done', blockedBy: [] },
-        { ref: '13', title: 'Issue 13', state: 'open', blockedBy: [{ ref: '11', state: 'open' }, { ref: 'o2/r2#5', state: 'abandoned' }] },
+        { ref: '11', title: 'Issue 11', state: 'open', labels: ['task', 'ops'], blockedBy: [] },
+        { ref: '12', title: 'Issue 12', state: 'done', labels: [], blockedBy: [] },
+        { ref: '13', title: 'Issue 13', state: 'open', labels: [], blockedBy: [{ ref: '11', state: 'open' }, { ref: 'o2/r2#5', state: 'abandoned' }] },
       ],
     });
     expect(calls.map((call) => call.path)).not.toContain('issues/10/parent');

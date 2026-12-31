@@ -3,6 +3,7 @@ import { assemble, ground } from '../dispatch-prompt.mjs';
 import { line } from '../fields.mjs';
 import { parseJson, readInput } from '../onboard-io.mjs';
 import { checkDispatch, checkWork } from './check-dispatch.mjs';
+import { readTask } from './ids.mjs';
 import { problem } from './checks.mjs';
 import { headOf } from './git.mjs';
 import { twinOf } from './keys.mjs';
@@ -24,7 +25,7 @@ const texts = (value) => (Array.isArray(value) ? value.filter((one) => typeof on
 /** What the ledger can say about a brief that is not whole: its task, its criteria and what it reviews, from what it says. */
 function partial(input, id) {
   const criteria = Array.isArray(input.criteria) ? input.criteria.map((one) => one?.id) : [];
-  return { type: 'dispatch', id, task: input.task, criteria: texts(criteria), reviews: texts(input.reviews) };
+  return { type: 'dispatch', id, task: readTask(input.task), criteria: texts(criteria), reviews: texts(input.reviews) };
 }
 
 /** The problems of the brief and, beside them, those of the ledger that do not need the rest of the brief. */
@@ -32,7 +33,7 @@ function bothKinds(parsed, problems) {
   const input = parsed.value;
   return {
     decide(state) {
-      const own = input !== null && typeof input === 'object' && Number.isInteger(input.task) ? checkWork(state, partial(input, state.next)) : [];
+      const own = input !== null && typeof input === 'object' && readTask(input.task) !== undefined ? checkWork(state, partial(input, state.next)) : [];
       return fail([...problems, ...own]);
     },
   };

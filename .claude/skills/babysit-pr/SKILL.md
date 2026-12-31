@@ -10,7 +10,15 @@ task PRs. Each invocation is one tick: for **each listed PR**, read its state an
 apply the rule table once, then report and (under `/loop`) schedule the next tick
 for the soonest thing you wait on; CI takes minutes, so never poll every 60s. A PR
 that reaches a terminal rule (1 or 7) leaves the list; the loop stops when it is
-empty.
+empty. At the start, tell the person the line that says which tracker is in use:
+`node .loopwright/tracker/cli.mjs which`. A `tracker` command exits 3 when the
+tracker could not be asked: `which` and `text` say what they printed and stop;
+`renew`, `release` and `reconcile` say it once, and the tick goes on (the audit
+lines still reach the person); `comment`, `block`, `pr` and `finish` say "queued"
+and exit 0: go on. `<N>` is a `ref` of the tracker; `#<N>` is `#61` for a whole
+number, else the `ref` as it is. With `docs/rfcs/` holding the RFC's text, this
+checkout is on the RFC's feature branch, up to date with origin (`text` says so
+at exit 1 otherwise).
 
 ## Read the state
 
@@ -47,10 +55,14 @@ node -p "JSON.parse(fs.readFileSync('.loopwright/config.json')).verdict?.ci ?? '
 Never write either status by hand or push with `--no-verify`: a verdict nobody
 computed is a green build that was bought.
 
-A PR is a task's when its body has `Part of #<N>` **or** its branch is
-`task/<N>-...`: `<N>` is the task, and its RFC is the `Parent RFC: #<N>` line at
-the top of its issue. If that RFC has no ledger, section 2 of
-`/execute-issue` registers it first. Any other PR has none.
+A PR is a task's when its branch is `task/<N>-...` or its body has the line that
+`node .loopwright/tracker/cli.mjs trailer <N> --base <base>` prints for its base:
+`<N>` is the task, and its RFC is the `Parent RFC:` line that
+`node .loopwright/tracker/cli.mjs text <N>` prints, registered first by section 2 of
+`/execute-issue` if it has no ledger. A PR on `feat/rfc-<RFC>-...` is the RFC's own
+PR, no task's. Any other PR has none. On each tick,
+`node .loopwright/tracker/cli.mjs renew <RFC>` for the RFC of a task's PR, as in
+section 4 of `/execute-issue`.
 
 ## Act — first matching rule wins
 
@@ -60,10 +72,10 @@ the top of its issue. If that RFC has no ledger, section 2 of
      with `{ "task", "pr", "commit", "files" }`: the commit is in
      `gh pr view <pr> --json mergeCommit`, and `files` are the names of the PR, from
      `gh api repos/{owner}/{repo}/pulls/<pr>/files --paginate --jq '.[] | .filename, (.previous_filename // empty)'`
-     (`gh pr view --json files` stops at 100 files and has no old name of a rename). Into a feature branch, close the task
-     issue too, since closing keywords only fire on the default branch:
-     `gh issue close <task> -c "done in #<pr>, merged into <feature-branch>"`.
-     The coordinator session then runs `/execute-issue <RFC>` for the next wave:
+     (`gh pr view --json files` stops at 100 files and has no old name of a rename).
+     Then always `node .loopwright/tracker/cli.mjs finish <task> --pr <pr>`: it says "already closed" where a closing keyword did it.
+     The PR of a feature branch merged into the default branch: `finish <RFC> --pr <pr>`, then
+     `node .loopwright/tracker/cli.mjs release <RFC>`. The coordinator session then runs `/execute-issue <RFC>` for the next wave:
      this tick, if it is that session, else the report says so.
    - **Closed, not merged**: read what waits for it first (the tasks whose
      `waitsOn` has it, in `node .loopwright/loop/cli.mjs status --rfc <RFC> --json`),
@@ -72,7 +84,7 @@ the top of its issue. If that RFC has no ledger, section 2 of
      start until the person answers, with words that `ledger force` records.
    - **The last task of its RFC** (`status --rfc <RFC> --json` shows every task
      merged or closed): run `node .loopwright/loop/cli.mjs audit --rfc <RFC>` once
-     and put its lines in the report to the person. It never blocks, and nothing in
+     and put its lines in the report to the person, with those of `node .loopwright/tracker/cli.mjs reconcile <RFC>`, run once. It never blocks, and nothing in
      it is fixed here.
 2. **Checks still running** → no action; wait about one CI duration.
 3. **Quality gate red** → every blocker is listed with `file:line` in the sticky
@@ -98,14 +110,14 @@ the top of its issue. If that RFC has no ledger, section 2 of
    at exit 0, run in the worktree of the task with the head checked out. A task that
    is not registered stays a draft. A review that a `REFUSED ready:` line asks for
    is dispatched as in section 8 of `/execute-issue`, and the fix of what a review
-   asked for as in rule 3. Then `gh pr ready <N>`.
+   asked for as in rule 3. Then `gh pr ready <N>`, and `node .loopwright/tracker/cli.mjs pr <task> --url <url> --state ready`.
    With the Claude review turned on, this starts the `claude-review` check
    and rule 2 waits for it; skipped or absent on a ready PR, it is off.
    - **The body.** `node .loopwright/loop/cli.mjs pr-body --rfc <RFC> --task <task>`
      prints the criteria, the rulings and what was not checked between
      `<!-- loop pr-body -->` and `<!-- /loop pr-body -->`. Put that block in the
      PR body in place of an earlier one, or at the end. Never replace the rest of
-     the body, `Part of #<N>` above all. With no such block in the output (a task
+     the body, the line of `trailer` above all. With no such block in the output (a task
      that is not registered), paste nothing.
    - **No gate** (`node .loopwright/loop/cli.mjs commands` says this repo has
      none): there is no verdict, so rules 3 and 7 do not apply and the PR stays a

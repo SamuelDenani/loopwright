@@ -24,9 +24,9 @@ describe('show on the board', () => {
       ref: rfc, tracker: 'agentask', kind: 'rfc', title: 'o/r: My RFC', state: 'open', url: `${board.fake.url}/tasks/${rfc}`,
       labels: ['rfc'], parent: null, blockedBy: [],
       tasks: [
-        { ref: landing, title: 'Land on main', state: 'open', blockedBy: [{ ref: first, state: 'in_review' }, { ref: second, state: 'open' }], landing: true },
-        { ref: first, title: 'First', state: 'in_review', blockedBy: [] },
-        { ref: second, title: 'Second', state: 'open', blockedBy: [{ ref: first, state: 'in_review' }] },
+        { ref: landing, title: 'Land on main', state: 'open', labels: [], blockedBy: [{ ref: first, state: 'in_review' }, { ref: second, state: 'open' }], landing: true },
+        { ref: first, title: 'First', state: 'in_review', labels: ['ops'], blockedBy: [] },
+        { ref: second, title: 'Second', state: 'open', labels: [], blockedBy: [{ ref: first, state: 'in_review' }] },
       ],
     });
   });

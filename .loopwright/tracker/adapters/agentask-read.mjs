@@ -22,7 +22,8 @@ async function entry(piece, { pieces, stateOf, folder }) {
     if (blocker) blockedBy.push({ ref: id, state: (await stateOf(blocker.status)).state });
   }
   const landing = folder?.index.landing === piece.id;
-  return { ref: piece.id, title: piece.title, ...(await stateOf(piece.status)), blockedBy, ...(landing ? { landing: true } : {}) };
+  const labels = folder?.index.tasks.find((task) => task.ref === piece.id)?.labels ?? [];
+  return { ref: piece.id, title: piece.title, ...(await stateOf(piece.status)), labels, blockedBy, ...(landing ? { landing: true } : {}) };
 }
 
 export async function showCard(board, ctx, url, ref) {

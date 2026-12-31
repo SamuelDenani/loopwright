@@ -10,6 +10,7 @@ import { defaultBranch, headOf, isBranch } from './git.mjs';
 import { dispatchOf } from './keys.mjs';
 import { readReturn } from './answer.mjs';
 import { settlesProblems } from './settles.mjs';
+import { shown } from './ids.mjs';
 
 const problemsOf = (rule, errors) => ({ problems: errors.map((what) => problem(rule, what)) });
 const checked = (state, event) => {
@@ -34,7 +35,7 @@ function ruling(args, ctx) {
     if (settling.length > 0) return problemsOf('ruling', settling);
     const open = made.event && value.dispatch === undefined && value.task !== undefined ? state.tasks[value.task].asks.map(({ dispatch }) => dispatch) : [];
     if (open.length === 0) return made;
-    return { ...made, notes: [`NOTE ruling: task #${value.task} has an open question at ${open.join(', ')}, and this ruling names only the task, so it stays open: name "dispatch": "${open[0]}" to end it`] };
+    return { ...made, notes: [`NOTE ruling: task ${shown(value.task)} has an open question at ${open.join(', ')}, and this ruling names only the task, so it stays open: name "dispatch": "${open[0]}" to end it`] };
   });
 }
 
@@ -43,7 +44,7 @@ function force(args, ctx) {
   return withBody('force', args, ctx, (state, value) => {
     const made = checked(state, { type: 'force', at: ctx.now.toISOString(), ...value });
     if (!made.event || state.tasks[value.over]?.registered) return made;
-    return { ...made, notes: [`NOTE force: task #${value.over} is not registered in this RFC. It counts only if it is a task of another RFC of this repo.`] };
+    return { ...made, notes: [`NOTE force: task ${shown(value.over)} is not registered in this RFC. It counts only if it is a task of another RFC of this repo.`] };
   });
 }
 

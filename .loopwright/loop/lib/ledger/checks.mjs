@@ -3,11 +3,12 @@ import { checkDispatch } from './check-dispatch.mjs';
 import { checkTasks } from './check-tasks.mjs';
 import { answeredProblems } from './criteria.mjs';
 import { dispatchOf } from './keys.mjs';
+import { shown } from './ids.mjs';
 
 export const problem = (rule, what) => ({ rule, what });
 
 const says = (rule) => (what) => problem(rule, what);
-const registered = (state, id, say) => (state.tasks[id]?.registered ? [] : [say(`task #${id} is not registered`)]);
+const registered = (state, id, say) => (state.tasks[id]?.registered ? [] : [say(`task ${shown(id)} is not registered`)]);
 const ended = (state, id) => (state.tasks[id]?.merged ? 'merged' : state.tasks[id]?.closed ? 'closed' : null);
 
 function checkReturn(state, { dispatch: id, answer }) {
@@ -25,7 +26,7 @@ function checkRuling(state, { task, dispatch: id }) {
   return [
     ...(task === undefined ? [] : registered(state, task, say)),
     ...(id !== undefined && dispatch === undefined ? [say(`there is no dispatch ${id}`)] : []),
-    ...(dispatch !== undefined && task !== undefined && dispatch.task !== task ? [say(`${id} is a dispatch of task #${dispatch.task}, and the ruling names task #${task}`)] : []),
+    ...(dispatch !== undefined && task !== undefined && dispatch.task !== task ? [say(`${id} is a dispatch of task ${shown(dispatch.task)}, and the ruling names task ${shown(task)}`)] : []),
   ];
 }
 
@@ -39,7 +40,7 @@ function checkForce(state, { task, over }) {
 const checkEnd = (type) => (state, { task }) => {
   const say = says(type);
   const found = registered(state, task, say);
-  return found.length > 0 || !ended(state, task) ? found : [say(`task #${task} is ${ended(state, task)} already`)];
+  return found.length > 0 || !ended(state, task) ? found : [say(`task ${shown(task)} is ${ended(state, task)} already`)];
 };
 
 const CHECKS = { tasks: checkTasks, dispatch: checkDispatch, return: checkReturn, ruling: checkRuling, force: checkForce, merged: checkEnd('merged'), closed: checkEnd('closed') };

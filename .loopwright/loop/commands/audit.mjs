@@ -2,6 +2,7 @@
 import { existsSync } from 'node:fs';
 import { addsUp, rfcItems } from '../lib/audit/rfc.mjs';
 import { mapItems } from '../lib/audit/map.mjs';
+import { readRfc } from '../lib/ledger/ids.mjs';
 import { readLedger } from '../lib/ledger/record.mjs';
 import { place } from '../lib/ledger/place.mjs';
 import { readMap } from '../lib/map.mjs';
@@ -29,7 +30,7 @@ function render(items, holds) {
 function argumentsOf(argv) {
   const { rest, value } = takeFlag(argv, '--rfc');
   const asked = argv.includes('--rfc');
-  return rest.length > 0 || (asked && !/^[1-9]\d*$/.test(value ?? '')) ? null : { asked, rfc: asked ? Number(value) : undefined };
+  return rest.length > 0 || (asked && readRfc(value) === undefined) ? null : { asked, rfc: asked ? readRfc(value) : undefined };
 }
 
 export function run(argv, ctx) {
