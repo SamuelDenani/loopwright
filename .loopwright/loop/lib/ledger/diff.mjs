@@ -1,0 +1,38 @@
+/** The files that a branch changed, as the real diff says it, for the commands that must not trust a brief's list of paths. */
+import { git } from './git.mjs';
+
+const exists = (root, name) => git(root, ['rev-parse', '--verify', '-q', `${name}^{commit}`]) !== null;
+
+/** `origin/<base>` when there is one: a worktree may have only that, and the local copy may be old. */
+function refOf(root, base) {
+  const ref = [`origin/${base}`, base].find((name) => exists(root, name));
+  if (ref === undefined) throw new Error(`the base "${base}" is not a branch of this repo, here or on origin`);
+  return ref;
+}
+
+const fields = (text) => (text ?? '').split('\0').filter(Boolean);
+
+/** Reads `git diff --name-status -z`: a status, then one name, or two for a rename or a copy. */
+function namesIn(tokens) {
+  const names = [];
+  for (let at = 0; at < tokens.length;) {
+    const pair = /^[RC]/.test(tokens[at]);
+    names.push(...tokens.slice(at + 1, at + (pair ? 3 : 2)));
+    at += pair ? 3 : 2;
+  }
+  return names;
+}
+
+/**
+ * The paths that differ between the merge base with `base` and the folder now, sorted: committed
+ * or not, and a rename gives both names. A file that git does not know yet counts too.
+ */
+export function changedFiles(root, base) {
+  const ref = refOf(root, base);
+  const mergeBase = git(root, ['merge-base', 'HEAD', ref]);
+  if (mergeBase === null) throw new Error(`HEAD and ${ref} have no commit in common`);
+  const changed = git(root, ['diff', '--name-status', '-M', '-z', mergeBase]);
+  const unknown = git(root, ['ls-files', '-z', '--others', '--exclude-standard']);
+  if (changed === null || unknown === null) throw new Error(`git could not tell what changed since ${ref}`);
+  return [...new Set([...namesIn(fields(changed)), ...fields(unknown)])].sort();
+}
