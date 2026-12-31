@@ -13,7 +13,7 @@ tracker:
   provider: agentask
 ```
 
-The board is expected at `http://localhost:47291`. If yours is elsewhere, add `agentask:` with a `url:` under `tracker:`. To pin a repo to the board for everyone who clones it, put this in `.loopwright/config.json` instead:
+The board is expected at http://localhost:47291. If yours is elsewhere, add `agentask:` with a `url:` under `tracker:`. To pin a repo to the board for everyone who clones it, put this in `.loopwright/config.json` instead:
 
 ```json
 { "tracker": { "provider": "agentask" } }
@@ -21,7 +21,7 @@ The board is expected at `http://localhost:47291`. If yours is elsewhere, add `a
 
 - **Who wins.** The `--tracker` flag, then the project file, then the user file, then `github`. The flag exists on the commands that take no reference: `which`, `check` and `create-rfc`.
 - **A reference decides for itself.** `12` or `#12` is a GitHub issue. `t-...` is an RFC and `s-...` is a task on the board. So the setting is only read when an RFC is created.
-- **Keys.** The user file takes `tracker.provider`, `tracker.agentask.url` and `workers.provider`. The project file takes `tracker.provider` only. Any other key is refused with its name, and none of them can change what the gate demands (P7). `workers.provider` chooses where the loop's specialists run. Its page comes with worker mode (#70).
+- **Keys.** The user file takes `tracker.provider`, `tracker.agentask.url` and `workers.provider`, and refuses any other key by name. The project file takes `tracker.provider` only: any other `tracker` key and any `workers` key is refused, and the rest of that file belongs to the gate. None of these keys can change what the gate demands (P7). `workers.provider` chooses where the loop's specialists run. Its page comes with worker mode (#70).
 - **Check it.** `which` says what is in use and which setting decided. `check` asks the tracker, and for the board it also checks the version and the statuses the loop uses.
 
 ```bash
@@ -44,11 +44,11 @@ When nothing is set anywhere and Agentistics is on the machine, `which` adds a n
 | Labels | `rfc`, `task`, and any you add | `rfc` on the card. Task labels such as `ops` are in `index.json` |
 | Lease | none | on the card |
 
-The board has no way to look a task up by its id, and whoever reviews the PR has no board. So the text is in the repo, and `index.json` turns `s-...` into a file. Commands that take an `s-...` need the RFC folder in your checkout: the skills keep it on the RFC's feature branch.
+The board has no way to look a task up by its id, and whoever reviews the PR has no board. So the text is in the repo, and `index.json` turns `s-...` into a file. Without the RFC folder in your checkout, `text`, `add-task`, `reconcile` and every command that takes an `s-...` are refused, and `show` leaves out the labels of the tasks. The skills keep the folder on the RFC's feature branch.
 
 ## One RFC, from nothing to a finished task
 
-Write each text in a file first. Every command prints the reference on its first line, and the address on the second. Use that line as `<rfc>`, `<task-1>` and `<task-2>` in the lines after it.
+Write each text in a file first. `create-rfc` and `add-task` print the reference on the first line and the address on the second. Use that reference as `<rfc>`, `<task-1>` and `<task-2>` in the lines after it. `comment` prints the id of the comment first, which you can hand back as `--replace` to edit it in place.
 
 ```bash
 node .loopwright/tracker/cli.mjs create-rfc --title "Faster search" --body-file deliberation.md
@@ -70,17 +70,17 @@ node .loopwright/tracker/cli.mjs renew <rfc>
 node .loopwright/tracker/cli.mjs release <rfc>
 ```
 
-- `write` keeps the first text once. `show` prints JSON with each task's state, labels and blockers.
+- `write` keeps the first text once. `--slug` names the RFC folder on the board. `show` prints JSON with each task's state, labels and blockers.
 - `trailer` prints the line for the PR body. `finish` is refused (exit 1) until GitHub says that PR is merged, on both trackers.
-- On the board, `finish` also files the session that did the work on the task, if none is filed. It reads `AGENTOP_MANAGED_ID`, then `CLAUDE_CODE_SESSION_ID`, or `--session`. The board refuses `done` without one, and the merge stands.
+- On the board, `finish` also files the session that did the work on the task, if none is filed. `--session` wins, then `AGENTOP_MANAGED_ID`, then `CLAUDE_CODE_SESSION_ID`. The board refuses `done` without one, and the merge stands.
 - For the RFC's own PR into the default branch, use `trailer <rfc>` and then `finish <rfc> --pr <n>`. On the board that closes the piece `Land on <default branch>`, and the card closes with it.
 - `start`, `renew`, `release` and `pr` do nothing on GitHub. `renew` and `release` are about the lease, below.
 - Exit codes: `0` fine, `1` refused, `2` could not run, `3` the tracker could not be asked. No tasks is `0` with an empty list.
 
 ## When the board is down
 
-- `create-rfc`, `write`, `add-task`, `start` and `show` stop with exit 3. The message names the address and `--tracker github`. Nothing falls back by itself.
-- `comment`, `pr`, `block` and `finish` wait instead. They are written to `~/.loopwright/tracker/queue/<owner>--<repo>.jsonl`, and the command says so. The next command that reaches the board replays them in order. One the board refuses is dropped, reported, and kept in a `.dropped.jsonl` file beside the queue.
+- `create-rfc`, `write`, `add-task`, `start`, `show`, `renew`, `release`, `reconcile` and `check` stop with exit 3. The message names the address and `--tracker github`. Nothing falls back by itself.
+- `comment`, `pr`, `block` and `finish` wait instead. They are written to `~/.loopwright/tracker/queue/<owner>--<repo>.jsonl`, and the command says so. The next command that writes to the board, or `reconcile`, replays them in order. One the board refuses is dropped, reported, and kept in a `.dropped.jsonl` file beside the queue.
 - `reconcile` replays the queue, then matches the PRs to the tasks by the trailer in the PR body. It finishes a task whose PR merged. Everything else that disagrees is printed and left alone.
 - The lease on a card lasts 30 minutes. Its holder is the clone and its worktrees together, so the sessions of one clone share it. Another clone or machine is told who holds it and until when. A lease is never taken over: wait, or ask the holder to `release`. `renew` before each step. The id that names this computer is in `~/.loopwright/tracker/machine-id`. If you delete it, the old lease runs out within 30 minutes.
 
@@ -89,14 +89,16 @@ node .loopwright/tracker/cli.mjs release <rfc>
 - Agentistics from 2.273.0 up to, not including, 3.0.0. A version outside it is refused with this range. The adapter also checks the shape of every answer, and a shape it does not know counts as the board not answering.
 - One machine at a time. A board lives on one machine, so a card made elsewhere is not found, and the error says so.
 - Issues work wherever `gh` works. Cloud sessions use issues: they have no board. A project that pins `agentask` in its project file stops there, with exit 3, until you pass `--tracker github`.
-- The adapter sends no credentials, follows no redirect and gives up after 10 seconds. It never deletes, takes over a lease, or writes to the card's repository.
+- The adapter sends no credentials, follows no redirect and gives up after 10 seconds. It never deletes, and it never takes over a lease.
 
 ## Try it on a real install
 
+It needs three things. Run it from the root of a repo with `gh auth status` green and an `origin` on GitHub, since the board path asks GitHub for the default branch and for PRs. Use a throwaway branch, because `write` and `add-task` put `docs/rfcs/loopwright-trial/` in the checkout. If the project file pins `github`, add `--tracker agentask` to the `create-rfc` line.
+
 1. Set the user file as above, then run `which` and `check`. `check` prints the version it found. If it refuses, its message says what to fix.
-2. Follow the path above with a throwaway RFC called "Loopwright trial". Skip the `pr` and `finish` lines unless you have a real PR that is merged.
+2. Follow the path above. Put the title `Loopwright trial` in the `create-rfc` line. Skip the `pr` and `finish` lines unless you have a real PR that is merged.
 3. Look at the board. You should see a card `<owner>/<repo>: Loopwright trial` with the label `rfc`, one piece for each task, and the piece `Land on <default branch>`.
-4. Abandon the card by hand when you are done. Loopwright never deletes one.
+4. Undo it. Abandon the card by hand on the board, since Loopwright never deletes one. Then leave the branch and delete it.
 
 If anything differs from this page, please open an issue and say what the board answered.
 

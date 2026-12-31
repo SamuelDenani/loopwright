@@ -86,7 +86,8 @@ For how work flows from an RFC to a merged change, see
     breaking release.
   - `enforced by:` `.loopwright/scripts/lib/paths.mjs`,
     `.loopwright/tracker/lib/settings.mjs`, which refuses any key of the user
-    file or of the project file that it does not list
+    file that it does not list, and any tracker or workers key of the
+    project file that it does not list
 - **P8 — Irreversibles.** Irreversible actions require a human by default.
   Automating one is an explicit opt-in in the host's config file.
   - `rejects:` a harness that merges, tags, publishes or deploys without an
@@ -231,5 +232,6 @@ place, and keeps its id, in the form `P4 (withdrawn, RFC #N)`.
   tracked is detail, and adds that their approved text is readable from where
   the PR is reviewed. P7 now says that the file of the user is not policy.
   Added the territory T10 (where work is tracked). "An artifact exists before
-  production" says a tracked item where it said an issue. No id or name
+  production" says a tracked item where it said an issue. Two sentences of the
+  Context say a task and an RFC where they said an issue. No id or name
   changed.

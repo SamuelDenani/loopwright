@@ -7,8 +7,9 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { main } from '../../tracker/cli.mjs';
+import { LEASE_MS } from '../../tracker/adapters/agentask-lease.mjs';
 import { RANGE } from '../../tracker/lib/agentistics-version.mjs';
-import { resolveSettings } from '../../tracker/lib/settings.mjs';
+import { DEFAULT_URL, resolveSettings } from '../../tracker/lib/settings.mjs';
 import { boardCtx } from './board-ctx.mjs';
 import { ok } from './fake-gh.mjs';
 import { LIST, prOf } from './fake-pulls.mjs';
@@ -75,6 +76,38 @@ describe('the commands of tracker.md', () => {
     const listed = out.split('\n').flatMap((line) => /^ {2}([a-z-]+) {2,}\S/.exec(line)?.[1] ?? []);
     expect(listed.length).toBeGreaterThan(10);
     expect(listed.filter((name) => !new RegExp(`(\`|cli\\.mjs )${name}\\b`).test(page))).toEqual([]);
+  });
+});
+
+describe('the facts of tracker.md that the code holds', () => {
+  const unmerged = ok({ number: 9, merged: false, base: { ref: 'main' }, html_url: 'https://github.com/o/r/pull/9' });
+
+  it('says the exit codes as the tracker gives them', async () => {
+    expect(page).toContain('`0` fine, `1` refused, `2` could not run, `3` the tracker could not be asked');
+    const board = await boardCtx({ gh: { 'GET pulls/9': unmerged } });
+    const codes = [(await board.run('which')).code, (await board.run('finish', '12', '--pr', '9')).code, (await board.run('nope')).code];
+    board.ctx.fetch = async () => { throw new Error('no board here'); };
+    expect([...codes, (await board.run('check')).code]).toEqual([0, 1, 2, 3]);
+  });
+
+  it('says the lease and the address of the board as the code has them', () => {
+    expect(page).toContain(`lease on a card lasts ${LEASE_MS / 60_000} minutes`);
+    expect(page).toContain(DEFAULT_URL);
+  });
+
+  it('says that the project file refuses any other tracker or workers key', () => {
+    expect(page).toMatch(/any other `tracker` key and any `workers` key is refused/);
+    expect(() => resolveSettings({ project: { tracker: { other: 1 } } })).toThrow(/tracker\.other/);
+    expect(() => resolveSettings({ project: { workers: { provider: 'subagent' } } })).toThrow(/workers/);
+  });
+
+  it('prints the reference and then the address for create-rfc and add-task, and the id of a comment first', async () => {
+    const outcome = await follow();
+    const out = (word) => outcome.find(({ line }) => line.includes(` ${word} `)).out.split('\n');
+    expect([out('create-rfc')[0], out('create-rfc')[1]]).toEqual([expect.stringMatching(/^t-/), expect.stringMatching(/^http/)]);
+    expect(out('add-task')[0]).toMatch(/^s-/);
+    expect(out('comment')[0]).not.toMatch(/^[ts]-/);
+    expect(page).toMatch(/`create-rfc` and `add-task` print the reference on the first line/);
   });
 });
 

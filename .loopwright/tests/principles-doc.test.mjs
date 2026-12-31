@@ -67,6 +67,10 @@ describe('the amendments of RFC #32', () => {
     ]));
   });
 
+  it('P7 names the settings loader as what refuses the keys of both files', () => {
+    expect(flat('P7')).toMatch(/`\.loopwright\/tracker\/lib\/settings\.mjs`, which refuses any key of the user file that it does not list, and any tracker or workers key of the project file that it does not list/);
+  });
+
   it('P7 says that the file of the user is not policy, takes a closed list of keys, and names the loader', () => {
     expect(flat('P7')).toContain('The file of the user (`~/.loopwright/config.yml`) is not policy. It takes a closed list of keys, none of which can change what the gate demands, and any other key is refused.');
     expect(pointersOf(opinions.get('P7'))).toEqual(expect.arrayContaining(['.loopwright/scripts/lib/paths.mjs', '.loopwright/tracker/lib/settings.mjs']));
@@ -117,6 +121,7 @@ describe('the amendments', () => {
 
   it('has one more, dated, that names RFC #32 and what it changed, after the one of RFC #33', () => {
     expect(amendments).toMatch(/^- \d{4}-\d{2}-\d{2}, RFC #32: [\s\S]*P1[\s\S]*P7[\s\S]*T10/m);
+    expect(amendments).toMatch(/RFC #32: [\s\S]*Two sentences of the\s+Context/);
     expect(amendments.indexOf('RFC #33')).toBeLessThan(amendments.indexOf('RFC #32'));
   });
 });
