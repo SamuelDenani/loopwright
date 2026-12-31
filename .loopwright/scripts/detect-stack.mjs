@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LOOPWRIGHT_DIR, HOST_ROOT, CONFIG_PATH } from './lib/paths.mjs';
 
-const CANDIDATE_ROOTS = ['src', 'app', 'pages', 'lib', 'components', 'server', 'tests', '__tests__', 'test'];
+const CANDIDATE_ROOTS = ['src', 'app', 'pages', 'lib', 'components', 'server', 'tests', '__tests__', 'test', 'packages'];
 
 function isDirectory(path) {
   return existsSync(path) && statSync(path).isDirectory();
@@ -23,14 +23,18 @@ function readPackage(hostRoot, notices) {
   const pkgPath = join(hostRoot, 'package.json');
   if (!existsSync(pkgPath)) {
     notices.push('package.json not found — all collectors left unconfigured');
-    return { deps: null, scripts: {} };
+    return { deps: null, scripts: {}, typed: false };
   }
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
-  return { deps: { ...pkg.dependencies, ...pkg.devDependencies }, scripts: pkg.scripts ?? {} };
+  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+  // `bun init` declares typescript as a peer dependency. Only it counts from
+  // there: a peer runner or linter is for whoever installs the package.
+  const typed = 'typescript' in { ...pkg.peerDependencies, ...deps };
+  return { deps, scripts: pkg.scripts ?? {}, typed };
 }
 
-function detectTypecheck(hostRoot, deps, notices) {
-  if (deps && 'typescript' in deps && existsSync(join(hostRoot, 'tsconfig.json'))) {
+function detectTypecheck(hostRoot, typed, notices) {
+  if (typed && existsSync(join(hostRoot, 'tsconfig.json'))) {
     return { adapter: 'tsc' };
   }
   notices.push('typecheck: no typescript + tsconfig.json found — left unconfigured');
@@ -100,30 +104,30 @@ function detectAudit(hostRoot, notices) {
   return { adapter: 'unconfigured' };
 }
 
-function detectSources(hostRoot, deps, notices) {
+function detectSources(hostRoot, typed, notices) {
   const roots = CANDIDATE_ROOTS.filter((d) => isDirectory(join(hostRoot, d)));
   if (roots.length === 0) {
     notices.push('sources: no conventional source directory found — defaulting roots to ["src"]');
     roots.push('src');
   }
-  const isTs = Boolean(deps && 'typescript' in deps);
-  const extensions = isTs ? ['.ts', '.tsx'] : ['.js', '.jsx', '.mjs'];
-  return { roots, extensions };
+  const extensions = typed ? ['.ts', '.tsx'] : ['.js', '.jsx', '.mjs'];
+  // A package's build output sits inside the root, beside what it was built from.
+  return roots.includes('packages') ? { roots, extensions, ignore: ['**/dist/**'] } : { roots, extensions };
 }
 
 export function detectStack(hostRoot) {
   const notices = [];
-  const { deps, scripts } = readPackage(hostRoot, notices);
+  const { deps, scripts, typed } = readPackage(hostRoot, notices);
 
   const collectors = {
-    typecheck: detectTypecheck(hostRoot, deps, notices),
+    typecheck: detectTypecheck(hostRoot, typed, notices),
     lint: detectLint(hostRoot, deps, notices),
     tests: detectTests(hostRoot, deps, scripts, notices),
     audit: detectAudit(hostRoot, notices),
     duplication: { adapter: 'jscpd' },
   };
 
-  const sources = detectSources(hostRoot, deps, notices);
+  const sources = detectSources(hostRoot, typed, notices);
 
   return { sources, collectors, notices };
 }

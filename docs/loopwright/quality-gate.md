@@ -344,6 +344,12 @@ the code. These are the tells that a green build was bought rather than earned:
 | `integrity.lintSuppressions`    | inline `eslint-disable` does the same for lint              |
 | `integrity.emptyCatches`        | an empty catch converts a failure into silent corruption    |
 
+A name the file declares or imports from something other than a test runner,
+such as a `fit()` that fits text, is not a test. It still counts when the call
+reads like one, with `.only`, `.skip`, `.todo` or a function after the title,
+because a project may wrap its runner. Global names and names imported from
+vitest, Jest, `bun:test`, `node:test`, Playwright or Mocha always count.
+
 None of these show up as a failure in any conventional tool, which is exactly
 why they need their own gate. All of them ratchet against the baseline, so
 existing ones are tolerated and new ones are not.

@@ -144,3 +144,22 @@ describe('detectStack on a project with bun', () => {
     expect(tests({}, { 'node_modules/a/x.test.ts': imports, '.loopwright/x.test.ts': imports })).toBe('unconfigured');
   });
 });
+
+describe('detectStack on a monorepo', () => {
+  it('reads typescript declared only as a peer dependency', () => {
+    const result = detectStack(host({ peerDependencies: { typescript: '^5' } }, ['tsconfig.json'], ['src']));
+    expect(result.collectors.typecheck.adapter).toBe('tsc');
+    expect(result.sources.extensions).toEqual(['.ts', '.tsx']);
+  });
+
+  it('does not install a runner from a peer dependency', () => {
+    const result = detectStack(host({ peerDependencies: { vitest: '^4' } }, [], ['src']));
+    expect(result.collectors.tests.adapter).toBe('unconfigured');
+  });
+
+  it('measures the code under packages/, and not what it builds', () => {
+    const result = detectStack(host({ workspaces: ['packages/*'] }, [], ['packages/a/src', 'scripts']));
+    expect(result.sources.roots).toEqual(['packages']);
+    expect(result.sources.ignore).toEqual(['**/dist/**']);
+  });
+});
