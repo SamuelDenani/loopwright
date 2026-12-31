@@ -4,6 +4,7 @@ import { areasNote } from '../claude-areas.mjs';
 import { readMap } from '../map.mjs';
 import { PHASES, describeNext, disagreement, readState } from '../onboarding.mjs';
 import { usage } from '../onboard-io.mjs';
+import { staleCommands } from '../persona-commands.mjs';
 import { restOf } from '../rest-files.mjs';
 import { standing } from '../standing.mjs';
 
@@ -46,7 +47,7 @@ export function run(argv, { root }) {
     personas,
     check,
     contradicts: contradictsOf(state, progress.areas.all),
-    notes: [disagreement(state, map), listNote(root, map, holds)].filter(Boolean),
+    notes: [disagreement(state, map), listNote(root, map, holds), ...staleCommands(root, map)].filter(Boolean),
   };
   return { code: complete ? 0 : 1, out: argv.includes('--json') ? JSON.stringify(result, null, 2) : textOf(result) };
 }

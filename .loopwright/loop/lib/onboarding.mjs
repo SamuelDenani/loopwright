@@ -7,7 +7,7 @@ import { areaList, sameList } from './map.mjs';
 // The key of the map that holds the answer, where it is not the key of the question.
 const PART = { names: 'coordinator' };
 
-export const PHASES = ['survey', 'interview', 'map', 'personas', 'check'];
+export const PHASES = ['survey', 'interview', 'map', 'check', 'personas'];
 const statePath = (root) => join(root, '.loopwright/onboarding.yml');
 // In reports/, which a repo does not commit, so that a lock left behind is never published.
 export const lockPath = (root) => join(root, '.loopwright/reports/onboarding.lock');

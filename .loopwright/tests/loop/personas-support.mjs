@@ -14,7 +14,9 @@ export const nameOf = (root, area, role) => mapOf(root).areas.find(({ id }) => i
 /** A persona that breaks no rule, for `area` and `role`; `extra` is added to the end of the part before the direct session. */
 export function bodyOf(root, area, role, extra = '') {
   const direct = role === 'builder' ? ['<!-- direct session -->', 'Pair with the person.'] : [];
-  return [`You are ${nameOf(root, area, role)}, the ${role} of ${area}.`, 'It starts in src/checkout/place.ts:1.', extra, ...direct].filter(Boolean).join('\n');
+  const run = mapOf(root).areas.find(({ id }) => id === area).test?.run;
+  const proof = role === 'builder' && run ? ` You prove a change with: ${run}` : '';
+  return [`You are ${nameOf(root, area, role)}, the ${role} of ${area}.${proof}`, 'It starts in src/checkout/place.ts:1.', extra, ...direct].filter(Boolean).join('\n');
 }
 
 export const personaOf = (root, area, role, extra) => ({ area, role, body: bodyOf(root, area, role, extra) });
