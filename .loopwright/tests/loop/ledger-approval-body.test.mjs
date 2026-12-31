@@ -53,6 +53,9 @@ describe('the Approval part of the PR body (A3)', () => {
     expect(partOf(approval(2, 'person'), ...PLANNED, accepted('d1', 4, 'person'), ...again).lines[1]).toBe('- Plan: not recorded.');
   });
 
+});
+
+describe('an agent in the Approval part of the PR body (A3)', () => {
   it('never reads an agent as a person: "by a person" is only ever after "not"', () => {
     const { lines } = partOf(approval(2, 'agent'), ...PLANNED, accepted('d1', 4, 'agent'));
     expect(lines).toHaveLength(2);
