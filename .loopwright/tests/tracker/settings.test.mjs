@@ -69,6 +69,7 @@ const INVALID = [
   ['dotted key under tracker', { user: { tracker: { 'agentask.url': 'http://a' } } }, [YML, '"tracker.agentask.url"', 'tracker: { agentask: { url: ... } }']],
   ['dotted key in the project file', { project: { 'tracker.provider': 'agentask' } }, [JSN, '"tracker.provider"', 'tracker: { provider: ... }']],
   ['dotted key under project tracker', { project: { tracker: { 'agentask.url': 'http://a' } } }, [JSN, '"tracker.agentask.url"']],
+  ['a name every object has', { user: { tracker: { toString: 'x' } } }, [YML, 'unknown key "tracker.toString"']],
   ['unknown key holding an empty mapping', { user: { gate: {} } }, [YML, 'unknown key "gate"']],
   ['unknown empty mapping under tracker', { user: { tracker: { foo: {} } } }, [YML, 'unknown key "tracker.foo"']],
   ['unknown empty mapping under agentask', { user: { tracker: { agentask: { foo: {} } } } }, [YML, 'unknown key "tracker.agentask.foo"']],
