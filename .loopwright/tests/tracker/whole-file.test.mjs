@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createWhole } from '../../tracker/lib/whole-file.mjs';
@@ -33,5 +34,14 @@ describe('a file that is born whole', () => {
     } finally {
       chmodSync(dir, 0o700);
     }
+  });
+
+  it('with a write that fails half way takes its temporary file away again', () => {
+    const { home } = makeCtx();
+    const url = new URL('../../tracker/lib/whole-file.mjs', import.meta.url).href;
+    // ulimit -f 0: the file can be made but nothing can be written to it.
+    const script = `process.on('SIGXFSZ', () => {}); const { createWhole } = await import(${JSON.stringify(url)}); try { createWhole(process.argv[1] + '/lock', 'x'.repeat(100)); } catch (error) { console.log(error.code); }`;
+    execFileSync('sh', ['-c', 'ulimit -f 0; exec "$0" "$@"', process.execPath, '--input-type=module', '-e', script, home], { env: { PATH: process.env.PATH } });
+    expect(readdirSync(home)).toEqual([]);
   });
 });

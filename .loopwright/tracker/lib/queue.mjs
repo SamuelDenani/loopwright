@@ -97,16 +97,18 @@ export async function locked(ctx, file, work, lost = '') {
   }
 }
 
-// One write of one whole line; one that fails leaves the file as it was, not with half a line.
-function appendLine(file, line) {
+// One write of one whole line; one that fails leaves the file as it was, not with half a line. `lost` says what did not happen.
+function appendLine(file, line, lost) {
   const size = existsSync(file) ? statSync(file).size : 0;
   try {
     appendFileSync(file, line, { mode: 0o600 });
   } catch (error) {
+    // A file that did not grow has nothing to cut back: the failure is reported as it is.
+    if ((existsSync(file) ? statSync(file).size : 0) === size) throw error;
     try {
       truncateSync(file, size);
     } catch (cut) {
-      throw new TrackerError(`Cannot write ${file} (${WHY[error.code] ?? error.code}), and it may now end in half a line (${WHY[cut.code] ?? cut.code}). Delete that last line by hand, then run the command again.`, 2);
+      throw new TrackerError(`Cannot write ${file} (${WHY[error.code] ?? error.code}), and it now ends in half a line that could not be cut off (${WHY[cut.code] ?? cut.code}). ${lost} Delete that last line by hand, then run the command again.`, 2);
     }
     throw error;
   }
@@ -115,7 +117,7 @@ function appendLine(file, line) {
 export const appendEntry = (ctx, one) => {
   const file = queueFile(ctx);
   const lost = `The change was NOT queued.${one.command === 'finish' ? ` ${MERGE_STANDS}` : ''}`;
-  return locked(ctx, file, async () => appendLine(file, `${JSON.stringify(one)}\n`), lost);
+  return locked(ctx, file, async () => appendLine(file, `${JSON.stringify(one)}\n`, lost), lost);
 };
 
 function rewrite(file, entries) {
@@ -128,10 +130,10 @@ const waiting = (file) => existsSync(file) && statSync(file).size > 0;
 const droppedFile = (file) => `${file.replace(/\.jsonl$/, '')}.dropped.jsonl`;
 const refused = (one, error) => `dropped: ${what(one)}: ${error.message}${one.command === 'finish' && !error.message.includes(MERGE_STANDS) ? ` ${MERGE_STANDS}` : ''}`;
 
-// An entry that the board refuses is kept, with the reason and the time: the text of a comment must not be lost. False when it could not be kept.
+// An entry that the board refuses is kept, with the reason and the time: the text of a comment must not be lost. Throws when it cannot be kept.
 function keep(ctx, file, one, error) {
   const kept = droppedFile(file);
-  appendLine(kept, `${JSON.stringify({ ...one, reason: error.message, droppedAt: ctx.now().toISOString() })}\n`);
+  appendLine(kept, `${JSON.stringify({ ...one, reason: error.message, droppedAt: ctx.now().toISOString() })}\n`, 'The refused change could not be saved, so it stays in the queue.');
   return `${refused(one, error)} It is kept in ${kept}.`;
 }
 

@@ -49,6 +49,30 @@ describe('a file that would grow too large', () => {
   });
 });
 
+describe('a queue file that cannot be written to, but did not grow', () => {
+  const noAdvice = (message) => /delete that last line|half a line/i.test(message);
+
+  it.each([['comment', false], ['finish', true]])('for a %s says it was NOT queued (merge stands: %s), names the file, and does not tell anybody to delete a line', async (command, stands) => {
+    const ctx = queueCtx();
+    await appendEntry(ctx, entry(1));
+    const file = queueFile(ctx);
+    const before = readFileSync(file, 'utf8');
+    chmodSync(file, 0o400);
+    const error = await appendEntry(ctx, entry(2, command)).catch((e) => e);
+    chmodSync(file, 0o600);
+    expect([error.code, error.message.includes(file), /NOT queued/.test(error.message), /merge stands/i.test(error.message), noAdvice(error.message), readFileSync(file, 'utf8')]).toEqual([2, true, true, stands, false, before]);
+  });
+
+  it('on replay, a refused entry that cannot be kept stays in the queue, the file that failed is named, and nobody is told to delete a line', async () => {
+    const ctx = queueCtx();
+    await appendEntry(ctx, entry(1));
+    const kept = `${queueFile(ctx).replace(/\.jsonl$/, '')}.dropped.jsonl`;
+    writeFileSync(kept, '', { mode: 0o400 });
+    const done = await replayQueue(ctx, async () => { throw new TrackerError('Nope.', 1); });
+    expect([done.stopped?.code, done.stopped?.message.includes(kept), noAdvice(done.stopped?.message), lines(queueFile(ctx)).length]).toEqual([2, true, false, 1]);
+  });
+});
+
 describe('a lock that is not ours any more', () => {
   it('is left alone by the release: it holds somebody else\'s pid', async () => {
     const ctx = queueCtx();

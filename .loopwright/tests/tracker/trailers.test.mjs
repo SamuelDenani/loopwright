@@ -53,6 +53,9 @@ describe('trailers inside a fenced code block', () => {
     ['~~~\n```\nCloses #12\n```\nCloses #16\n~~~\nCloses #17', { agentask: [], github: ['17'] }],
     ['Why\n```\nCloses #12\nnever closed', none],
     ['    ```\nCloses #12', { agentask: [], github: ['12'] }],
+    ['```js inline ```\nCloses #12', { agentask: [], github: ['12'] }],
+    ['~~~js `inline` ~~~\nCloses #12\n~~~\nCloses #18', { agentask: [], github: ['18'] }],
+    ['```js\nCloses #12\n```\nCloses #19', { agentask: [], github: ['19'] }],
   ])('reads %j', (body, found) => {
     expect(trailersOf(body)).toEqual(found);
   });

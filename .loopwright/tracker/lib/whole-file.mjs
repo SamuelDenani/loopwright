@@ -1,4 +1,4 @@
-import { linkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { linkSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 
 /**
@@ -7,14 +7,14 @@ import { randomBytes } from 'node:crypto';
  */
 export function createWhole(path, text) {
   const temp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}`;
-  writeFileSync(temp, text, { flag: 'wx', mode: 0o600 });
   try {
+    writeFileSync(temp, text, { flag: 'wx', mode: 0o600 });
     linkSync(temp, path);
     return true;
   } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
+    if (error.code !== 'EEXIST' || error.syscall !== 'link') throw error;
     return false;
   } finally {
-    unlinkSync(temp);
+    rmSync(temp, { force: true });
   }
 }

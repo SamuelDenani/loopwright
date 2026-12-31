@@ -3,12 +3,14 @@ import { number } from './refs.mjs';
 // The one reader of the lines that link a PR to a task, so that what `tracker trailer` writes is what `finish` and `reconcile` read.
 // Only a line that STARTS with the trailer counts: prose that mentions one, a quote, a list item or a fenced code block does not.
 const ISSUE = /^(?:closes|part of)[ \t]+#(\d+)\b/i;
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+// A fence of backticks has none in its info string, so a line such as ```js inline ``` does not open one; a fence of tildes may.
+const FENCE = /^ {0,3}(?:(`{3,})(?!.*`)|(~{3,}))/;
 const PIECE = /^loopwright-task:[ \t]*agentask:([ts]-[A-Za-z0-9-]+)[ \t]*$/i;
 
 // The fence that is open after this line. One is closed by the same kind, at least as long, with nothing after it; an unclosed one runs to the end.
 function fenceAfter(fence, line) {
-  const mark = FENCE.exec(line)?.[1];
+  const found = FENCE.exec(line);
+  const mark = found?.[1] ?? found?.[2];
   if (!fence) return mark ?? null;
   return mark && mark[0] === fence[0] && mark.length >= fence.length && /^ {0,3}[`~]+[ \t]*$/.test(line) ? null : fence;
 }
