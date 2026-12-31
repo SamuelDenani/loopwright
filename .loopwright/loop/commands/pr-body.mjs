@@ -14,8 +14,9 @@ function readiness(ctx, state, task) {
   try {
     const now = readyNow(ctx, state, task);
     return { ready: now !== null && now.problems.length === 0, note: [] };
-  } catch (error) {
-    return { ready: false, note: [`Not checked has everyone's, since git could not say what the diff touches: ${error.message}`] };
+  } catch {
+    // The reason is not written: the body is public, and an error holds paths of this machine. `loop ready` prints it on the terminal.
+    return { ready: false, note: ["Not checked has everyone's: git could not say what the diff touches. Run loop ready to see why."] };
   }
 }
 

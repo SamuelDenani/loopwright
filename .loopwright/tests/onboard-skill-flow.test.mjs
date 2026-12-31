@@ -92,14 +92,12 @@ describe('the branch and the PR of /onboard', () => {
     expect(text).toMatch(/Never a second PR/);
   });
 
-  it('makes the survey and the interview one commit, names two phases left in one tree, and stops at a CLAUDE.md that was already changed', () => {
+  it('makes the survey and the interview one commit, and names two phases left in one tree', () => {
     const text = section(2);
     expect(text).toMatch(/The survey and the interview are one: /);
     expect(text).toMatch(/one commit, naming both/);
     expect(text).toContain('`chore(onboarding): survey and interview`');
     expect(text).toMatch(/The check's comes when `next` becomes `personas`, and the last when `status` exits 0/);
-    expect(text).toMatch(/Before the first phase commit, a `CLAUDE\.md` that the person changed is a stop/);
-    expect(text).toMatch(/The CLI writes `CLAUDE\.md` only in the last phase: add it to that commit only, and a change to it before that is the person's: a stop, as before the first phase commit/);
   });
 
   it('asks once before it commits the layer, and the installer\'s change to CLAUDE.md goes in it', () => {
@@ -111,6 +109,19 @@ describe('the branch and the PR of /onboard', () => {
     const at = ['Surveys', 'interviews', 'maps', 'runs each area', 'writes a builder', 'opens one PR'].map((part) => description.indexOf(part));
     expect(at.every((place) => place > -1)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
+});
+
+describe('CLAUDE.md in the commits of /onboard', () => {
+  it('is the person\'s when it is changed as a phase starts, and the CLI\'s when a call of the CLI changed it', () => {
+    const text = section(2);
+    expect(text).toMatch(/A `CLAUDE\.md` that `git status` shows changed when a phase starts, before you call the CLI in it, is the person's: stop/);
+    expect(text).toMatch(/One that a CLI call changed is the CLI's: it goes in the commit of that phase, and what `onboard add` writes in the first commit after it/);
+  });
+
+  it('does not take a CLAUDE.md that was left changed for the CLI\'s own write: that of an interrupted phase is the person\'s to settle', () => {
+    expect(section(1)).not.toMatch(/`\.loopwright\/personas\/`, `CLAUDE\.md`/);
+    expect(section(1)).toMatch(/`CLAUDE\.md` is the person's here/);
   });
 });
 

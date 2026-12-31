@@ -15,6 +15,11 @@ describe('the order of tasks that hold a place', () => {
       .toBe('0|2026-01-01T00:00:02.000Z|000000007|000000001');
   });
 
+  it('goes by the first dispatch, not the last, of a task that has only plans', () => {
+    expect(key(1, 7, ['planner', '2026-01-01T00:00:03.000Z'], ['planner', '2026-01-01T00:00:08.000Z']))
+      .toBe('1|2026-01-01T00:00:03.000Z|000000007|000000001');
+  });
+
   it('puts a task with a coder before one with only a plan, however late the coder came', () => {
     expect(goesBefore(key(1, 7, ['coder', '2026-02-01T00:00:00.000Z']), key(2, 7, ['planner', at]))).toBe(true);
   });

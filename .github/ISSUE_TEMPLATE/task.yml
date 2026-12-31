@@ -38,7 +38,9 @@ body:
     attributes:
       label: "Acceptance criteria"
       description: "What must be true to consider this task done"
-      placeholder: "- [ ] **A1** action → effect"
+      placeholder: |-
+        - [ ] **A1** action → effect
+              Check: how someone verifies it
       required: true
   - type: textarea
     id: out_of_scope

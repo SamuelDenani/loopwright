@@ -12,6 +12,6 @@ describe('the task issue form', () => {
   });
 
   it('shows the shape of a criterion as the placeholder of its field', () => {
-    expect(fields.acceptance.placeholder).toBe('- [ ] **A1** action → effect');
+    expect(fields.acceptance.placeholder).toBe('- [ ] **A1** action → effect\n      Check: how someone verifies it');
   });
 });
