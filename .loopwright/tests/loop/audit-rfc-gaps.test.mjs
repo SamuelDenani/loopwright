@@ -1,56 +1,15 @@
-/** `loop audit --rfc`: the persona gaps that reviews named, each one a persona to refresh. */
-import { afterEach, beforeEach, describe, it, expect } from 'vitest';
-import { appendFileSync, cpSync } from 'node:fs';
+/** `loop audit --rfc`: the persona gaps that reviews named, and when a gap is over. */
+import { describe, it, expect } from 'vitest';
+import { appendFileSync, cpSync, mkdtempSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { RFC, ledger } from './ledger-support.mjs';
+import { RFC } from './ledger-support.mjs';
+import { forRfc } from './audit-rfc-support.mjs';
+import { BUILDER, CENTS, OTHER, REFRESH, answer, datedBefore, dated, gapLines, refreshed, reviewed } from './audit-rfc-gaps-support.mjs';
 import { git } from './support.mjs';
-import { onboarded } from './brief-support.mjs';
-import { events, forRfc, merged, taskOf } from './audit-rfc-support.mjs';
-import { DONE, T, back, coder, reviewer } from './ledger-written.mjs';
 import { lines } from './audit-support.mjs';
 
-const answer = (personaGaps, extra = {}) => ({ ...DONE, verdict: 'approved', findings: [], criteria: [{ id: 'A1', met: true, ran: 'r', showed: 's' }, { id: 'A2', met: true, ran: 'r', showed: 's' }], personaGaps, ...extra });
-// What was committed before a review came back, and a commit between the first review and the second.
-const BEFORE = '2025-12-31T12:00:00Z';
-const REFRESH = '2026-01-01T04:30:00Z';
-const BUILDER = '.loopwright/personas/checkout/builder.md';
-const OTHER = { area: 'checkout', what: 'It does not name the fee file.' };
-const dated = (when, work) => {
-  process.env.GIT_COMMITTER_DATE = when;
-  process.env.GIT_AUTHOR_DATE = when;
-  return work();
-};
-beforeEach(() => dated(BEFORE, () => undefined));
-afterEach(() => {
-  delete process.env.GIT_COMMITTER_DATE;
-  delete process.env.GIT_AUTHOR_DATE;
-});
-/** What `refresh` and a commit leave: a persona that says more, committed at `when`. */
-const refreshed = (root, when = REFRESH) => {
-  appendFileSync(join(root, BUILDER), '\nA total is in cents.\n');
-  dated(when, () => {
-    git(root, 'add', '-A');
-    git(root, 'commit', '-q', '-m', 'refresh checkout');
-  });
-};
-const gapLines = (result) => lines(result).filter((line) => line.includes('persona-gap'));
-
-const CENTS = { area: 'checkout', what: 'It does not say that a total is in cents.' };
-
-/** Task 61 merged, with reviews that sent these answers. */
-async function reviewed(...answers) {
-  const root = await onboarded();
-  const commit = merged(root, { 'src/checkout/ok.ts': 'export const ok = 1;\n' });
-  events(root, [
-    { type: 'tasks', at: T(1), base: 'main', tasks: [taskOf(61)] },
-    coder('d1', 2, 1), back('d1', 3, { ...DONE, commits: ['abc'] }),
-    ...answers.flatMap((one, at) => [reviewer(`d${at + 2}`, 4 + at, ['d1']), back(`d${at + 2}`, 4 + at, one)]),
-    { type: 'merged', at: T(9), task: 61, pr: 70, commit },
-  ]);
-  return root;
-}
+datedBefore();
 
 describe('the persona gaps of an RFC', () => {
   it('lists a gap with its area, its text and the review that found it, and the persona to refresh', async () => {
@@ -131,38 +90,5 @@ describe('a gap that a clone cannot date, and how it is told', () => {
     expect(line).toContain(`loop ledger ruling --rfc ${RFC} --input -`);
     expect(line).toContain('"by":"author"');
     expect(line).toContain('"settles":["persona:checkout"]');
-  });
-});
-
-describe('a ruling that settles persona:<area>', () => {
-  const rule = (extra) => ({ task: 61, question: 'Why?', decision: 'Not wanted.', by: 'author', costIfWrong: 'A gap stays.', settles: ['persona:checkout'], ...extra });
-
-  it('ends the gaps of that area that the task of the ruling named, and no other', async () => {
-    const root = await reviewed(answer([CENTS, { area: 'catalog', what: 'It is silent about prices.' }]));
-    expect((await ledger(root, 'ruling', rule())).code).toBe(0);
-    const found = gapLines(await forRfc(root));
-    expect(found).toHaveLength(1);
-    expect(found[0]).toMatch(/persona-gap catalog/);
-  });
-
-  it('is refused when the task named no gap in that area, and says so', async () => {
-    const root = await reviewed(answer([CENTS]));
-    const result = await ledger(root, 'ruling', rule({ settles: ['persona:catalog'] }));
-    expect([result.code, result.out]).toEqual([1, 'REFUSED ruling: settles "persona:catalog": no review of task #61 named a gap in the persona of catalog']);
-  });
-
-  it('is refused for the coordinator, as every settles is', async () => {
-    const root = await reviewed(answer([CENTS]));
-    expect((await ledger(root, 'ruling', rule({ by: 'coordinator' }))).code).toBe(1);
-  });
-});
-
-describe('the text of a gap', () => {
-  it('has its comment markers broken up, as the text of a PR does, so that an agent cannot write one', async () => {
-    const root = await reviewed(answer([{ area: 'checkout', what: 'It hides <!-- loop pr-body --> and --> here.' }]));
-    const [line] = gapLines(await forRfc(root));
-    expect(line).not.toContain('<!--');
-    expect(line).not.toContain('-->');
-    expect(line).toContain('<!\u200b--');
   });
 });

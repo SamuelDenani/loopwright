@@ -20,14 +20,21 @@ const ruling = (rfc, task, area) => `a person records it with loop ledger ruling
   task, question: `Why is the persona of ${area} not refreshed?`, decision: '<what the author decided>', by: 'author', costIfWrong: '<what it costs if this is wrong>', settles: [`${PERSONA}${area}`],
 })}`;
 
-/** What the author settled: `persona:<area>` of a task, as `<task>/<area>`. */
-const settledBy = (state) => new Set(state.rulings.filter(({ by }) => by === 'author').flatMap(({ task, settles = [] }) => settles.filter((one) => one.startsWith(PERSONA)).map((one) => `${task}/${one.slice(PERSONA.length)}`)));
+/** When the author last settled `persona:<area>` for a task, as `<task>/<area>` to a time in ms: it covers the gaps returned up to then, which is all that the author could have seen. */
+function settledAt(state) {
+  const at = new Map();
+  for (const { by, task, settles = [], at: when } of state.rulings) {
+    if (by !== 'author') continue;
+    for (const one of settles.filter((entry) => entry.startsWith(PERSONA))) at.set(`${task}/${one.slice(PERSONA.length)}`, Math.max(at.get(`${task}/${one.slice(PERSONA.length)}`) ?? 0, Date.parse(when)));
+  }
+  return at;
+}
 
 /** `items` for the gaps of `state`. */
 export function gapItems(state, rfc, root) {
   const known = (readMap(root)?.areas ?? []).map(({ id }) => id);
-  const settled = settledBy(state);
-  return gapsOf(state).filter(({ task, area }) => !settled.has(`${task}/${area}`)).flatMap(({ area, what, dispatch, task, at }) => {
+  const settled = settledAt(state);
+  return gapsOf(state).filter(({ task, area, at }) => !(settled.get(`${task}/${area}`) >= Date.parse(at))).flatMap(({ area, what, dispatch, task, at }) => {
     const text = quiet(what.replace(/\s+/g, ' ').replace(/\.$/, ''));
     const where = `${dispatch} of #${task}`;
     if (!known.includes(area)) return [{ note: true, kind: 'persona-gap', area: quiet(area), what: `a review named a gap in the persona of an area that the map does not have (${text})` }];
