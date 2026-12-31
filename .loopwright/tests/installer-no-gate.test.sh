@@ -21,6 +21,7 @@ node .loopwright/loop/cli.mjs shortcuts >/dev/null || fail "loop shortcuts does 
 [ -z "$(ls .github/workflows 2>/dev/null)" ] || fail "a workflow was vendored"
 [ -f .github/ISSUE_TEMPLATE/task.yml ] || fail "the issue templates are missing"
 [ -f .claude/agents/coder.md ] || fail "the agents are missing"
+[ -f .claude/skills/onboard/SKILL.md ] && [ -f .claude/agents/area-mapper.md ] && [ -f .claude/agents/persona-writer.md ] || fail "/onboard and its two agents are missing"
 [ -f docs/loopwright/principles.md ] || fail "the docs are missing"
 [ -f setup.sh ] || fail "setup.sh is missing"
 [ -f .loopwright/loop/cli.mjs ] && [ -f .loopwright/scripts/run-report.mjs ] || fail "the loop or the scripts it imports are missing"

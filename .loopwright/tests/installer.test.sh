@@ -25,6 +25,9 @@ LOOPWRIGHT_SOURCE="$SOURCE" bash "$SOURCE/install.sh" | tee install.out
 tail -n 4 install.out | grep -q '/onboard' || { echo "FAIL: the last lines do not name /onboard"; exit 1; }
 rm install.out
 [ -f .loopwright/claude-md-section.no-gate.md ] || { echo "FAIL: the no-gate section file was not vendored"; exit 1; }
+for f in .claude/skills/onboard/SKILL.md .claude/agents/area-mapper.md .claude/agents/persona-writer.md; do
+  [ -f "$f" ] || { echo "FAIL: $f was not vendored"; exit 1; }
+done
 
 [ -f .loopwright/config.json ] || { echo "FAIL: no config.json generated"; exit 1; }
 grep -q '"adapter": "unconfigured"' .loopwright/config.json || { echo "FAIL: tests should be unconfigured"; exit 1; }

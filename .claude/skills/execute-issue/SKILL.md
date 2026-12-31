@@ -18,6 +18,19 @@ destructive/irreversible action, a security-sensitive action, or a plan so
 broken that every path forward is a guess. The one sanctioned question is the
 parallelize-or-sequential choice in RFC mode below.
 
+## 0. Onboarding
+
+Before any work, ask whether this repo was onboarded:
+
+```bash
+node .loopwright/loop/cli.mjs onboard status
+```
+
+- Exit 0: go on.
+- Exit 1: say what `status` lists as missing, and start `/onboard`. Do nothing
+  of this skill until it is complete.
+- Exit 2: report the error and stop.
+
 ## 1. Resolve the argument
 
 Fetch the issue with its relationships (write the query to a temp file, use
