@@ -62,7 +62,20 @@ describe.each(['1.3.14', '1.5.0'])('bun %s output', (version) => {
   });
 
   it('never reads a non-zero exit with nothing broken as a pass', () => {
-    expect(summarize(version, 'green', { status: 1 })).toMatchObject({ suitesFailed: 1, fileFailures: [{ file: 'bun test' }] });
+    const summary = summarize(version, 'green', { status: 1 });
+    expect(summary).toMatchObject({ suitesFailed: 1, fileFailures: [{ file: 'bun test' }] });
+    expect(summary.fileFailures[0].message).toMatch(/coverageThreshold/);
+  });
+
+  // `flaky` passes on its second attempt, `always` fails all three, and two
+  // cases of a `test.each` share the name `same`, the first one failing.
+  it('counts a retried test once, by how it ended', () => {
+    const summary = summarize(version, 'retry');
+    expect(summary).toMatchObject({ total: 4, passed: 2, failed: 2 });
+    expect(summary.failures.map(({ title, message }) => [title, message.split('\n')[0]])).toEqual([
+      ['always', expect.stringContaining('always')],
+      ['same', expect.stringContaining('expect(received).toBe(expected)')],
+    ]);
   });
 
   it('names files from the repo root when the tests run in a folder of it', () => {
@@ -117,6 +130,16 @@ describe('bun adapter collect()', () => {
     expect(summary).toMatchObject({ ok: true, total: 2 });
     const coverage = JSON.parse(readFileSync(file('coverage/coverage-summary.json'), 'utf8'));
     expect(coverage.total.lines).toMatchObject({ total: 7, covered: 6 });
+  });
+
+  it('leaves no coverage summary when Bun measured no line', () => {
+    collect(`cp ${fixture('green.junit.xml')} junit.xml && mkdir -p coverage && touch coverage/lcov.info`);
+    expect(existsSync(file('coverage/coverage-summary.json'))).toBe(false);
+  });
+
+  it('asks Bun for plain output, so that its failure marks can be read', () => {
+    collect('echo "error: FORCE_COLOR=$FORCE_COLOR" >&2; exit 1');
+    expect(JSON.parse(readFileSync(file('test-summary.json'), 'utf8')).error).toBe('FORCE_COLOR=0');
   });
 
   it('never reads what an earlier run left behind', () => {

@@ -205,10 +205,11 @@ pick it.
 | Branch and statement coverage | **not measured**: a warning, never a number |
 
 - A source file that no test imports is not in Bun's coverage at all, so adding
-  one does not lower the number. If no source file is loaded, the collector
+  one does not lower the number. If no line is measured at all, the collector
   fails, as with any run that leaves no coverage.
-- A `coverageThreshold` in `bunfig.toml` does not decide anything here: the
-  floors are the gate's, in `metrics`.
+- Leave `coverageThreshold` out of `bunfig.toml`: the floors are the gate's, in
+  `metrics`. Bun 1.5 exits non-zero when one is missed, and the gate reports that
+  as a broken suite.
 - Bun versions count covered lines differently. Declare yours in
   `package.json` (`"packageManager": "bun@1.3.14"`), so that CI and your machine
   measure the same thing.

@@ -52,7 +52,9 @@ function detectLint(hostRoot, deps, notices) {
 }
 
 /** `bun test` itself: not `bun run test`, which runs a script of the project. */
-const BUN_TEST = /(?<![\w-])bun(\s+--[\w-]+)*\s+test(?![\w:.-])/;
+const BUN_TEST = /(?<![\w-])bun(\s+((--cwd|--preload|--env-file|-r)\s+\S+|--?[\w-]+(=\S+)?))*\s+test(?![\w:.-])/;
+/** vitest or jest run as a command, not a path such as `./jest.setup.ts`. */
+const OTHER_RUNNER = /(?<!\S)(vitest|jest)(?!\S)|\.bin\/(vitest|jest)(?!\S)/;
 const TEST_FILE = /[._](test|spec)[._]?\.[cm]?[jt]sx?$/;
 
 /** Whether a test file of the project imports from `bun:test`. */
@@ -76,7 +78,7 @@ function usesBunTest(hostRoot, scripts) {
  */
 function detectTests(hostRoot, deps, scripts, notices) {
   const main = scripts.test ?? '';
-  if (BUN_TEST.test(main) && !/\b(vitest|jest)\b/.test(main)) return { adapter: 'bun' };
+  if (BUN_TEST.test(main) && !OTHER_RUNNER.test(main)) return { adapter: 'bun' };
   const installed = ['vitest', 'jest'].find((runner) => deps && runner in deps);
   if (installed) return { adapter: installed };
   if (deps && usesBunTest(hostRoot, scripts)) return { adapter: 'bun' };

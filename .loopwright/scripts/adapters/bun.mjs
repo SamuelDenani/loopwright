@@ -44,7 +44,7 @@ function testCases(junit) {
       // The suite named after its file is not a `describe` block.
       suites.push(attrs.name === attrs.file ? null : attrs.name);
     } else if (tag === 'testcase') {
-      cases.push({ file: attrs.file, name: attrs.name, title: [...suites.filter(Boolean), attrs.name].join(' > ') });
+      cases.push({ file: attrs.file, line: attrs.line, name: attrs.name, title: [...suites.filter(Boolean), attrs.name].join(' > ') });
     } else {
       CASE_MARKS[tag](cases.at(-1), attrs);
     }
@@ -52,9 +52,10 @@ function testCases(junit) {
   return cases;
 }
 
-const FILE_HEADER = /^(?:::group::)?(\S.*\.[cm]?[jt]sx?):$/;
+// Only a name Bun would run: a test may print `src/math.ts:` itself.
+const FILE_HEADER = /^(?:::group::)?(\S.*[._](?:test|spec)\.[cm]?[jt]sx?):$/;
 const ERROR_LINE = /^(?:error|\w*Error): .+/;
-const FAILED_TEST = /^\(fail\) (.+?)(?: \[[\d.]+m?s\])?$/;
+const FAILED_TEST = /^\(fail\) (.+?)(?: \(attempt \d+\))?(?: \[[\d.]+m?s\])?$/;
 
 /** An error belongs to the file when it did not load, else to the next `(fail)`. */
 function readError(state, line) {
@@ -103,6 +104,28 @@ function noRunReason(stderr, status) {
   return line?.replace(/^error: /, '').trim() ?? `bun test exited ${status} and wrote no JUnit report`;
 }
 
+/** The last `<n> <label>` line of Bun's closing count, or 0. */
+function counted(stderr, label) {
+  const matches = [...stripVTControlCharacters(stderr).matchAll(new RegExp(`^ *(\\d+) ${label}s?$`, 'gm'))];
+  return Number(matches.at(-1)?.[1] ?? 0);
+}
+
+/**
+ * Bun 1.3 writes one testcase for each attempt of a retried test. Its closing
+ * count says how many tests failed in the end, so only the failures beyond it
+ * can be earlier attempts: ones the same test follows.
+ */
+function withoutEarlierAttempts(tests, stderr) {
+  if (!/^Ran \d+ tests? across/m.test(stderr)) return tests;
+  let excess = tests.filter((entry) => entry.failure).length - (counted(stderr, 'fail') - counted(stderr, 'error'));
+  const id = (entry) => `${entry?.file}\n${entry?.line}\n${entry?.title}`;
+  return tests.filter((entry, index) => {
+    const earlier = excess > 0 && entry.failure && id(tests[index + 1]) === id(entry);
+    if (earlier) excess -= 1;
+    return !earlier;
+  });
+}
+
 /**
  * The test-summary.json of one run: the same shape the vitest summarizer
  * returns, or `{ ok: false, error }` when no test ran at all.
@@ -121,7 +144,7 @@ export function summarizeBunRun({ junit, stderr, status, root, cwd }) {
     if (!unloaded.has(entry.file)) unloaded.set(entry.file, entry.failure?.message ?? 'did not load');
   }
 
-  const tests = cases.filter((entry) => !unhandled.includes(entry));
+  const tests = withoutEarlierAttempts(cases.filter((entry) => !unhandled.includes(entry)), stderr);
   const failures = tests
     .filter((entry) => entry.failure)
     .map(({ file, title, failure }) => ({
@@ -134,7 +157,8 @@ export function summarizeBunRun({ junit, stderr, status, root, cwd }) {
     message: message.replace(/^error: /, '').split('\n')[0],
   }));
   if (status !== 0 && failures.length + fileFailures.length === 0) {
-    fileFailures.push({ file: 'bun test', message: `exited ${status} with no failing test: ${noRunReason(stderr, status)}` });
+    const message = `exited ${status} with no failing test. A missed \`coverageThreshold\` in bunfig.toml does this`;
+    fileFailures.push({ file: 'bun test', message });
   }
 
   const skipped = tests.filter((entry) => entry.skipped).length;
@@ -193,11 +217,14 @@ export default {
       rmSync(stale, { force: true });
     }
 
-    const { status, stderr } = runShell(command, cwd);
+    // With colour forced on, Bun prints a symbol in place of `(fail)`.
+    const { status, stderr } = runShell(command, cwd, { env: { FORCE_COLOR: '0' } });
     const summary = summarizeBunRun({ junit: readIfPresent(junitPath), stderr, status, root: hostRoot, cwd });
     writeReport(reportsDir, 'test-summary.json', summary);
     const lcov = readIfPresent(lcovPath);
-    if (lcov !== null) writeReport(reportsDir, 'coverage/coverage-summary.json', lcovToCoverageSummary(lcov, cwd));
+    const coverage = lcov === null ? null : lcovToCoverageSummary(lcov, cwd);
+    // An lcov with no line in it measured nothing: left out, the gate blocks.
+    if (coverage?.total.lines) writeReport(reportsDir, 'coverage/coverage-summary.json', coverage);
     console.log(
       summary.error
         ? `tests: ${summary.error}`

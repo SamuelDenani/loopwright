@@ -90,9 +90,18 @@ describe('detectStack on a project with bun', () => {
   };
   const imports = "import { test } from 'bun:test';\n";
 
-  it.each(['bun test', 'bun test --timeout 20000', 'NODE_ENV=test bun --bun test src', 'tsc && bun test'])(
+  it.each([
+    'bun test',
+    'bun test --timeout 20000',
+    'NODE_ENV=test bun --bun test src',
+    'tsc && bun test',
+    'bun test --preload ./jest.setup.ts',
+    'bun --env-file=.env.test test',
+    'bun -b test',
+    'bun --cwd packages/a test',
+  ])(
     'reads `%s` as the test script',
-    (script) => expect(tests({ scripts: { test: script } })).toBe('bun'),
+    (script) => expect(tests({ scripts: { test: script }, devDependencies: { jest: '^29' } })).toBe('bun'),
   );
 
   it('follows the test script over a runner left in the dependencies', () => {
@@ -105,6 +114,7 @@ describe('detectStack on a project with bun', () => {
     ['bun --bun vitest', 'vitest'],
     ['bunx vitest', 'vitest'],
     ['vitest run && bun test scripts', 'vitest'],
+    ['node_modules/.bin/vitest && bun test scripts', 'vitest'],
   ])('keeps vitest when the test script is `%s`, whatever installs the packages', (script, expected) => {
     expect(tests({ scripts: { test: script }, devDependencies: { vitest: '^4' } }, { 'bun.lock': '' })).toBe(expected);
   });
