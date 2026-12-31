@@ -4,17 +4,24 @@ import { safe } from './safe.mjs';
 
 const CLOSED = ['done', 'abandoned'];
 
-// A PR is merged or open, never both. `landing`: the one task that an RFC lands through, which only a PR into `branch` can finish.
+const opened = (task, merged, open) => {
+  if (merged) return { say: `PR #${merged.number} is merged and PR #${open.number} is still open` };
+  return CLOSED.includes(task.state) ? { say: `${safe(task.state)}, but PR #${open.number} is still open` } : null;
+};
+
+// `landing`: the one task that an RFC lands through, which only a PR into `branch` can finish.
+const merged = (task, pulls, branch) => {
+  const fit = task.landing ? pulls.find((pull) => pull.base === branch) : pulls[0];
+  return fit ? { finish: fit } : { say: `PR #${pulls[0].number} merged into ${safe(pulls[0].base, 100)}, but an RFC lands only when its PR reaches ${branch}` };
+};
+
+// A PR is merged or open, never both.
 function verdict(task, mine, branch) {
-  const merged = mine.filter((pull) => pull.merged);
-  const open = mine.filter((pull) => pull.open);
-  if (open.length && merged.length) return { say: `PR #${merged[0].number} is merged and PR #${open[0].number} is still open` };
-  if (open.length) return CLOSED.includes(task.state) ? { say: `${safe(task.state)}, but PR #${open[0].number} is still open` } : null;
-  if (merged.length && !CLOSED.includes(task.state)) {
-    const fit = task.landing ? merged.find((pull) => pull.base === branch) : merged[0];
-    return fit ? { finish: fit } : { say: `PR #${merged[0].number} merged into ${safe(merged[0].base, 100)}, but an RFC lands only when its PR reaches ${branch}` };
-  }
-  return task.state === 'in_review' && !merged.length ? { say: 'in_review, but no open or merged PR carries its trailer' } : null;
+  const done = mine.filter((pull) => pull.merged);
+  const open = mine.find((pull) => pull.open);
+  if (open) return opened(task, done[0], open);
+  if (done.length && !CLOSED.includes(task.state)) return merged(task, done, branch);
+  return task.state === 'in_review' && !done.length ? { say: 'in_review, but no open or merged PR carries its trailer' } : null;
 }
 
 /**

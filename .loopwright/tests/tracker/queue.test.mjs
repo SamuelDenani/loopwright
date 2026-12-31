@@ -42,6 +42,12 @@ describe('the queue file', () => {
     expect([error.code, error.message.includes(queueFile(ctx)), /line 2/.test(error.message), applied, readFileSync(queueFile(ctx), 'utf8')]).toEqual([2, true, true, [], before]);
     expect(() => readEntries(queueFile(ctx))).toThrow(TrackerError);
   });
+
+  it('does not even look at the folder of the queue when nothing waits', async () => {
+    const ctx = queueCtx();
+    const done = await replayQueue(ctx, async () => { throw new Error('nothing to apply'); });
+    expect([done, existsSync(`${ctx.home}/.loopwright/tracker`)]).toEqual([{ report: [], stopped: null }, false]);
+  });
 });
 
 describe('replay', () => {
@@ -84,11 +90,6 @@ describe('replay', () => {
     expect([done.stopped, lines(ctx).length]).toEqual([odd, 1]);
   });
 
-  it('does not even look at the folder of the queue when nothing waits', async () => {
-    const ctx = queueCtx();
-    const done = await replayQueue(ctx, async () => { throw new Error('nothing to apply'); });
-    expect([done, existsSync(`${ctx.home}/.loopwright/tracker`)]).toEqual([{ report: [], stopped: null }, false]);
-  });
 });
 
 describe('the lock', () => {

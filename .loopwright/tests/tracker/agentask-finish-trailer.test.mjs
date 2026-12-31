@@ -38,7 +38,9 @@ describe('finish and the trailers of the PR', () => {
     board.ctx.env.AGENTOP_MANAGED_ID = 'sess-1';
     expect([(await finish(board, tasks[0])).code, piece(board, tasks[0]).status]).toEqual([0, 'done']);
   });
+});
 
+describe('finish of a card and the trailers of the PR', () => {
   // The landing piece waits for every task, so the tasks are done first.
   const landed = async (body) => {
     const made = await setUp(body);
