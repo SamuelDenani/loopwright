@@ -46,6 +46,13 @@ describe('board methods against the fake', () => {
   });
 });
 
+describe('board address', () => {
+  it('does not double the slash of an address that ends with one', async () => {
+    await createBoard({ url: `${fake.url}/`, fetch }).version();
+    expect(fake.requests[0].path).toBe('/api/version');
+  });
+});
+
 describe('board refusals', () => {
   it('turns a 404 of the board into a refusal with the reason and the body', async () => {
     const error = await board.card('t-nope').catch((e) => e);

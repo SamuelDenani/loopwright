@@ -30,6 +30,8 @@ describe('board that cannot be asked', () => {
     ['a redirect', answer(302, '')],
     ['a 2xx that is not JSON', answer(200, '<html>hi</html>', 'text/html')],
     ['a 2xx of the wrong shape', answer(200, { hello: 'world' })],
+    ['a 2xx that is null', answer(200, 'null')],
+    ['a 2xx that is a list', answer(200, [1])],
     ['a connection refused', async () => Promise.reject(new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } }))],
     ['a connection that fails', async () => Promise.reject(new TypeError('fetch failed', { cause: { code: 'UND_ERR_SOCKET' } }))],
   ];

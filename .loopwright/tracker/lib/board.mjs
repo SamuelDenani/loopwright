@@ -36,7 +36,8 @@ export function checkVersion(current) {
 
 const enc = encodeURIComponent;
 
-export function createBoard({ url, fetch: doFetch, timeoutMs = 10_000 }) {
+export function createBoard({ url: address, fetch: doFetch, timeoutMs = 10_000 }) {
+  const url = address.replace(/\/+$/, '');
   const down = (what) =>
     new TrackerError(`Cannot use the board at ${url}: ${what}. Start Agentistics or fix tracker.agentask.url in ~/.loopwright/config.yml, or use --tracker github for a new RFC.`, 3);
   const strange = () => down('its answer is not in the shape of the Agentistics board');
@@ -67,7 +68,7 @@ export function createBoard({ url, fetch: doFetch, timeoutMs = 10_000 }) {
     } catch {
       throw down(`it answered with something that is not JSON (HTTP ${status}), so this is not the board`);
     }
-    if (status >= 200 && status < 300) return json;
+    if (status >= 200 && status < 300) return need(isObject(json), json);
     const reason = status < 500 ? refusalReason(json) : null;
     if (reason) throw new BoardRefusal(url, { status, reason, body: json });
     throw down(`it answered with HTTP ${status} and no reason`);
