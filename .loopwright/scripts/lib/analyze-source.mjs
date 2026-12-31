@@ -16,6 +16,7 @@
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import ts from 'typescript';
+import { isOwnName } from './test-bindings.mjs';
 
 const FUNCTION_KINDS = new Set([
   ts.SyntaxKind.FunctionDeclaration,
@@ -165,10 +166,27 @@ function scanComments(text, filePath, findings) {
   });
 }
 
-/** `it.skip(...)` / `describe.only(...)` / `xit(...)` and friends. */
-function classifyTestCall(node, sourceFile) {
-  if (!ts.isCallExpression(node)) return null;
+const RUNNER_MODIFIERS = ['only', 'skip', 'todo'];
 
+/** A body written as `fakeAsync(() => {})`, one call around the function. */
+function isWrappedFunction(node) {
+  return ts.isCallExpression(node) && node.arguments.some(isFunctionLike);
+}
+
+/**
+ * A name of the project's own, such as a `fit()` that fits text, is not a test.
+ * It may still wrap the runner, so a call that reads like one counts: it has a
+ * runner modifier, or takes a function after the title. A wrapped function
+ * counts only after a title written out, as `fit(text, sum(widths, by))` is not.
+ */
+function readsAsTest(node, modifiers) {
+  if (modifiers.some((modifier) => RUNNER_MODIFIERS.includes(modifier))) return true;
+  const [title, ...rest] = node.arguments;
+  return rest.some(isFunctionLike) || Boolean(title && ts.isStringLiteralLike(title) && rest.some(isWrappedFunction));
+}
+
+/** The name a call starts from and what is chained on it: `it.only` is `it` and `only`. */
+function calleeOf(node) {
   let expression = node.expression;
   const modifiers = [];
 
@@ -179,18 +197,27 @@ function classifyTestCall(node, sourceFile) {
     modifiers.push(expression.name.text);
     expression = expression.expression;
   }
-  if (!ts.isIdentifier(expression)) return null;
+  return ts.isIdentifier(expression) ? { identifier: expression, modifiers } : null;
+}
 
-  const base = expression.text;
+/** `it.skip(...)` / `describe.only(...)` / `xit(...)` and friends. */
+function classifyTestCall(node, sourceFile) {
+  const callee = ts.isCallExpression(node) ? calleeOf(node) : null;
+  if (!callee) return null;
+  const { identifier, modifiers } = callee;
+
+  const base = identifier.text;
   const isTest = TEST_CALLEES.has(base);
   const isSuite = SUITE_CALLEES.has(base);
   if (!isTest && !isSuite) return null;
+  if (!readsAsTest(node, modifiers) && isOwnName(identifier, sourceFile)) return null;
 
   const skipped = modifiers.includes('skip') || modifiers.includes('todo') || base.startsWith('x');
   const focused = modifiers.includes('only') || base.startsWith('f');
 
   const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
-  const title = ts.isStringLiteralLike(node.arguments[0]) ? node.arguments[0].text : '<dynamic title>';
+  const [first] = node.arguments;
+  const title = first && ts.isStringLiteralLike(first) ? first.text : '<dynamic title>';
 
   return { kind: isSuite ? 'suite' : 'test', base, skipped, focused, line, title, node };
 }
