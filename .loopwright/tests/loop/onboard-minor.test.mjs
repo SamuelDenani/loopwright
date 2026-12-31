@@ -13,19 +13,23 @@ import { check, personaOf, send, withTests } from './personas-support.mjs';
 import { makeRepo } from './support.mjs';
 
 const REPO = resolve(import.meta.dirname, '../../..');
-const MINE = { '.claude/agents/mine.md': 'x\n', 'tools/run.sh': 'x\n', 'README.md': 'x\n' };
-const LAYER = { '.claude/agents/coder.md': 'x\n', '.claude/skills/onboard/SKILL.md': 'x\n', '.loopwright/loop/x.mjs': 'x\n', 'docs/loopwright/a.md': 'x\n', '.githooks/pre-push': 'x\n', 'setup.sh': 'x\n' };
+const MINE = { '.claude/agents/mine.md': 'x\n', 'tools/run.sh': 'x\n', 'README.md': 'x\n', 'setup.sh': 'x\n', '.githooks/pre-push': 'x\n', '.github/workflows/ci.yml': 'x\n', 'install.sh': 'x\n' };
+const LAYER = { '.claude/agents/coder.md': 'x\n', '.claude/skills/onboard/SKILL.md': 'x\n', '.loopwright/loop/x.mjs': 'x\n', 'docs/loopwright/a.md': 'x\n' };
+const HERE = { '.loopwright/config.json': { sources: { roots: ['.loopwright/scripts', '.loopwright/loop'] }, collectors: { tests: { adapter: 'vitest' } } } };
+const GATE = { '.loopwright/config.json': { sources: { roots: ['src'] }, collectors: { tests: { adapter: 'vitest' } } } };
 
 describe('what rest holds', () => {
   const filesOf = (root) => restOf(root, { areas: [] }).files;
+  const HOST = ['.claude/agents/mine.md', '.github/workflows/ci.yml', '.githooks/pre-push', 'README.md', 'install.sh', 'setup.sh', 'tools/run.sh'].sort();
 
-  it('in a host, hides what the layer ships and shows the .claude files of the host', () => {
-    expect(filesOf(makeRepo({ ...MINE, ...LAYER }))).toEqual(['.claude/agents/mine.md', 'README.md', 'tools/run.sh']);
+  it.each([['with no gate', {}], ['with a gate', GATE]])('in a host, hides only what the layer ships, and shows the files of its own, an install.sh among them, %s', (_, config) => {
+    expect(filesOf(makeRepo({ ...MINE, ...LAYER, ...config }))).toEqual(expect.arrayContaining(HOST));
+    expect(filesOf(makeRepo({ ...MINE, ...LAYER, ...config }))).toHaveLength(HOST.length);
   });
 
-  it('where the layer is written, hides none of it', () => {
-    const files = filesOf(makeRepo({ ...MINE, ...LAYER, 'install.sh': 'x\n' }));
-    expect(files).toEqual(expect.arrayContaining(['.claude/agents/coder.md', 'docs/loopwright/a.md', '.githooks/pre-push', 'setup.sh']));
+  it('where the layer is written, which the roots of the config say, hides none of it', () => {
+    const files = filesOf(makeRepo({ ...MINE, ...LAYER, ...HERE }));
+    expect(files).toEqual(expect.arrayContaining(['.claude/agents/coder.md', 'docs/loopwright/a.md', '.loopwright/loop/x.mjs']));
   });
 
   it('knows every agent and skill that the layer ships', () => {

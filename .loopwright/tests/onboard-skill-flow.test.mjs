@@ -58,6 +58,10 @@ describe('the interview of /onboard', () => {
     expect(keys).toEqual(QUESTIONS.map(({ key }) => key));
   });
 
+  it('has the coordinator fix a refusal about the shape, and the person answer one about the content', () => {
+    expect(section(4)).toMatch(/A refusal about the shape is fixed by the coordinator\. A refusal about the content goes back to the person/);
+  });
+
   it('takes "I don\'t know" as an answer, and lists it as not checked', () => {
     expect(section(4)).toMatch(/"I don't know" is an answer/);
     expect(section(4)).toMatch(/Nobody checked/);
@@ -90,15 +94,23 @@ describe('the branch and the PR of /onboard', () => {
 
   it('makes the survey and the interview one commit, names two phases left in one tree, and stops at a CLAUDE.md that was already changed', () => {
     const text = section(2);
-    expect(text).toMatch(/the survey and the interview are one commit/);
+    expect(text).toMatch(/The survey and the interview are one: /);
     expect(text).toMatch(/one commit, naming both/);
-    expect(text).toMatch(/Before the first commit, a `CLAUDE\.md` that was already changed is the person's: stop/);
+    expect(text).toContain('`chore(onboarding): survey and interview`');
+    expect(text).toMatch(/The check's comes when `next` becomes `personas`, and the last when `status` exits 0/);
+    expect(text).toMatch(/Before the first phase commit, a `CLAUDE\.md` that the person changed is a stop/);
   });
 
-  it('asks once before it commits the layer', () => {
-    expect(section(1)).toMatch(/show the `git status --short` list, ask once/);
+  it('asks once before it commits the layer, and the installer\'s change to CLAUDE.md goes in it', () => {
+    expect(section(1)).toMatch(/show the `git status --short` list, ask once[^]*the installer's change to `CLAUDE\.md` too/);
   });
 
+  it('keeps the phases of its description in the order of the CLI', () => {
+    const description = read().match(/^description: (.*)$/m)[1];
+    const at = ['Surveys', 'interviews', 'maps', 'runs each area', 'writes a builder', 'opens one PR'].map((part) => description.indexOf(part));
+    expect(at.every((place) => place > -1)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
 });
 
 describe('the PR of /onboard', () => {
@@ -111,6 +123,10 @@ describe('the PR of /onboard', () => {
 
   it('lists the files of rest past the 200 given as not checked', () => {
     expect(section(8)).toMatch(/files of `rest` past the 200 given/);
+  });
+
+  it('leaves --draft out only when the commands list a gate', () => {
+    expect(section(8)).toMatch(/Leave `--draft` out only when `node \.loopwright\/loop\/cli\.mjs commands` lists a gate/);
   });
 });
 

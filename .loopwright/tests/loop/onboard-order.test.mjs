@@ -51,4 +51,13 @@ describe('a persona that holds another command than the map', () => {
     expect((await send(root, personaOf(root, 'checkout', 'builder'))).code).toBe(0);
     expect((await status(root)).notes.filter((note) => note.includes('checkout'))).toEqual([]);
   });
+
+  it('is not named for a command that the persona wrapped over two lines, or spaced another way', async () => {
+    const root = await withTests({ checkout: { run: 'go test  -count=1 ./internal/checkout/...' }, catalog: { run: 'true' } });
+    await check(root);
+    await sendAll(root);
+    const body = `You are ${nameOf(root, 'checkout', 'builder')}, the builder.\nYou prove a change with: go test\n-count=1\n  ./internal/checkout/...\n<!-- direct session -->\nPair.`;
+    expect((await send(root, { area: 'checkout', role: 'builder', body })).code).toBe(0);
+    expect((await status(root)).notes).toEqual([]);
+  });
 });

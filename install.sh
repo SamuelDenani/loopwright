@@ -63,6 +63,8 @@ for dir in scripts loop; do
   rm -rf ".loopwright/$dir"
   cp -R "$src/.loopwright/$dir" .loopwright/
 done
+# What a test run left in a working clone is not part of the loop.
+rm -rf .loopwright/loop/reports
 for f in package.json package-lock.json config.default.json vitest.config.mjs claude-md-section.md claude-md-section.no-gate.md; do
   cp "$src/.loopwright/$f" ".loopwright/$f"
 done

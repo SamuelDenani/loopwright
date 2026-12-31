@@ -6,8 +6,10 @@ set -euo pipefail
 SOURCE=$(pwd)
 # A working clone keeps other worktrees under .claude/worktrees, and the installer must not copy them.
 marker="$SOURCE/.claude/worktrees/installer-test"
-work=$(mktemp -d); trap 'rm -rf "$work" "$marker"; rmdir "$SOURCE/.claude/worktrees" 2>/dev/null || true' EXIT
-mkdir -p "$marker" && echo x > "$marker/file"
+# A test run writes reports under loop/, which no host gets either.
+reports="$SOURCE/.loopwright/loop/reports"
+work=$(mktemp -d); trap 'rm -rf "$work" "$marker" "$reports"; rmdir "$SOURCE/.claude/worktrees" 2>/dev/null || true' EXIT
+mkdir -p "$marker" "$reports" && echo x > "$marker/file" && echo x > "$reports/test-results.json"
 cd "$work"
 git init -q .
 mkdir -p app
@@ -28,6 +30,7 @@ LOOPWRIGHT_SOURCE="$SOURCE" bash "$SOURCE/install.sh" | tee install.out
 tail -n 4 install.out | grep -q '/onboard' || { echo "FAIL: the last lines do not name /onboard"; exit 1; }
 rm install.out
 [ -f .loopwright/claude-md-section.no-gate.md ] || { echo "FAIL: the no-gate section file was not vendored"; exit 1; }
+[ ! -e .loopwright/loop/reports ] || { echo "FAIL: loop/reports was copied into the host"; exit 1; }
 [ ! -e .claude/worktrees ] || { echo "FAIL: .claude/worktrees was copied into the host"; exit 1; }
 for f in .claude/skills/onboard/SKILL.md .claude/agents/area-mapper.md .claude/agents/persona-writer.md; do
   [ -f "$f" ] || { echo "FAIL: $f was not vendored"; exit 1; }

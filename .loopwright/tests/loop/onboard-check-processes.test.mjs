@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -25,7 +25,15 @@ async function until(done, ms = 8000) {
 }
 
 const pidOf = (root, name) => Number(readFileSync(join(root, name), 'utf8'));
-const gone = (pid) => until(() => !alive(pid), 4000);
+// No deadline of its own: a process that is not gone ends the test at its limit.
+const gone = (pid) => until(() => !alive(pid), LIMIT);
+
+/** The pid that a command wrote, once it is whole (the file is there before the number is). */
+async function started(root, name) {
+  const written = () => existsSync(join(root, name)) && /^\d+\n$/.test(readFileSync(join(root, name), 'utf8'));
+  expect(await until(written, LIMIT)).toBe(true);
+  return pidOf(root, name);
+}
 
 describe('what check leaves running', () => {
   it('keeps what needs started alive for run, and kills it once the area is done', async () => {
@@ -51,12 +59,23 @@ describe('what check leaves running', () => {
     expect(await gone(pidOf(root, 'left.pid'))).toBe(true);
   }, LIMIT);
 
+  // The limit counts from the spawn, so a slow shell can be stopped before it started anything.
+  // The test starts the limit's clock only when the grandchild exists, and the shell is slow on purpose.
   it('kills a grandchild at the time limit, and says so', async () => {
-    const root = await withTests({ checkout: { run: 'sleep 300 & echo $! > gc.pid; wait' } });
-    const result = await check(root, undefined, '--timeout', '1');
-    expect(result.code).toBe(1);
-    expect(result.out).toMatch(/was stopped after 1 s/);
-    expect(await gone(pidOf(root, 'gc.pid'))).toBe(true);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const root = await withTests({ checkout: { run: 'sleep 1.2; sleep 300 & echo $! > gc.pid; wait' } });
+      const running = check(root, undefined, '--timeout', '1');
+      const pid = await started(root, 'gc.pid');
+      expect(alive(pid)).toBe(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      const result = await running;
+      expect(result.code).toBe(1);
+      expect(result.out).toMatch(/was stopped after 1 s/);
+      expect(await gone(pid)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   }, LIMIT);
 });
 

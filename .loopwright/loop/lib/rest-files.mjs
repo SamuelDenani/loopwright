@@ -1,6 +1,5 @@
 /** The files that `rest` covers, for a mapper that has no way to list them: the tracked files that no other area claims. */
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { readConfig } from './gate.mjs';
 import { matcher, ownerIndex } from './globs.mjs';
 import { isVendored } from './languages.mjs';
 import { readMap } from './map.mjs';
@@ -12,12 +11,12 @@ const AGENTS = ['area-mapper', 'boundary-reviewer', 'coder', 'persona-writer', '
 const SKILLS = ['babysit-pr', 'execute-issue', 'grill-rfc', 'onboard'];
 /** The files of `.claude` that the installer copies. A host may have agents and skills of its own beside them. */
 export const SHIPPED = [...AGENTS.map((name) => `.claude/agents/${name}.md`), ...SKILLS.map((name) => `.claude/skills/${name}/SKILL.md`)];
-/** Folders and files that only the layer has, in a host. */
-const LAYER = ['.loopwright/', '.githooks/', 'docs/loopwright/', '.github/ISSUE_TEMPLATE/', '.github/workflows/quality-gate.yml', 'setup.sh'];
+/** Folders that only the layer has, in a host. A host may have a `setup.sh`, hooks or workflows of its own. */
+const LAYER = ['.loopwright/', 'docs/loopwright/'];
 
-const inLayer = (file) => SHIPPED.includes(file) || LAYER.some((part) => file === part || (part.endsWith('/') && file.startsWith(part)));
-// shortcut: the repo where the layer is written is told by install.sh, which the installer never copies into a host.
-const isAuthored = (root) => existsSync(join(root, 'install.sh'));
+const inLayer = (file) => SHIPPED.includes(file) || LAYER.some((folder) => file.startsWith(folder));
+/** The layer is written here when the gate's roots name a folder inside it: the same signal as the survey's. */
+const isAuthored = (root) => (readConfig(root).sources.roots ?? []).some((folder) => folder.startsWith('.loopwright/'));
 
 /** `{ files, total }`: `files` are the first `MAX_REST`, sorted. */
 export function restOf(root, map = readMap(root)) {

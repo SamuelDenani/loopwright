@@ -1,6 +1,6 @@
 ---
 name: onboard
-description: Onboard this repo once so that the loop's agents know where they are. Surveys the repo, interviews the person, maps each area, writes a builder and a reviewer persona per area, runs each area's test once, and opens one PR that the person merges. Resumes from wherever the last run stopped. Usage - /onboard.
+description: Onboard this repo once so that the loop's agents know where they are. Surveys the repo, interviews the person, maps each area, runs each area's test once, writes a builder and a reviewer persona per area, and opens one PR that the person merges. Resumes from wherever the last run stopped. Usage - /onboard.
 ---
 
 # Onboard this repo
@@ -9,8 +9,7 @@ You are the coordinator. The CLI writes every file; agents and the person give
 it JSON. The skill never edits `map.yml`, `onboarding.yml` or a persona by
 hand, and it never writes to `.loopwright/config.json`, the baseline, a
 threshold or the verdict. If the repo contradicts the config, tell the person
-and change nothing. Exit codes: 0 fine, 1 refused (`status`: not complete), 2
-could not run.
+and change nothing. Exit codes: 0 fine, 1 refused, 2 could not run.
 
 ## 1. Branch
 
@@ -31,7 +30,8 @@ git fetch origin chore/onboarding
   `git switch -c chore/onboarding <default branch>`.
 - **The layer is not committed** (`git ls-files .loopwright` prints nothing, as
   after the installer): show the `git status --short` list, ask once, and with a
-  yes make those files the first commit of the branch, `chore: install loopwright`.
+  yes commit all of it, the installer's change to `CLAUDE.md` too, as the first
+  commit of the branch: `chore: install loopwright`.
 - **Otherwise a dirty tree is a stop, not a stash.** Unless you are on the branch
   and every dirty file is one that onboarding writes (`.loopwright/onboarding.yml`,
   `.loopwright/map.yml`, `.loopwright/personas/`, `CLAUDE.md` or the file it links
@@ -42,19 +42,19 @@ git fetch origin chore/onboarding
 
 First ask where onboarding stands: `node .loopwright/loop/cli.mjs onboard status --json`.
 Exit 0 is complete, 1 is not complete (the JSON is still printed), 2 is an
-error: report it and stop. The skill does the phase that `next` names, and asks
-`status --json` again when it is done. That is the whole of resuming.
+error: report it and stop. The skill does the phase that `next` names, then asks
+`status --json` again. That is the whole of resuming.
 
-- Every phase from the interview on needs `survey --json` and
-  `node .loopwright/loop/cli.mjs commands`, which write nothing. A session that
-  enters there runs them first, once.
-- One commit per phase, when `next.phase` moves on, except that the survey and
-  the interview are one commit. `git add` only the files of the list above that
-  `git status --porcelain` shows changed (for a `CLAUDE.md` that is a link, the
-  target), then `git commit -m "chore(onboarding): <phase> phase"`. An
-  interruption can leave two phases in one tree: one commit, naming both. Before
-  the first commit, a `CLAUDE.md` that was already changed is the person's: stop.
-  Anything else changed: stop.
+- From the interview on, a session that enters there first runs `survey --json`
+  and `node .loopwright/loop/cli.mjs commands`, which write nothing.
+- One commit per phase, when `next.phase` moves on. The survey and the interview
+  are one: `chore(onboarding): survey and interview`. The check's comes when
+  `next` becomes `personas`, and the last when `status` exits 0. `git add` only
+  the files of the list above that `git status --porcelain` shows changed (for a
+  `CLAUDE.md` that is a link, the target), then `git commit -m "chore(onboarding): <phase>"`.
+  An interruption can leave two phases in one tree: one commit, naming both.
+  Before the first phase commit, a `CLAUDE.md` that the person changed is a
+  stop. Anything else changed: stop.
 - Exit 0: if `gh pr list --head chore/onboarding --state open` finds a PR, give
   its link and stop. Else section 8. Never a second PR.
 

@@ -110,8 +110,13 @@ describe.each([MAPPER, WRITER])('%s', (path) => {
 
 describe('the two agents', () => {
   it('map on sonnet and write on opus', () => {
-    expect(front(MAPPER).model).toBe('sonnet');
-    expect(front(WRITER).model).toBe('opus');
+    expect(read(MAPPER)).toMatch(/^model: sonnet$/m);
+    expect(read(WRITER)).toMatch(/^model: opus$/m);
+  });
+
+  it('tell the mapper how a test command runs, and the writer what it may not cite', () => {
+    expect(flat(MAPPER)).toContain('`test.run` and `test.needs` run in a shell from the root of the repo, so a test that lives in a folder is `cd <folder> && <command>`');
+    expect(flat(WRITER)).toMatch(/No path outside the repo can be cited .* nor a file that git ignores/);
   });
 
   it('the writer of a reviewer does not open the builder persona, and takes the example as another repo', () => {
