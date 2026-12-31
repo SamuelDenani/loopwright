@@ -39,7 +39,7 @@ Draft PR
   │    quality gate red  → dispatch coder fixes, push
   │    gate green, draft → promote to ready (starts the Claude review, if on)
   │    review findings   → fix or reply with reasons, never ignore
-  │    review off        → reviewer agent reads what the fixes added
+  │    fixes, no review  → reviewer agent reads what they changed
   │    all settled       → CI verdict on the head, if verdict.ci asks for one
   ▼
 Ready PR, gate green, reviews addressed → merge
@@ -73,9 +73,11 @@ Ready PR, gate green, reviews addressed → merge
   `claude-review` check shows up as skipped, which GitHub counts as passing, so
   do not require it in branch protection.
 
-  `install.sh` does not overwrite a workflow. An install from before this keeps
-  reviewing every push until you delete
-  `.github/workflows/claude-code-review.yml` and run `install.sh` again.
+  `install.sh` does not overwrite a workflow or a skill, so an install from
+  before this keeps reviewing every push. To update it, replace the files listed
+  under "Turning it on in a repo that already has loopwright" in
+  `docs/loopwright/quality-gate.md`. They go together: the new workflow with the
+  old `/babysit-pr` would wait for a review that never comes.
 - **Where the gate runs.** Every push gets a verdict. With `verdict.local` on,
   the pre-push hook computes it on the machine that pushes, once
   `npm ci --prefix .loopwright` has run in that clone; CI computes it on

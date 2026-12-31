@@ -9,7 +9,7 @@ const GH = `#!/usr/bin/env bash
 case "$*" in
   *nameWithOwner*) echo owner/repo ;;
   *defaultBranchRef*) echo main ;;
-  "variable list"*) echo "\${REVIEW:-}" ;;
+  "variable list"*) [ "\${REVIEW:-}" != refused ] || exit 1; echo "\${REVIEW:-}" ;;
   "secret list"*) echo "\${SECRET:-}" ;;
   "label create"*) echo "$*" >> "$OUT/labels" ;;
   *protection*) [ -z "\${REFUSE:-}" ] || { echo "Upgrade to GitHub Pro (HTTP 403)" >&2; exit 1; }; cat > "$OUT/protection" ;;
@@ -72,7 +72,16 @@ describe('setup.sh', () => {
 
   it('asks for the secret when the review is on and has none', () => {
     expect(setup({}, { REVIEW: 'on' }).stdout).toMatch(/secret MISSING: CLAUDE_CODE_OAUTH_TOKEN/);
-    expect(setup({}, { REVIEW: 'on', SECRET: 'CLAUDE_CODE_OAUTH_TOKEN' }).stdout).toMatch(/review on/);
+    const complete = setup({}, { REVIEW: 'ON', SECRET: 'CLAUDE_CODE_OAUTH_TOKEN' }).stdout;
+    expect(complete).toMatch(/review on/);
+    expect(complete).not.toMatch(/secret MISSING/);
+  });
+
+  it('does not call the review off when it cannot tell, or when an old workflow ignores the switch', () => {
+    expect(setup({}, { REVIEW: 'refused' }).stdout).toMatch(/review unknown/);
+    mkdirSync(join(out, '.github/workflows'), { recursive: true });
+    writeFileSync(join(out, '.github/workflows/claude-code-review.yml'), 'on: pull_request\n');
+    expect(setup({}).stdout).toMatch(/review on/);
   });
 
   it('finishes and says what is missing when the plan has no branch protection', () => {

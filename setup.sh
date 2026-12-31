@@ -26,16 +26,24 @@ ensure_label task 1d76db "Task: implementable unit linked to an RFC"
 ensure_label run-gate fbca04 "Ask CI for a Quality gate verdict on this PR"
 
 # --- Claude review in CI -----------------------------------------------------
-if [ "$(gh variable list --json name,value -q '.[] | select(.name == "CLAUDE_REVIEW") | .value' || true)" != on ]; then
-  echo "review off:     Claude does not review PRs in CI. To turn it on:"
-  echo "                gh variable set CLAUDE_REVIEW --body on"
-  echo "                gh secret set CLAUDE_CODE_OAUTH_TOKEN"
-elif gh secret list --json name -q '.[].name' | grep -qx CLAUDE_CODE_OAUTH_TOKEN; then
-  echo "review on:      Claude reviews every push to a PR that is not a draft"
-else
-  echo "secret MISSING: CLAUDE_CODE_OAUTH_TOKEN — the Claude review is on and needs it."
-  echo "                Set it with: gh secret set CLAUDE_CODE_OAUTH_TOKEN"
-fi
+review_workflow=.github/workflows/claude-code-review.yml
+review=$(gh variable list --json name,value -q '.[] | select(.name == "CLAUDE_REVIEW") | .value') || review=unknown
+# A workflow from before the switch existed reviews whatever the variable says.
+if [ -f "$review_workflow" ] && ! grep -q 'vars.CLAUDE_REVIEW' "$review_workflow"; then review=on; fi
+case "$review" in
+  [oO][nN])
+    echo "review on:      Claude reviews every push to a PR that is not a draft"
+    if ! gh secret list --json name -q '.[].name' | grep -qx CLAUDE_CODE_OAUTH_TOKEN; then
+      echo "secret MISSING: CLAUDE_CODE_OAUTH_TOKEN — the Claude review is on and needs it."
+      echo "                Set it with: gh secret set CLAUDE_CODE_OAUTH_TOKEN"
+    fi ;;
+  unknown)
+    echo "review unknown: could not read the CLAUDE_REVIEW variable (reason above)" ;;
+  *)
+    echo "review off:     Claude does not review PRs in CI. To turn it on:"
+    echo "                gh variable set CLAUDE_REVIEW --body on"
+    echo "                gh secret set CLAUDE_CODE_OAUTH_TOKEN" ;;
+esac
 
 # --- branch protection -------------------------------------------------------
 # A verdict must be green before anything merges into the default branch: the

@@ -73,20 +73,23 @@ verdict nobody computed is a green build that was bought.
    that regenerates the baseline must justify it explicitly in the
    description; treat an unexplained baseline change as a red flag on review.
 4. **Gate green and PR is draft** → promote it: `gh pr ready <N>`. In a repo
-   that turned the Claude review on, this starts the `claude-review` check, and
-   rule 2 waits for it on the next tick. When that check is skipped or absent on
-   a ready PR, the review is off: do not wait for it.
+   that turned the Claude review on, this starts the `claude-review` check
+   within a minute, and rule 2 waits for it. On a ready PR, a check that is
+   skipped or absent means the review is off: do not wait for it.
 5. **Unaddressed review findings** (Claude review or human) → triage each:
    - Real problem → dispatch a coder fix, push, reply to the comment with
      what changed.
    - Disagree → reply explaining why, with evidence. Never silently ignore a
      finding, and never change code just to appease a review you believe is
      wrong.
-6. **Claude review off, and this loop pushed fixes nobody else has read** →
-   dispatch a fresh **reviewer** agent on them (the diff of the commits pushed
-   since the PR opened, the spec path and the issue number). Post its result as
-   a PR comment that names the commit it read. Findings go through rule 5. Once
-   per head: skip this when such a comment already names it.
+6. **This loop pushed fixes nobody else has read**, because no `claude-review`
+   succeeded on the current head (it is off, or it failed) → dispatch a fresh
+   **reviewer** agent on those fix commits only, with the spec path (the RFC
+   body, for a feature→main PR) and the answers already given to earlier
+   findings. Post its result as a PR comment that names the commit it read. The
+   next round starts after that commit, and there is none while it is the head.
+   Only blocker and major findings go through rule 5. After two rounds, stop
+   and report what is still open to the user.
 7. **Gate green, not draft, reviews addressed** → first settle whether this
    PR needs a CI verdict on its head. It does when `verdict.ci` is
    `default-branch` and the PR targets the default branch, or when somebody
