@@ -10,8 +10,8 @@ describe('/grill-rfc, after the person approves the set and the tasks exist', ()
   const text = flat(GRILL);
 
   it('registers the set with the text of each task, then records one approval each, with the words of the person', () => {
-    expect(text).toMatch(/register the set as section 2 of `\/execute-issue` does, with `node \.loopwright\/loop\/cli\.mjs ledger tasks --rfc <N> --input <file>` and each task's `text`.*`node \.loopwright\/loop\/cli\.mjs ledger approval --rfc <N> --input <file>` with `\{ "task", "by", "who", "where" \}`/);
-    expect(text).toMatch(/`by` is `person`, `who` their name and `where` their own words of approval/);
+    expect(text).toMatch(/register the set as section 2 of `\/execute-issue` does, `text` included, with `node \.loopwright\/loop\/cli\.mjs ledger tasks --rfc <N> --input <file>`.*`node \.loopwright\/loop\/cli\.mjs ledger approval --rfc <N> --input <file>` with `\{ "task", "by", "who", "where" \}`/);
+    expect(text).toMatch(/`by` is `person`, `who` their GitHub login, not their name.*`where` their own words of approval/);
   });
 
   it('records an approval that the person told an agent to give as the agent\'s, with that instruction, and not a mode that allows acting alone', () => {
@@ -26,9 +26,15 @@ describe('/grill-rfc, after the person approves the set and the tasks exist', ()
 describe('/execute-issue', () => {
   const text = flat(EXECUTE);
 
-  it('registers a task with its text, as `text <ref>` prints it', () => {
-    expect(text).toMatch(/"labels": \[\], "text": "\.\.\."/);
-    expect(text).toMatch(/`text` is what `text <ref>` prints/);
+  it('registers every task that is not done at the start of each run, and takes its text from a command and never from the agent', () => {
+    expect(text).toMatch(/At the start of each run, a resumed one too, and before `\/babysit-pr` dispatches anything on a task, register every task of `show` that is not done, with its `text`: the same text is a no-op/);
+    expect(text).toMatch(/never type the `text` of a task: this line fills it from `text <ref>`/);
+    expect(text).toMatch(/"labels": \[\], "criteria"/);
+  });
+
+  it('allows the one exception to a wave that asks nothing, and registers again after a ruling that changes a criterion', () => {
+    expect(text).toMatch(/asking the person anything\. The approvals of section 2 are the one exception/);
+    expect(text).toMatch(/A ruling that changes a criterion: register again, and record the approval with the words of whoever decided/);
   });
 
   it('shows the person the title and criteria of the tasks that wait for an approval once, before the first dispatch, and never records one that they did not give', () => {
@@ -44,7 +50,9 @@ describe('/execute-issue', () => {
 
 describe('/babysit-pr', () => {
   it('goes on from a refusal for an approval the way /execute-issue does', () => {
-    expect(flat(BABYSIT)).toMatch(/`fix` refused for a task with no approval of its current text: ask the person and record it as section 2 of `\/execute-issue` says/);
+    const text = flat(BABYSIT);
+    expect(text).toMatch(/Before it dispatches anything on a task, register the tasks again as section 2 of `\/execute-issue` says/);
+    expect(text).toMatch(/Any dispatch may be refused for a task with no approval of its current text: ask the person and record it as that section says; with nobody there \(under `\/loop`\), report the task as waiting for the person and do not ask again on each tick/);
   });
 });
 
