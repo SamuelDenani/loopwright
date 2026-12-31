@@ -1,5 +1,5 @@
 /** Reading and writing the loop's own files. A file that is not there reads as null; a broken one throws, with its path. */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { parse, stringify } from 'yaml';
 
@@ -20,7 +20,12 @@ export function writeText(path, text) {
   mkdirSync(dirname(path), { recursive: true });
   const partial = `${path}.${process.pid}.tmp`;
   writeFileSync(partial, text);
-  renameSync(partial, path);
+  try {
+    renameSync(partial, path);
+  } catch (error) {
+    rmSync(partial, { force: true });
+    throw error;
+  }
 }
 
 export const writeJson = (path, value) => writeText(path, `${JSON.stringify(value, null, 2)}\n`);

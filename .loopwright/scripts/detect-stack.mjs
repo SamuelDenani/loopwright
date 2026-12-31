@@ -8,29 +8,38 @@
  *
  * Usage: node .loopwright/scripts/detect-stack.mjs
  */
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isMain } from './lib/is-main.mjs';
 import { LOOPWRIGHT_DIR, HOST_ROOT, CONFIG_PATH } from './lib/paths.mjs';
 
-const CANDIDATE_ROOTS = ['src', 'app', 'pages', 'lib', 'components', 'server', 'tests', '__tests__', 'test'];
+const CANDIDATE_ROOTS = ['src', 'app', 'pages', 'lib', 'components', 'server', 'tests', '__tests__', 'test', 'packages'];
 
 function isDirectory(path) {
   return existsSync(path) && statSync(path).isDirectory();
 }
 
-function readDeps(hostRoot, notices) {
+/**
+ * `bun init` declares typescript as a peer dependency. From there only it
+ * counts, and only beside a tsconfig: a library may just name the range.
+ */
+function usesTypescript(hostRoot, deps, peers) {
+  return 'typescript' in deps || ('typescript' in (peers ?? {}) && existsSync(join(hostRoot, 'tsconfig.json')));
+}
+
+function readPackage(hostRoot, notices) {
   const pkgPath = join(hostRoot, 'package.json');
   if (!existsSync(pkgPath)) {
     notices.push('package.json not found — all collectors left unconfigured');
-    return null;
+    return { deps: null, scripts: {}, typed: false };
   }
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
-  return { ...pkg.dependencies, ...pkg.devDependencies };
+  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+  return { deps, scripts: pkg.scripts ?? {}, typed: usesTypescript(hostRoot, deps, pkg.peerDependencies) };
 }
 
-function detectTypecheck(hostRoot, deps, notices) {
-  if (deps && 'typescript' in deps && existsSync(join(hostRoot, 'tsconfig.json'))) {
+function detectTypecheck(hostRoot, typed, notices) {
+  if (typed && existsSync(join(hostRoot, 'tsconfig.json'))) {
     return { adapter: 'tsc' };
   }
   notices.push('typecheck: no typescript + tsconfig.json found — left unconfigured');
@@ -51,9 +60,37 @@ function detectLint(hostRoot, deps, notices) {
   return { adapter: 'unconfigured' };
 }
 
-function detectTests(deps, notices) {
-  if (deps && 'vitest' in deps) return { adapter: 'vitest' };
-  if (deps && 'jest' in deps) return { adapter: 'jest' };
+/** `bun test` itself: not `bun run test`, which runs a script of the project. */
+const BUN_TEST = /(?<![\w-])bun(\s+((--cwd|--preload|--env-file|-r)\s+\S+|-{1,2}\w[\w-]*(=\S+)?))*\s+test(?![\w:.-])/;
+/** vitest or jest run as a command, not a path such as `./jest.setup.ts`. */
+const OTHER_RUNNER = /((?<![^\s;&|("'])|bin\/)(vitest|jest)(\.js)?(?![^\s;&|)"'@])/;
+const TEST_FILE = /[._](test|spec)[._]?\.[cm]?[jt]sx?$/;
+
+/** Whether a test file of the project imports from `bun:test`. */
+function importsBunTest(dir) {
+  return readdirSync(dir, { withFileTypes: true }).some((entry) => {
+    if (entry.name === 'node_modules' || entry.name.startsWith('.')) return false;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return importsBunTest(path);
+    return entry.isFile() && TEST_FILE.test(entry.name) && /from ['"]bun:test['"]/.test(readFileSync(path, 'utf8'));
+  });
+}
+
+function usesBunTest(hostRoot, scripts) {
+  return Object.values(scripts).some((script) => BUN_TEST.test(script)) || importsBunTest(hostRoot);
+}
+
+/**
+ * Bun as package manager says nothing about the runner. The `test` script does,
+ * and wins over dependencies; without a runner installed, any script or test
+ * file that uses Bun's counts.
+ */
+function detectTests(hostRoot, deps, scripts, notices) {
+  const main = scripts.test ?? '';
+  if (BUN_TEST.test(main) && !OTHER_RUNNER.test(main)) return { adapter: 'bun' };
+  const installed = ['vitest', 'jest'].find((runner) => deps && runner in deps);
+  if (installed) return { adapter: installed };
+  if (deps && usesBunTest(hostRoot, scripts)) return { adapter: 'bun' };
   notices.push('tests: no runner configured');
   return { adapter: 'unconfigured' };
 }
@@ -72,30 +109,30 @@ function detectAudit(hostRoot, notices) {
   return { adapter: 'unconfigured' };
 }
 
-function detectSources(hostRoot, deps, notices) {
+function detectSources(hostRoot, typed, notices) {
   const roots = CANDIDATE_ROOTS.filter((d) => isDirectory(join(hostRoot, d)));
   if (roots.length === 0) {
     notices.push('sources: no conventional source directory found — defaulting roots to ["src"]');
     roots.push('src');
   }
-  const isTs = Boolean(deps && 'typescript' in deps);
-  const extensions = isTs ? ['.ts', '.tsx'] : ['.js', '.jsx', '.mjs'];
-  return { roots, extensions };
+  const extensions = typed ? ['.ts', '.tsx'] : ['.js', '.jsx', '.mjs'];
+  // A package's build output sits inside the root, beside what it was built from.
+  return roots.includes('packages') ? { roots, extensions, ignore: ['**/dist/**'] } : { roots, extensions };
 }
 
 export function detectStack(hostRoot) {
   const notices = [];
-  const deps = readDeps(hostRoot, notices);
+  const { deps, scripts, typed } = readPackage(hostRoot, notices);
 
   const collectors = {
-    typecheck: detectTypecheck(hostRoot, deps, notices),
+    typecheck: detectTypecheck(hostRoot, typed, notices),
     lint: detectLint(hostRoot, deps, notices),
-    tests: detectTests(deps, notices),
+    tests: detectTests(hostRoot, deps, scripts, notices),
     audit: detectAudit(hostRoot, notices),
     duplication: { adapter: 'jscpd' },
   };
 
-  const sources = detectSources(hostRoot, deps, notices);
+  const sources = detectSources(hostRoot, typed, notices);
 
   return { sources, collectors, notices };
 }

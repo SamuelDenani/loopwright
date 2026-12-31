@@ -4,7 +4,11 @@
 #   bash .loopwright/tests/installer-no-gate.test.sh
 set -euo pipefail
 SOURCE=$(pwd)
-work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+# The same two things as in installer.test.sh, which no host gets: other worktrees, and the reports of a test run.
+marker="$SOURCE/.claude/worktrees/installer-test"
+reports="$SOURCE/.loopwright/loop/reports"
+work=$(mktemp -d); trap 'rm -rf "$work" "$marker" "$reports"; rmdir "$SOURCE/.claude/worktrees" 2>/dev/null || true' EXIT
+mkdir -p "$marker" "$reports" && echo x > "$marker/file" && echo x > "$reports/test-results.json"
 fail() { echo "FAIL: $1"; exit 1; }
 git_t() { git -c user.name=t -c user.email=t@example.com "$@"; }
 install() { LOOPWRIGHT_SOURCE="$SOURCE" bash "$SOURCE/install.sh" 2>&1; }
@@ -21,6 +25,9 @@ node .loopwright/loop/cli.mjs shortcuts >/dev/null || fail "loop shortcuts does 
 [ -z "$(ls .github/workflows 2>/dev/null)" ] || fail "a workflow was vendored"
 [ -f .github/ISSUE_TEMPLATE/task.yml ] || fail "the issue templates are missing"
 [ -f .claude/agents/coder.md ] || fail "the agents are missing"
+[ ! -e .claude/worktrees ] || fail ".claude/worktrees was copied into the host"
+[ ! -e .loopwright/loop/reports ] || fail "loop/reports was copied into the host"
+[ -f .claude/skills/onboard/SKILL.md ] && [ -f .claude/agents/area-mapper.md ] && [ -f .claude/agents/persona-writer.md ] || fail "/onboard and its two agents are missing"
 [ -f docs/loopwright/principles.md ] || fail "the docs are missing"
 [ -f setup.sh ] || fail "setup.sh is missing"
 [ -f .loopwright/loop/cli.mjs ] && [ -f .loopwright/scripts/run-report.mjs ] || fail "the loop or the scripts it imports are missing"

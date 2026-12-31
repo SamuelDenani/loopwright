@@ -27,6 +27,16 @@ describe('loop shortcuts, in a JavaScript repo', () => {
   });
 });
 
+describe('loop shortcuts, for what the gate does not count', () => {
+  it('lists every spelling that the analyzer counts for nothing (tests/shortcuts.test.mjs runs it on each), and these are named', async () => {
+    const [, notMeasured] = (await callLoop(['shortcuts'], { root: makeRepo({ '.loopwright/config.json': { collectors: { tests: { adapter: 'vitest' } } } }) })).out.split(NOT_MEASURED);
+    for (const { act, notMeasured: spellings } of ACTS) {
+      for (const spelling of spellings) expect(notMeasured, act).toMatch(new RegExp(`^- ${act}: .*\`${spelling.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\``, 'm'));
+    }
+    expect(ACTS.flatMap(({ notMeasured: spellings }) => spellings)).toEqual(expect.arrayContaining([expect.stringContaining('.skipIf('), expect.stringContaining('.catch(() => {})')]));
+  });
+});
+
 describe('loop shortcuts, in a repo with no gate', () => {
   const withMap = (map) => callLoop(['shortcuts'], { root: makeRepo(map ? { '.loopwright/map.yml': map } : {}) });
 

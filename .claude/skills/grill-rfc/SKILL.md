@@ -10,6 +10,19 @@ initial deliberation in the issue body; your job is to interrogate it until
 you reach a shared understanding, then turn the result into the refined RFC
 and its task sub-issues.
 
+## 0. Onboarding
+
+Before any work, ask whether this repo was onboarded:
+
+```bash
+node .loopwright/loop/cli.mjs onboard status
+```
+
+- Exit 0: go on.
+- Exit 1: say what `status` lists as missing, and start `/onboard`. Do nothing
+  of this skill until it is complete.
+- Exit 2: report the error and stop.
+
 ## 1. Load
 
 ```bash
@@ -22,26 +35,18 @@ seeds the design tree below — its central decision is the root.
 Then create the run's **native task spine** (TaskCreate), in this order:
 `Grill` · `Reverse grill` · `Architect` · `Rewrite RFC body` ·
 `Draft sub-issues` · `Review sub-issues` · `Create sub-issues`. No dependency
-edges — the spine is sequential and reads that way by id. It exists so the
-user can see the shape of the run before the first question.
+edges — the spine is sequential and reads that way by id.
 
 Keep it live for the rest of the session. A phase goes in_progress when it
 starts and completed when its output is **adjudicated**, not when an agent
-replies — otherwise the list goes green while the work is still open. A phase
-that legitimately did nothing still completes, carrying the reason in its
-label ("no boundaries — 7 decisions internal"); a phase vanishing mid-run
-reads as a bug.
+replies. A phase that did nothing still completes, with the reason in its label
+("no boundaries — 7 decisions internal").
 
-**One task per agent dispatch, with one exception** — the fact-finding
-sub-agents §2 dispatches during the grill. Those are per-round and unbounded
-like the rounds themselves, so they fold into the `Grill` task's label rather
-than spawning their own. The review fan-outs (`boundary-reviewer` in §2c,
-`set-reviewer` and the per-draft `sub-issue-reviewer`s in §4b) each get their
-own native task — those are bounded, and they're the stretches where the user
-is genuinely in the dark, unlike the grill itself where the user is being
-asked questions. So `Grill` and `Architect` carry their progress in the task
-label ("Grilling: round 3, 4 questions open") rather than spawning a task per
-round: a task per round is unbounded and would bury the spine.
+**One task per agent dispatch, except the fact-finding sub-agents of §2**, which
+fold into the `Grill` task's label ("Grilling: round 3, 4 questions open"). The
+review fan-outs (`boundary-reviewer` in §2c, `set-reviewer` and the per-draft
+`sub-issue-reviewer`s in §4b) each get their own native task: they are bounded,
+and the stretches where the user is in the dark.
 
 ## 2. Grill
 
@@ -70,11 +75,29 @@ question still open in this round belongs to a _later_ round, not this one.
 
 Finding _facts_ is your job, never the user's. When a frontier question needs
 a fact from the environment (this codebase, the quality gate config, an
-upstream library, existing issues), dispatch a sub-agent to find it — don't
-ask the user for anything you could look up yourself. Don't block on it: a
-running exploration is an unsettled prerequisite, so only the questions
-downstream of it wait for the sub-agent to report — ask the rest of the
-frontier now. The _decisions_ are the user's — put each to them and wait.
+upstream library, existing issues), dispatch a sub-agent to find it. Don't block
+on it: only the questions downstream of it wait for the report. The _decisions_
+are the user's — put each to them and wait.
+
+A question about the code goes to the **investigator**, sent as the builder of the
+area it is about (the areas are in `.loopwright/map.yml`). Write the brief as
+JSON, every field needed (`symptom` is the question, the one criterion says what
+the answer must show), and open the agent with the prompt that this prints.
+`cause` in its answer holds where the fact is and what it is, `reproduced` is that
+you saw it, `ruledOut` the other place that you checked; a fact that cannot be
+found comes back `blocked`:
+
+```json
+{ "role": "investigator", "task": 33, "title": "...", "symptom": "...",
+  "paths": ["dir/**"], "outside": ["Changing any file."], "done": "The question is answered.",
+  "criteria": [{ "id": "A1", "action": "...", "effect": "...", "check": "..." }] }
+```
+
+```bash
+node .loopwright/loop/cli.mjs brief --input <brief file>
+```
+
+Exit 1: fix the brief as the lines say; nothing is recorded.
 
 The grill is done when the frontier is empty: every branch of the design tree
 visited, nothing left silently assumed. The user may explicitly defer a
@@ -83,14 +106,12 @@ the RFC's **Open questions**, not in limbo.
 
 ## 2b. Reverse grill
 
-An empty frontier proves *you* have no questions left — it proves you
-understand the user, not that the user understands what is about to be
-built. Shared understanding is bidirectional, so before closing, flip the
-table: now the questions test the user, same `❓/➡️` format, but the
-➡️ line is what the settled design says (revealed after they answer, or as
-the "check yourself" key).
+An empty frontier proves *you* understand the user, not that the user understands
+what is about to be built. So before closing, flip the table: the questions test
+the user, same `❓/➡️` format, but the ➡️ line is what the settled design says
+(revealed after they answer).
 
-Draw them from the two places where surprises hide:
+Draw them from the places where surprises hide:
 
 - **Business-rule branches** — walk the ifs of the settled design as
   concrete scenarios: "an order with X and Y arrives — what does the system
@@ -100,11 +121,16 @@ Draw them from the two places where surprises hide:
   "this changes `<module>`; what happens to <existing flow> after this
   ships?" Include the non-obvious blast radius you found while gathering
   facts.
+- **What each touched area says must never break** — for every area of
+  `.loopwright/map.yml` that the settled design touches, read its `rules`
+  and the repo-wide `never`, and ask one scenario that would break each:
+  "after this ships, <rule>: what keeps it true when <the change> happens?"
+  An answer that cannot say what keeps it true is a gap, and the design is
+  reopened there.
 
-An answer that diverges from the settled design means that branch was
-**not** actually settled — reopen it on the frontier and grill it again
-(the divergence is the question). An "I don't know" is a gap, not a
-failure: explain, then re-check with a different scenario.
+An answer that diverges from the settled design means that branch was **not**
+settled: reopen it on the frontier (the divergence is the question). An "I don't
+know" is a gap, not a failure: explain, then re-check with another scenario.
 
 The session is done when both directions hold: your frontier is empty AND
 the user's answers match the design. Do not move to step 3 until the user
@@ -146,10 +172,9 @@ EXCLUDED (internal)
 The EXCLUDED list is **mandatory and reasoned**. It turns a silent judgment
 into an explicit claim the user can scan in seconds.
 
-**Zero boundaries is a legitimate outcome** — but an all-empty BOUNDARIES
-list is still an extraction, and declaring everything internal is the
-cheapest way to skip this phase. Review it anyway (next step). Only once the
-reviewer confirms: report it plainly, complete `Architect` with the reason in
+**Zero boundaries is a legitimate outcome** — but declaring everything internal is
+the cheapest way to skip this phase, so review it anyway (next step). Only once
+the reviewer confirms: report it plainly, complete `Architect` with the reason in
 its label ("no boundaries — 7 decisions internal"), and go to §3.
 
 ### Review the extraction
@@ -159,15 +184,12 @@ settled design tree and the ledger. Adjudicate every finding yourself — apply,
 reject with a reason, or park. It reviews; you rewrite.
 
 Give the user one changelog line for this round — `boundary-reviewer: no
-change`, or what you changed and why — never the raw verdict. That line is
-the standing evidence for whether this reviewer earns its place.
+change`, or what you changed and why — never the raw verdict. It is the standing
+evidence for whether this reviewer earns its place.
 
-Dispatch it even when BOUNDARIES is empty. A wrongly-empty ledger is exactly
-what this reviewer is best placed to catch — a missed seam surfaces as an
-EXCLUDED entry that meets the test.
-
-Running it before the drawing means a boundary that should not exist is never
-drawn and never shown.
+Dispatch it even when BOUNDARIES is empty: a missed seam surfaces as an EXCLUDED
+entry that meets the test. Running it before the drawing means a boundary that
+should not exist is never drawn.
 
 ### Draw
 
@@ -203,9 +225,8 @@ gh issue comment <N> --body-file architecture.md              # first post
 gh issue comment <N> --edit-last --body-file architecture.md  # revisions
 ```
 
-`--edit-last` targets your most recent comment. If the user has commented
-since, capture the id from the URL the first post printed
-(`...#issuecomment-<id>`) and patch it directly instead:
+If the user has commented since, `--edit-last` misses: patch by the id in the
+URL the first post printed (`...#issuecomment-<id>`):
 
 ```bash
 gh api --method PATCH /repos/<owner>/<repo>/issues/comments/<id> -F body=@architecture.md
@@ -221,17 +242,14 @@ Two gates:
 - **Yours.** If a seam cannot be drawn without inventing a fact nobody
   decided, that is a frontier question. Stop and ask; never guess.
 
-On approval, complete `Architect`. The phase's output is the approved
-diagrams, so it closes here — not back when the boundary-reviewer's findings
-were adjudicated, which is mid-phase with the drawing and both gates still
-ahead.
+On approval, complete `Architect`: its output is the approved diagrams, so it
+closes here, not when the boundary-reviewer's findings were adjudicated.
 
-The architecture stays in the comment and **never enters the RFC body**. The
-planner in `/execute-issue` reads the body via `gh issue view`, which does not
-return comments — so a diagram that drifts cannot become the input a later
-planner plans from. The architecture is scaffolding: its consumers are the
-sub-issue phase, which needs the seams, and the user's eyes. Its job ends when
-the sub-issues are created.
+The architecture stays in the comment and **never enters the RFC body**: the
+planner in `/execute-issue` reads the body via `gh issue view`, which returns no
+comments, so a diagram that drifts cannot become what a planner plans from. Its
+consumers are the sub-issue phase and the user's eyes; its job ends when the
+sub-issues are created.
 
 ## 3. Rewrite the issue
 
@@ -258,10 +276,9 @@ Mark `Draft sub-issues` in_progress. Drafts are **files**, not issues —
 user approves: splitting or merging real issues leaves orphaned
 relationships, while splitting a file is free.
 
-Draft them **granular from the start**. The review rounds below are a safety
-net, not the mechanism — the cheapest way to minimise loops is to not draft a
-fat sub-issue in the first place. Where the ledger has seams, they are the
-split lines.
+Draft them **granular from the start**: the review rounds below are a safety net,
+and the cheapest way to avoid loops is not to draft a fat sub-issue. Where the
+ledger has seams, they are the split lines.
 
 A draft is correctly sized when all three hold:
 
@@ -273,8 +290,25 @@ A draft is correctly sized when all three hold:
 3. **Vertical slice** — test plus implementation plus wiring, shippable
    alone. Never a horizontal layer such as "define all the types".
 
-Draft body: goal, acceptance criteria (checkboxes), pointers into the RFC,
-and which drafts it is blocked by.
+Draft body, in this order: a first line `Parent RFC: #<N>` (`/babysit-pr` finds
+the RFC by it), then `Paths:` (the paths it expects to touch, each `dir/**` or an
+exact file in backticks, separated by commas: ``Paths: `a/**`, `b/notes.md` ``;
+`/execute-issue` takes the backticks off) and `Areas:` (the areas of `.loopwright/map.yml` that those paths
+belong to, `rest` for what none covers), then goal, acceptance criteria
+(checkboxes), pointers into the RFC, and which drafts it is blocked by.
+
+Draft each criterion in one shape, which a review later answers by its id:
+
+```markdown
+- [ ] **A1** <action> → <effect>
+      Check: <how someone verifies it>
+```
+
+The action is something somebody does, the effect is what is observable
+afterwards, and the check is how to see it: a command, a named test, or a
+thing to read. A criterion that lacks one of the three is not finished. The
+ids are `A1`, `A2`, ... within the draft, and they never change once the
+set is approved.
 
 Then **log the whole set to the user** — titles, one-line goals and the
 dependency edges. This is visibility, not an approval gate: do not wait.
@@ -298,13 +332,11 @@ parallel, one native task each (`Review: <title>`). Each gets exactly one
 draft path plus the RFC and the ledger — never the other drafts. Adjudicate,
 then rewrite.
 
-**Converge.** If the draft round produced any split or merge, the set changed:
-run the set-reviewer once more on the revised set, and give each newly-born
-draft its one sub-issue review. Cap at **one** re-entry; then adjudicate the
-residuals yourself and carry them into the approval message.
-
-Suffix the re-entry round's native tasks `(round 2)` so they do not collide
-with the first round's by name.
+**Converge.** If the draft round produced any split or merge, run the
+set-reviewer once more on the revised set, and give each newly-born draft its one
+sub-issue review (suffix those native tasks `(round 2)`). Cap at **one**
+re-entry; then adjudicate the residuals yourself and carry them into the approval
+message.
 
 After each round give the user one line — never the raw verdicts:
 
@@ -317,21 +349,29 @@ boundary-reviewer: no change
 ## 4c. Approve, then create
 
 Present the final set for approval — titles, one-line goals, dependency edges,
-and any residual findings you parked.
+paths and areas, and any residual findings you parked — as waves: what starts
+now, and what waits and for what. A task waits for its blockers, and for any
+task of the wave with paths that overlap its own; no more than `loop.maxParallel`
+of `.loopwright/config.json` start together (3, with no such key or no file). `next` has the last word once the issues
+exist: it also counts shared files and other RFCs.
 
-If the user rejects it, treat their objection as a set-level finding: apply
-it, re-run the set-reviewer once on the revised set, sub-issue-review only
-newly-born drafts, and present again. A user objection is never parked and is
-not subject to the re-entry cap.
+```
+wave 1   catalog page     catalog     a/**
+         card balance     payments    b/**
+wave 2   pay with a card  checkout    c/**   waits for: card balance
+```
+
+If the user rejects it, treat their objection as a set-level finding: apply it,
+re-run the set-reviewer once, sub-issue-review only newly-born drafts, and
+present again. A user objection is never parked, and the re-entry cap does not
+apply.
 
 On approval, mark `Create sub-issues` in_progress.
 
-Create in dependency order, blockers first, so every issue number exists
-before something needs to reference it. As you create each one, replace its
-draft-slug "blocked by" line with the real issue numbers — a published issue
-must never reference a scratch filename. The native `addBlockedBy` edge below
-is what actually encodes the dependency; the line in the body is only for a
-human reading it.
+Create in dependency order, blockers first, so every issue number exists before
+something references it. As you create each one, replace its draft-slug "blocked
+by" line with the real issue numbers: a published issue never names a scratch
+file. The native `addBlockedBy` edge below is what encodes the dependency.
 
 ```bash
 gh issue create --title "Task: <title>" --label task --body-file draft-<slug>.md
@@ -351,17 +391,15 @@ gh api graphql -F query='mutation { addSubIssue(input:{issueId:"<rfc-id>", subIs
 gh api graphql -F query='mutation { addBlockedBy(input:{issueId:"<blocked-id>", blockingIssueId:"<blocker-id>"}) { issue { number } } }'
 ```
 
-Finally, reconcile the RFC body. §3's **Task breakdown** was written before
-drafting, and the review rounds exist to change which sub-issues there are —
-so by now it is very likely wrong. Rewrite that section to the issues actually
-created, with their real numbers and edges, and push it:
+Finally, reconcile the RFC body: §3's **Task breakdown** was written before the
+review rounds changed which sub-issues there are. Rewrite it to the issues
+actually created, with their real numbers and edges, and push it:
 
 ```bash
 gh issue edit <N> --body-file refined.md
 ```
 
-The body is the surface `/execute-issue`'s planner reads. A stale task
-breakdown there is the same defect the architecture comment exists to avoid.
+The body is what `/execute-issue`'s planner reads: a stale breakdown misleads it.
 
 ## 5. Report
 

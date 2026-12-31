@@ -18,19 +18,19 @@ function gate(...args) {
 }
 
 /** Scores a run of `adapter` that produced `raw`, and coverage when `lines` is given. */
-function score({ adapter = 'vitest', raw, lines, dropPolicies = [] }) {
+function score({ adapter = 'vitest', raw, command, lines, dropPolicies = [] }) {
   const config = JSON.parse(readFileSync(join(ENGINE, 'config.default.json'), 'utf8'));
   for (const id of dropPolicies) delete config.metrics[id];
   config.sources = { roots: ['src'], extensions: ['.mjs'] };
   config.collectors = {
     typecheck: UNCONFIGURED, lint: UNCONFIGURED, audit: UNCONFIGURED, duplication: UNCONFIGURED,
-    tests: { adapter, command: `exit ${raw.success ? 0 : 1}` },
+    tests: { adapter, command: command ?? `exit ${raw.success ? 0 : 1}` },
   };
   writeFileSync(join(host, '.loopwright/config.json'), JSON.stringify(config));
 
   const reports = join(host, '.loopwright/reports');
   mkdirSync(join(reports, 'coverage'), { recursive: true });
-  writeFileSync(join(reports, 'test-results.json'), JSON.stringify(raw));
+  if (raw) writeFileSync(join(reports, 'test-results.json'), JSON.stringify(raw));
   if (lines !== undefined) {
     const total = Object.fromEntries(['lines', 'branches', 'functions', 'statements'].map((key) => [key, { pct: lines }]));
     writeFileSync(join(reports, 'coverage/coverage-summary.json'), JSON.stringify({ total }));
@@ -140,5 +140,32 @@ describe('a passing run', () => {
     const { status, report } = score({ raw: passing, lines: 50 });
     expect(status).toBe(1);
     expect(blocked(report)).toContain('coverage.lines');
+  });
+});
+
+describe('under bun', () => {
+  /** A command that leaves what that recorded run of Bun left. */
+  function replay(run, status) {
+    const from = (name) => `'${join(ENGINE, 'tests/fixtures/bun/1.3.14', `${run}.${name}`)}'`;
+    const coverage = run === 'green' ? `mkdir -p .loopwright/reports/coverage; cp ${from('lcov.info')} .loopwright/reports/coverage/lcov.info; ` : '';
+    return `cp ${from('junit.xml')} .loopwright/reports/junit.xml; ${coverage}cat ${from('stderr.txt')} >&2; exit ${status}`;
+  }
+
+  it('names the broken test and the file that does not load', () => {
+    const { status, stdout, report } = score({ adapter: 'bun', command: replay('failing', 1) });
+    expect(status).toBe(1);
+    expect(blocked(report)).toEqual(['tests.failed', 'tests.suitesFailed']);
+    expect(stdout).toContain('math.test.ts — math <group> & "q" > inner > breaks — error: expect(received).toBe(expected)');
+    expect(stdout).toContain("missing.test.ts — Cannot find module './nope'");
+  });
+
+  it('shows branches and statements as not measured, and blocks on the line floor', () => {
+    const { report } = score({ adapter: 'bun', command: replay('green', 0) });
+    const metric = (id) => report.metrics.find((entry) => entry.id === id);
+    for (const id of ['coverage.branches', 'coverage.statements']) {
+      expect(metric(id)).toMatchObject({ current: null, status: 'warn', reason: 'no data collected for this metric' });
+    }
+    expect(metric('coverage.lines')).toMatchObject({ current: 85.71, status: 'new' });
+    expect(metric('coverage.functions')).toMatchObject({ current: 66.67, status: 'block' });
   });
 });

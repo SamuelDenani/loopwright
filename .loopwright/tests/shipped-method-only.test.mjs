@@ -14,6 +14,8 @@ import { SAMPLES } from './host-samples.mjs';
 const ROOT = resolve(import.meta.dirname, '../..');
 const SECTION = '.loopwright/claude-md-section.md';
 const NO_GATE = '.loopwright/claude-md-section.no-gate.md';
+// The words that the CLI puts around the list of areas in CLAUDE.md: it ships with loop/, so it is read too.
+const AREAS = '.loopwright/loop/templates/areas-section.md';
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
 
 /** The same set install.sh copies: all of .claude, and the section. */
@@ -25,15 +27,17 @@ const SHIPPED = [
   ),
   SECTION,
   NO_GATE,
+  AREAS,
 ];
 
 describe('what install.sh ships', () => {
   it('still copies all of .claude and the section, which is what SHIPPED mirrors', () => {
     const installer = read('install.sh');
-    expect(installer).toMatch(/find \.claude\b/);
+    expect(installer).toMatch(/find \.claude\/agents \.claude\/skills\b/);
     expect(installer).toContain('claude-md-section.md');
     expect(installer).toContain('claude-md-section.no-gate.md');
-    expect(SHIPPED).toEqual(expect.arrayContaining(['.claude/agents/coder.md', '.claude/skills/execute-issue/SKILL.md', SECTION]));
+    expect(installer).toMatch(/for dir in scripts loop/);
+    expect(SHIPPED).toEqual(expect.arrayContaining(['.claude/agents/coder.md', '.claude/skills/execute-issue/SKILL.md', SECTION, AREAS]));
   });
 });
 
@@ -136,7 +140,7 @@ describe('the section for a repo with no gate', () => {
 });
 
 describe('the method that every shipped agent holds', () => {
-  it.each(['coder', 'planner', 'reviewer'])('%s lets the method win over a persona, and never opens another agent', (name) => {
+  it.each(['coder', 'planner', 'reviewer', 'investigator'])('%s lets the method win over a persona, and never opens another agent', (name) => {
     const text = read(`.claude/agents/${name}.md`).replace(/\s+/g, ' ');
     expect(text).toMatch(/method wins/);
     expect(text).toMatch(/never opens? or ends? another agent/i);

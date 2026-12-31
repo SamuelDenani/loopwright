@@ -28,10 +28,13 @@ it blocks. That's what makes the gate adoptable on a codebase with history: you
 don't have to fix the past to start protecting the present.
 
 **Was this green earned or bought?** Skipped tests, `.only`, assertion-free
-tests, coverage-ignore hints, type suppressions, inline `eslint-disable` and
-empty catch blocks are each a first-class metric, ratcheted at zero tolerance.
-None of them fail any normal tool, which is precisely why they need their own
-gate.
+tests, coverage-ignore hints, type suppressions (`@ts-ignore` and its kin),
+inline `eslint-disable` and empty catch blocks are each a first-class metric,
+ratcheted at zero tolerance. None of them fail any normal tool, which is
+precisely why they need their own gate. The gate does not see a cast such as
+`as any`: it is just as forbidden. A pre-commit hook refuses it in staged
+JS and TS files, and review stops the rest
+(`docs/loopwright/quality-gate.md` says what is and is not measured).
 
 Hard floors sit on top of the ratchet (80% line coverage, 0 lint errors, 0
 critical advisories, 5% duplication), so the baseline can't be ratcheted
@@ -78,11 +81,19 @@ curl -fsSL https://raw.githubusercontent.com/SamuelDenani/loopwright/main/instal
 ./setup.sh        # gh auth required: labels, branch protection, initial baseline
 ```
 
+Then run `/onboard` in Claude Code, once. It maps the repo into areas and writes
+a builder and a reviewer persona for each, in one PR that you merge. The loop
+does not start without it. `docs/loopwright/onboarding.md` says how, and holds the
+reference of every `loop` command.
+
 `install.sh` is idempotent. It syncs the engine under `.loopwright/scripts/`
 and the loop's CLI under `.loopwright/loop/`, copies integration files
 (`.claude/`, `.github/`, `.githooks/`, docs) only when they're absent, and never
 touches your `config.json` or `baseline.json`. Your stack stays yours:
-loopwright owns `.loopwright/` and nothing else.
+loopwright owns `.loopwright/` and nothing else. Because it never overwrites an
+agent or a skill, an install that predates `/onboard` has to remove the old ones
+first: the steps are under "Upgrading from v0.4.0" in
+`docs/loopwright/onboarding.md`.
 
 It installs the latest [release](https://github.com/SamuelDenani/loopwright/releases)
 and says which one. To choose, set `LOOPWRIGHT_VERSION` to a version such as
@@ -93,7 +104,7 @@ curl -fsSL https://raw.githubusercontent.com/SamuelDenani/loopwright/main/instal
 ```
 
 **Or use this repo as a template** if you'd rather own the layer itself — you
-get the engine, its 148 tests and its docs as a starting point to modify. Point
+get the engine, its tests and its docs as a starting point to modify. Point
 `sources.roots` in `.loopwright/config.json` at your code and re-baseline.
 
 ## Your toolchain is a detail
@@ -106,7 +117,7 @@ detects which one you're on:
 |---|---|
 | `typecheck` | `tsc` |
 | `lint` | `eslint`, `biome` |
-| `tests` + coverage | `vitest`, `jest` |
+| `tests` + coverage | `vitest`, `jest`, `bun` (`bun test`) |
 | `audit` | `npm-audit` |
 | `duplication` | `jscpd` |
 
@@ -122,7 +133,7 @@ Infrastructure failure must never look like success.
 
 ### Package managers
 
-npm, pnpm and yarn all work. Adapters invoke bare binaries (`tsc`, `vitest`, …)
+npm, pnpm, yarn and Bun all work. Adapters invoke bare binaries (`tsc`, `vitest`, …)
 and the engine resolves them from your `node_modules/.bin` — never through
 `npx`, which falls back to the registry and will happily download an unrelated
 package of the same name when your dependencies aren't installed. The CI
@@ -133,7 +144,13 @@ names, on the Node version your project declares (`.nvmrc`, `.node-version` or
 `audit` is the one collector that is npm-only: `pnpm audit --json` and
 `yarn npm audit` emit a different report shape than `npm-audit` parses, so on a
 pnpm or yarn host the detector leaves `audit` **unconfigured** rather than
-wiring an adapter that would silently report zero advisories.
+wiring an adapter that would silently report zero advisories. A `bun.lock` host
+is left the same way.
+
+Bun as package manager and `bun test` as runner are separate things: a project
+that installs with Bun and tests with vitest or jest gets that adapter. See
+[tests under Bun](docs/loopwright/quality-gate.md#tests-under-bun) for what
+`bun test` can and cannot measure.
 
 ### Private repos and Actions minutes
 
@@ -164,17 +181,21 @@ automatic review. A PR opened outside the loop gets none.
 The gate is the enforcement half. The other half is how work reaches it:
 
 ```
-RFC issue ──/grill-rfc──► task sub-issues ──/execute-issue──► draft PR ──/babysit-pr──► ready, green
-             agent               native parent /              planner (Opus)      gate red → fix & push
-             interrogates        blocked-by edges             coder (Sonnet, TDD)  green → ready for review
-             the design                                       reviewer (fresh ctx) review findings → answer
+/onboard ──► RFC issue ──/grill-rfc──► task sub-issues ──/execute-issue──► draft PR ──/babysit-pr──► ready, green
+ once        agent                     native parent /           planner (Opus)       gate red → fix & push
+             interrogates              blocked-by edges          coder (Sonnet, TDD)  green → ready for review
+             the design                                          reviewer (fresh ctx) review findings → answer
 ```
 
-Three Claude Code skills (`.claude/skills/`) and three agents
-(`.claude/agents/`) drive it. State lives in artifacts — the refined RFC on the
-issue, a committed spec in `docs/specs/`, one commit per plan step, the PR
-conversation — so any session or human can pick up a half-finished task from
-the repo alone.
+Four Claude Code skills (`.claude/skills/`) and the agents they open
+(`.claude/agents/`) drive it. The agents hold method only. What is true of your
+repo, its areas and rules, is written in it by `/onboard` and opens every task
+as a persona. What may run together and what is finished comes from a ledger that
+refuses what is not proven, not from an agent's memory. State lives in
+artifacts: the refined RFC on the issue, a committed spec in `docs/specs/`, one
+commit per plan step, the PR conversation. The ledger is the exception: it is
+on the machine that runs the loop, so another machine starts without it
+(`docs/loopwright/onboarding.md`, under "Limits").
 
 Two rules hold the whole thing together: **"done" is the gate's verdict,
 never the judgement of whoever merges**, and **an irreversible action
@@ -201,9 +222,11 @@ authoritative verdict.
 |---|---|
 | Principles — what is fixed, what is swappable | `docs/loopwright/principles.md` |
 | Flow overview | `docs/loopwright/loop-harness.md` |
+| Onboarding, every `loop` command, upgrading | `docs/loopwright/onboarding.md` |
 | Gate design, metric by metric | `docs/loopwright/quality-gate.md` |
 | Gate engine + adapters | `.loopwright/scripts/` |
 | Loop CLI: `node .loopwright/loop/cli.mjs` lists its commands | `.loopwright/loop/` |
+| Map and personas of your repo, written by `/onboard` | `.loopwright/map.yml`, `.loopwright/personas/` |
 | Policy (metrics, limits, collectors) | `.loopwright/config.json` |
 | Ratchet | `.loopwright/baseline.json` |
 | Agents / skills | `.claude/agents/`, `.claude/skills/` |
@@ -212,8 +235,9 @@ authoritative verdict.
 
 ## Requirements
 
-- Node ≥ 20.11 and a `package.json` — the engine runs on Node, and
-  today's adapters measure a JS/TS repo
+- Node ≥ 20.11 — the engine and the loop's CLI run on Node. A `package.json` is
+  needed for the gate, since today's adapters measure a JS/TS repo; a repo with
+  none gets the loop and no verdict, and every PR stays a draft
 - npm, pnpm or yarn — the engine and its CI workflow detect which from your lockfile
 - [`gh`](https://cli.github.com), authenticated
 - [Claude Code](https://claude.com/claude-code) locally. The
@@ -224,9 +248,20 @@ authoritative verdict.
 ## This repo runs on itself
 
 The engine that ships to your repo lives here under `.loopwright/scripts/`,
-covered by 148 tests in `.loopwright/tests/`, gated by the same workflow that
+covered by its own tests in `.loopwright/tests/`, gated by the same workflow that
 will gate your PRs — baseline, integrity metrics and all. If the gate is wrong,
 it's wrong here first.
+
+## Credit
+
+The onboarding and the ledger take ideas from
+[AIPe](https://github.com/blpsoares/aipe), read at commit `ba0c7f4`. What was
+taken is the mechanism, and no code: areas found first from workspaces and nested
+manifests; agents that answer with a JSON report which the CLI checks and writes,
+saving each at once; a name for every person of the map, the coordinator
+included; the five kinds of relation between areas; the rule for what may start
+together (blockers closed, no path of a running task, room under a limit); and one
+review for each area that a change touches.
 
 ## License
 

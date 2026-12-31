@@ -59,10 +59,12 @@ fi
 # and shipping them here would put fixture files under the host's own lint
 # root.
 mkdir -p .loopwright
-for dir in scripts tracker loop; do
+for dir in scripts loop tracker; do
   rm -rf ".loopwright/$dir"
   cp -R "$src/.loopwright/$dir" .loopwright/
 done
+# What a test run left in a working clone is not part of the loop.
+rm -rf .loopwright/loop/reports
 for f in package.json package-lock.json config.default.json vitest.config.mjs claude-md-section.md claude-md-section.no-gate.md; do
   cp "$src/.loopwright/$f" ".loopwright/$f"
 done
@@ -79,9 +81,9 @@ while IFS= read -r rel; do
     copied=$((copied+1))
   fi
 done < <(cd "$src" && if [ "$gate" = yes ]; then
-  find .claude .github .githooks docs/loopwright setup.sh -type f ! -path .github/workflows/release.yml
+  find .claude/agents .claude/skills .github .githooks docs/loopwright setup.sh -type f ! -path .github/workflows/release.yml
 else
-  find .claude .github docs/loopwright setup.sh -type f ! -path '.github/workflows/*'
+  find .claude/agents .claude/skills .github docs/loopwright setup.sh -type f ! -path '.github/workflows/*'
 fi)
 echo "integration: $copied file(s) copied, $skipped left untouched"
 

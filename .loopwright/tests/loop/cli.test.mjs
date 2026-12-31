@@ -8,7 +8,7 @@ import { summary as commandsSummary } from '../../loop/commands/commands.mjs';
 import { callLoop } from './support.mjs';
 
 const CLI = resolve(import.meta.dirname, '../../loop/cli.mjs');
-const LIST = /^ {2}commands +\S.*\n {2}shortcuts +\S.*$/m;
+const LIST = /^ {2}commands +\S.*\n(?: {2}.*\n)* {2}shortcuts +\S.*$/m;
 
 describe('loop', () => {
   it('lists the commands, one line each, when it gets none', async () => {
@@ -74,4 +74,15 @@ describe('a command file', () => {
       expect(out).toMatch(/^ {2}broken {2}does not load: .+$/m);
     }
   });
+});
+
+describe('a command whose run gives no result', () => {
+  it.each([['nothing', 'undefined'], ['a string', '"done"'], ['a result with no code', '{ out: "x" }'], ['a result with no out', '{ code: 0 }']])(
+    'which is %s, could not run: 2 and not a refusal',
+    async (_, value) => {
+      const dir = mkdtempSync(join(tmpdir(), 'lw-commands-'));
+      writeFileSync(join(dir, 'vague.mjs'), `export const summary = "Vague.";\nexport const run = () => ${value};\n`);
+      expect(await runLoop(['vague'], {}, dir)).toEqual({ code: 2, out: 'loop vague could not run: it returned no { code, out }' });
+    },
+  );
 });

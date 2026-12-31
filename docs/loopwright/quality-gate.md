@@ -8,7 +8,7 @@ detail to fix it and push again without a human in the loop.
 
 **`.loopwright/scripts/quality-gate.mjs` is the only step allowed to fail the build.**
 
-Everything upstream — `tsc`, `eslint`, `vitest`, `npm audit`, `jscpd` — runs
+Everything upstream — `tsc`, `eslint`, the test runner, `npm audit`, `jscpd` — runs
 non-blocking and just writes reports to `.loopwright/reports/`. That way a
 failing test still produces a complete picture instead of aborting the
 workflow half-way, and the agent always gets one authoritative verdict to
@@ -18,7 +18,7 @@ work against.
 node .loopwright/scripts/run-report.mjs --all
   ├─ typecheck (tsc)      ─┐
   ├─ lint (eslint/biome)   │
-  ├─ tests (vitest/jest)   ├─ each adapter exits 0, writes .loopwright/reports/*.json
+  ├─ tests (runner)        ├─ each adapter exits 0, writes .loopwright/reports/*.json
   ├─ audit (npm audit)     │
   └─ duplication (jscpd)  ─┘
        │
@@ -146,7 +146,12 @@ Less than a CI one, and the two names exist so that nobody confuses them.
 `install.sh` never overwrites a workflow, a skill or a doc, and never edits
 `config.json`. Re-running it brings the engine and the hook, which stays idle
 until the config asks for it. For the rest, remove the old copies first, from a
-clean branch, and read the diff to put back what you had changed in them:
+clean branch, and read the diff to put back what you had changed in them. Coming
+from v0.4.0, the steps in `docs/loopwright/onboarding.md` replace the agents, the
+skills and the docs together, and are the ones to follow. They were run from
+v0.4.0 and from no other version. From an older one, first bring it to v0.4.0
+with the steps below, run with `LOOPWRIGHT_VERSION=0.4.0` in front of `bash`,
+and then follow those.
 
 ```bash
 rm .github/workflows/quality-gate.yml .github/workflows/claude-code-review.yml \
@@ -186,6 +191,40 @@ rm .github/workflows/quality-gate.yml
 curl -fsSL https://raw.githubusercontent.com/SamuelDenani/loopwright/main/install.sh | bash
 git diff
 ```
+
+## Tests under Bun
+
+The `bun` adapter runs `bun test` with a JUnit report and an lcov file, and
+reads Bun's stderr for what the report leaves out: the reason of each failure
+and, before Bun 1.5, the test files that did not load.
+
+The installer picks it when the `test` script of `package.json` runs
+`bun test` and not vitest or jest, or, with neither of those installed, when
+another script or a test file uses it. Bun as package manager alone does not
+pick it.
+
+| Metric | Under `bun test` |
+|---|---|
+| Failing tests and test files | measured |
+| Line and function coverage | measured, over the files the tests load |
+| Branch and statement coverage | **not measured**: a warning, never a number |
+
+- A source file that no test imports is not in Bun's coverage at all, so adding
+  one does not lower the number. If no line is measured at all, the collector
+  fails, as with any run that leaves no coverage.
+- Leave `coverageThreshold` out of `bunfig.toml`: the floors are the gate's, in
+  `metrics`. Bun 1.5 exits non-zero when one is missed, and the gate reports that
+  as a broken suite.
+- Bun versions count covered lines differently. Declare yours in
+  `package.json` (`"packageManager": "bun@1.3.14"`), so that CI and your machine
+  measure the same thing.
+- A custom `command` has to keep both reporters and their paths.
+
+An existing install keeps its `config.json` and its workflow. Set
+`collectors.tests` to `{ "adapter": "bun" }`, and add the two Bun steps of the
+current `.github/workflows/quality-gate.yml` (`Set up Bun` and the `bun.lock`
+branch of `Install host dependencies`). Then record the baseline again, and say
+so in the PR.
 
 ## Baselines
 
@@ -309,6 +348,33 @@ the code. These are the tells that a green build was bought rather than earned:
 | `integrity.typeSuppressions`    | `@ts-ignore` makes a type error disappear rather than fix it |
 | `integrity.lintSuppressions`    | inline `eslint-disable` does the same for lint              |
 | `integrity.emptyCatches`        | an empty catch converts a failure into silent corruption    |
+
+A name the file declares or imports from something other than a test runner,
+such as a `fit()` that fits text, is not a test. It still counts when the call
+reads like one, with `.only`, `.skip`, `.todo` or a function after the title,
+because a project may wrap its runner. Global names, names taken straight from
+one (`const fit = it.only`), and names imported from a known runner always count.
+The known runners are `vitest`, `bun:test`, `node:test`, `mocha`, `jasmine`,
+`ava`, `test`, `@jest/globals`, `@playwright/test`, `playwright/test`,
+`@effect/vitest`, `@fast-check/vitest`, `@std/testing/bdd`,
+`jsr:@std/testing/bdd` and `vite-plus/test`. The names looked at are `it`,
+`test`, `xit`, `xtest`, `fit`, `describe`, `xdescribe`, `fdescribe` and `suite`.
+One case is left out on purpose: a `fit`, `xit` or `xdescribe` imported from the
+project's own helper and given no inline function, as in `fit('name', check)`.
+
+**Spelled out, and not measured.** `integrity.typeSuppressions` counts
+`@ts-ignore`, `@ts-expect-error` and `@ts-nocheck`. It does not count a cast
+such as `value as any`, which silences the type checker as much, and the gate
+does not look for `it.skipIf(...)` or `.catch(() => {})` either. Those are
+just as forbidden, and review is what stops them.
+`node .loopwright/loop/cli.mjs shortcuts` prints the spellings that the gate
+measures, then, apart, the ones it does not: these three are in that list. The
+pre-commit hook, which installs with the gate, refuses `as any` on the added
+lines of staged `.ts`, `.tsx`, `.js`, `.jsx` and `.mjs` files, apart from
+fixtures and `.loopwright/`, though the gate does not measure it. It matches
+`.skip(` and `.only(` as any call of that name, where the gate counts only a
+test's. It is not a verdict: `--no-verify`, or any other kind of file, goes past
+it.
 
 None of these show up as a failure in any conventional tool, which is exactly
 why they need their own gate. All of them ratchet against the baseline, so

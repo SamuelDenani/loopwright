@@ -1,0 +1,13 @@
+
+missing.test.ts:
+
+# Unhandled error between tests
+-------------------------------
+error: Cannot find module './nope' from '/repo/missing.test.ts'
+-------------------------------
+
+
+ 0 pass
+ 1 fail
+ 1 error
+Ran 1 test across 1 file. [20.00ms]

@@ -16,7 +16,7 @@ export const SHORTCUTS = {
   skippedTests: {
     act: 'Skipping a test',
     measured: ["it.skip('name', fn)", "it.todo('name')", "xit('name', fn)", "describe.skip('name', fn)", "xdescribe('name', fn)"],
-    notMeasured: [],
+    notMeasured: ["it.skipIf(condition)('name', fn)"],
   },
   focusedTests: {
     act: 'Focusing a test, so that the others do not run',
@@ -46,6 +46,6 @@ export const SHORTCUTS = {
   emptyCatches: {
     act: 'Swallowing an error',
     measured: ['try { work(); } catch {}'],
-    notMeasured: [],
+    notMeasured: ['work().catch(() => {})'],
   },
 };
