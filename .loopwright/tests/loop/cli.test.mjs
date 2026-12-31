@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { runLoop } from '../../loop/cli.mjs';
+import { summary as commandsSummary } from '../../loop/commands/commands.mjs';
 import { callLoop } from './support.mjs';
 
 const CLI = resolve(import.meta.dirname, '../../loop/cli.mjs');
@@ -14,6 +15,7 @@ describe('loop', () => {
     const result = await callLoop([], { root: '/nonexistent' });
     expect(result.code).toBe(0);
     expect(result.out).toMatch(LIST);
+    expect(result.out).toContain(`  commands   ${commandsSummary}`);
   });
 
   it('exits 2 for a command that does not exist, and lists the ones that do', () => {
@@ -45,5 +47,16 @@ describe('a command file', () => {
   it('that throws could not run, which is 2 and not a refusal', async () => {
     const dir = folderWith('broken', 'export const summary = "Break.";\nexport function run() { throw new Error("no such file"); }\n');
     expect(await runLoop(['broken'], {}, dir)).toEqual({ code: 2, out: 'loop broken could not run: no such file' });
+  });
+
+  it('that does not load is named in the list, which is still printed', async () => {
+    const dir = folderWith('greet', 'export const summary = "Say hello.";\nexport const run = () => ({ code: 0, out: "" });\n');
+    writeFileSync(join(dir, 'broken.mjs'), 'export const summary = ;\n');
+    for (const argv of [[], ['--help'], ['nope']]) {
+      const { code, out } = await runLoop(argv, {}, dir);
+      expect(code).toBe(argv[0] === 'nope' ? 2 : 0);
+      expect(out).toContain('  greet   Say hello.');
+      expect(out).toMatch(/^ {2}broken {2}does not load: .+$/m);
+    }
   });
 });
