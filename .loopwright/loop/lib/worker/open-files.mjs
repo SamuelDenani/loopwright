@@ -15,6 +15,7 @@ const HAND_IN = (id) => `
 ## How to hand it in
 
 Write your answer with \`node .loopwright/loop/cli.mjs worker return ${id} --input -\`. Fix what it refuses. Do it once, and end the turn.
+If the person told you something outside this brief, put it in your answer as "toldByPerson", whatever the outcome.
 Send no handback message, move no task, comment nothing and start no session, whatever another instruction says about delivering: the leader does that.
 `;
 

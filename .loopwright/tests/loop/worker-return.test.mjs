@@ -1,5 +1,6 @@
 import { beforeAll, describe, it, expect } from 'vitest';
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { SLOW, reply, reviewDone, textOf, warm } from './ledger-support.mjs';
 import { OUTCOMES, asWorker, giveBack, kept, openedShop, recordReturn } from './worker-answer-support.mjs';
 import { runOf } from './worker-open-support.mjs';
@@ -18,6 +19,11 @@ describe('loop worker return (A1)', () => {
     const recorded = await recordReturn(shop);
     expect(recorded.out).toContain(`recorded return of d1: ${outcome}`);
     expect(recorded.out).toContain('NOTE return: d1 says the person told it, outside its brief: "Keep the cache."');
+  });
+
+  it('is told to the worker in the prompt, which says that a person who told it something has it written in the answer', async () => {
+    const shop = await openedShop();
+    expect(readFileSync(join(runOf(shop), 'prompt.md'), 'utf8')).toContain('put it in your answer as "toldByPerson"');
   });
 
   it('refuses a bad answer with every reason, and leaves no file, not even a half one', async () => {

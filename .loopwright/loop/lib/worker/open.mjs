@@ -12,13 +12,13 @@ import { readLedger, record } from '../ledger/record.mjs';
 import { refused } from '../refusal.mjs';
 import { readSettings, resolveWorkers } from '../../../tracker/lib/settings.mjs';
 import { check } from './check.mjs';
+import { LIVE } from './live.mjs';
 import { fileProblems, prepare, undo } from './open-files.mjs';
 import { sessionArgs, sessionOf, started } from './open-start.mjs';
 import { OPEN_USAGE } from './usage.mjs';
 
 const YOUNG_MS = 2 * 60_000;
 const problem = (what) => refused([{ rule: 'worker-open', what }]);
-const OPEN_STATES = ['opening', 'opened'];
 
 function parse(argv) {
   try {
@@ -32,7 +32,7 @@ function parse(argv) {
 // The workers that keep this one out of the worktree: one role at a time, except reviewers.
 function rivalsOf(state, dispatch, cwd) {
   return Object.entries(state.workers)
-    .filter(([other, one]) => other !== dispatch.id && OPEN_STATES.includes(one.state) && one.cwd === cwd)
+    .filter(([other, one]) => other !== dispatch.id && LIVE.includes(one.state) && one.cwd === cwd)
     .filter(([other]) => {
       const rival = dispatchOf(state, other);
       return rival && isOpen(rival) && !(dispatch.role === 'reviewer' && rival.role === 'reviewer');
@@ -92,7 +92,7 @@ async function locked(ctx, found, args) {
   const cwd = realpathSync(ctx.root);
   const { state } = readLedger(found.file);
   const one = state.workers[args.id];
-  if (one?.state === 'opened' && isOpen(dispatchOf(state, args.id))) return opened(args.id, one.session);
+  if (['opened', 'asked'].includes(one?.state) && isOpen(dispatchOf(state, args.id))) return opened(args.id, one.session);
   const problems = problemsOf(state, args.id, ctx, cwd);
   if (problems.length > 0) return refused(problems.map((what) => ({ rule: 'worker-open', what })));
   return (one?.state === 'opening' && (await recovery(ctx, found, args, cwd))) || start(ctx, found, args, state, cwd);

@@ -2,6 +2,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RFC, reply } from './ledger-support.mjs';
+import { runLoop } from '../../loop/cli.mjs';
+import { exec } from '../../tracker/lib/context.mjs';
 import { callLoop } from './support.mjs';
 import { open, runOf, workerShop } from './worker-open-support.mjs';
 
@@ -35,3 +37,12 @@ export const kept = (shop, id = 'd1') => (existsSync(answerOf(shop, id)) ? readF
 
 /** `loop ledger return` of the file that the worker kept, as the leader runs it. */
 export const recordReturn = (shop, id = 'd1') => callLoop(['ledger', 'return', '--rfc', String(RFC), '--dispatch', id, '--input', answerOf(shop, id)], { root: shop.wt, home: shop.home, env: shop.env });
+
+/** The same, with more of the ctx than `callLoop` gives: `clock` and `sleep` for `wait`. */
+export const leaderWith = (shop, argv, more) => runLoop(['worker', ...argv], { root: shop.root, home: shop.home, env: shop.env, exec, now: new Date(AT), stdin: () => '', ...more });
+
+export const AT = Date.parse('2026-01-02T03:04:05Z');
+/** `minutes` after the clock of the other tests, as a Date. */
+export const later = (minutes) => new Date(AT + minutes * 60_000);
+/** What the fake lists for the session of d1, instead of a working one. */
+export const listing = (shop, row) => shop.fake.set({ states: { [SESSION]: row } });
