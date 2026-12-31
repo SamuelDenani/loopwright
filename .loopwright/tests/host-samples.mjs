@@ -11,6 +11,8 @@ const { ts, eslint, biome, v8, istanbul, c8 } = PIECES;
 export const SAMPLES = {
   'package manager or script': [
     'npm run lint', 'pnpm test', 'yarn exec tool', 'bun install', 'yarn add pkg', 'bun start', 'npm build', 'pnpm lint', 'npm ci',
+    'npm i', 'npm t', 'npm audit', 'npm publish', 'pnpm dlx tool', 'pnpm -r test', 'pnpm --filter pkg test',
+    'bun run x', 'yarn test', 'bun build', 'yarn lint', 'yarn dev', 'yarn dlx tool', 'yarn workspace pkg test', 'bun x tool',
     'npx tool', 'pnpx tool', 'bunx tool',
   ],
   'test runner, linter or compiler': [

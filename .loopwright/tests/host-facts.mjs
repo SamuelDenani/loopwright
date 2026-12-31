@@ -37,7 +37,7 @@ const SUPPRESSIONS = [
 export const KINDS = [
   {
     kind: 'package manager or script',
-    pattern: /\b(?:npm|pnpm|yarn|bun)\s+(?:run|test|exec|install|add|start|build|lint)\b|\bnpm ci\b(?! --prefix \.loopwright\b)|\b(?:npx|pnpx|bunx)\s+\S+/g,
+    pattern: /\b(?:npm|pnpm)\s+(?!ci --prefix \.loopwright\b)\S+|\b(?:yarn|bun)\s+(?:run|test|exec|install|add|start|build|lint|dev|dlx|workspace|x)\b|\b(?:npx|pnpx|bunx)\s+\S+/g,
   },
   {
     kind: 'test runner, linter or compiler',

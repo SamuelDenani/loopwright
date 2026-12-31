@@ -125,6 +125,12 @@ describe('the method that every shipped agent holds', () => {
   });
 });
 
+describe('a coder with no command to run the test with', () => {
+  it('stops and asks, and commits nothing that was not run', () => {
+    expect(read('.claude/agents/coder.md').replace(/\s+/g, ' ')).toMatch(/stop and ask for it: never commit code that nothing ran/);
+  });
+});
+
 describe('the section in this repo', () => {
   it('is the same as the one the installer writes into a host', () => {
     expect(read('CLAUDE.md')).toContain(`<!-- loopwright:start -->\n${read(SECTION)}<!-- loopwright:end -->`);
