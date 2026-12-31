@@ -6,7 +6,7 @@ const badReplace = ({ replace }, tracker) => (tracker === 'github' && replace !=
   ? `--replace must be a comment id: digits, as printed by an earlier comment, not ${JSON.stringify(replace)}`
   : undefined);
 
-export const { summary, run } = defineCommand({
+export const { summary, run, spec } = defineCommand({
   name: 'comment', summary: 'Add a comment to an RFC or task, or with --replace edit one in place',
   positionals: ['ref'], options: { 'body-file': { required: true }, replace: {} },
   check: badReplace, writes: true, queued: true, act: (adapter, input) => adapter.comment(input.ref, input),

@@ -1,6 +1,8 @@
 // Reading issues: the part of the GitHub adapter that never writes.
 import { TrackerError } from '../lib/errors.mjs';
 
+const namesOf = (issue) => (issue.labels ?? []).map((label) => label.name);
+
 export const stateOf = (issue) => {
   if (issue.state === 'open') return 'open';
   return ['not_planned', 'duplicate'].includes(issue.state_reason) ? 'abandoned' : 'done';
@@ -41,9 +43,9 @@ export async function showIssue(gh, ref) {
   const home = issue.repository_url;
   const tasks = [];
   for (const task of await gh.list(`issues/${issue.number}/sub_issues`)) {
-    tasks.push({ ref: refOf(task, home), title: task.title, state: stateOf(task), blockedBy: await blockersOf(gh, task, home) });
+    tasks.push({ ref: refOf(task, home), title: task.title, state: stateOf(task), labels: namesOf(task), blockedBy: await blockersOf(gh, task, home) });
   }
-  const names = issue.labels.map((label) => label.name);
+  const names = namesOf(issue);
   return {
     ref: String(issue.number), tracker: 'github', kind: ['rfc', 'task'].find((kind) => names.includes(kind)) ?? null,
     title: issue.title, state: stateOf(issue), url: issue.html_url, labels: names,

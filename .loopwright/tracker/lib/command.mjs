@@ -66,5 +66,5 @@ export function defineCommand({ name, summary, positionals = [], options = {}, c
     const result = await (writes && target.tracker === 'agentask' ? runOnBoard({ adapter, name, queued, input, act }) : act(adapter, input));
     return { code: 0, out: typeof result === 'string' ? result : JSON.stringify(result, null, 2) };
   }
-  return { summary, run };
+  return { summary, run, spec };
 }

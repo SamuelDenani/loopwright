@@ -231,6 +231,10 @@ field that is wrong, a `done` with no evidence), 2 with no `--role` or no
 Records an event of an RFC in its ledger, which is only ever appended to. A check
 and its write happen under a lock, so several task leads can write at once. The
 command refuses what is not proven. Flags: `--rfc <N>` and `--input <file|->`.
+`<N>` is the reference of the RFC and a task id the reference of the task, as the
+tracker prints it in `ref`: a whole number, or `t-...` for an RFC and `s-...` for a
+task. A whole number is the same with or without quotes; the file is `rfc-<N>.jsonl`
+either way.
 `dispatch` and `return` run in the worktree of the task.
 Exit codes: 0, 1 refused, 2 for an event that does not exist, no `--rfc` or no
 `--input`, or a flag that the event does not take. Below, what each event refuses.

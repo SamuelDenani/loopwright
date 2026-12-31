@@ -1,5 +1,26 @@
 # loopwright
 
+## 0.5.0
+
+### Minor Changes
+
+- feat: A fix starts from a cause that was found, not guessed.
+  pt: A correção parte de uma causa encontrada, não de um palpite.
+- feat: Independent tasks run side by side, and a ledger keeps the record.
+  pt: Tarefas independentes rodam lado a lado, e um registro guarda o histórico.
+  breaking: The old ledgers in ~/.claude/loop-ledgers are not read. Finish those tasks before you reinstall.
+- feat: The loop lists the forbidden acts as your language spells them.
+  pt: O loop lista os atos proibidos como a sua linguagem os escreve.
+- feat: A repo with no package.json gets the loop, with no gate.
+  pt: Um repositório sem package.json recebe o loop, sem gate.
+- feat: /onboard maps your repo and writes a persona for each area.
+  pt: O /onboard mapeia o repositório e escreve uma persona para cada área.
+  breaking: Reinstall the agents and skills, then run /onboard before /grill-rfc or /execute-issue, [as listed here](https://github.com/SamuelDenani/loopwright/blob/main/docs/loopwright/onboarding.md#upgrading-from-v040).
+- feat: Refresh or add an area, and audit what went stale.
+  pt: Atualize ou adicione uma área, e audite o que ficou desatualizado.
+- feat: Each area that a branch touches gets its own review.
+  pt: Cada área que o branch toca recebe a própria revisão.
+
 ## 0.4.0
 
 ### Minor Changes

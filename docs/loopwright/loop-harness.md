@@ -125,9 +125,9 @@ Ready PR, gate green, reviews addressed → merge
   task list, the drafts are `draft-<slug>.md` files in a scratch directory,
   and neither is committed. A crashed grill restarts.
 - **Architecture is scaffolding, not a spec.** The architect phase's mermaid
-  lives in an RFC issue comment and never in the issue body, because
-  `planner.md` reads the body via `gh issue view` and comments are not
-  returned. Its consumers are the sub-issue slicing step and the human eye;
+  lives in a comment on the RFC and never in its text, because
+  `planner.md` reads the text via `tracker text` and comments are not
+  printed. Its consumers are the sub-issue slicing step and the human eye;
   its job ends when the sub-issues are created. Nothing downstream reads it,
   so it cannot mislead when it drifts.
 - **`boundary-reviewer` is the first thing to cut.** It is the weakest of the
@@ -164,7 +164,7 @@ of them bear directly on the mechanics above:
 | Quality gate | `.loopwright/scripts/quality-gate.mjs`, `docs/loopwright/quality-gate.md` |
 | CI | `.github/workflows/quality-gate.yml`, `claude-code-review.yml` |
 
-Issue relationships use GitHub's native fields — no custom project fields:
-`parent`/`subIssues` for RFC→task hierarchy, `blockedBy` for dependencies
-(GraphQL: `addSubIssue`, `addBlockedBy`), and the `rfc`/`task` labels to type
-the issues.
+The skills reach RFCs and tasks only through `node .loopwright/tracker/cli.mjs`:
+on GitHub issues the relationships are GitHub's native fields — no custom project
+fields (`parent`/`subIssues` for RFC→task hierarchy, `blockedBy` for dependencies,
+the `rfc`/`task` labels to type the issues) — and the tracker writes them.

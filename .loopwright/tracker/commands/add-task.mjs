@@ -10,7 +10,7 @@ const wrongBlocker = (blockers, tracker) => blockers.map((text) => {
   }
 }).find(Boolean);
 
-export const { summary, run } = defineCommand({
+export const { summary, run, spec } = defineCommand({
   name: 'add-task', summary: 'Add a task to an RFC, with its blockers, and print its reference',
   positionals: ['rfc'],
   options: { title: { required: true }, 'body-file': { required: true }, 'blocked-by': { multiple: true }, label: { multiple: true } },

@@ -3,6 +3,7 @@ import { takeFlag, usage } from '../lib/onboard-io.mjs';
 import { refused } from '../lib/refusal.mjs';
 import { changedFiles, changedOnBase, refOf } from '../lib/ledger/diff.mjs';
 import { judgeDiff } from '../lib/ledger/diff-judge.mjs';
+import { readRfc, readTask, shown } from '../lib/ledger/ids.mjs';
 import { checkPlan } from '../lib/ledger/paths-check.mjs';
 import { pendingOf } from '../lib/ledger/pending.mjs';
 import { clashProblems, diffLines, goesLines, planLines } from '../lib/ledger/paths-text.mjs';
@@ -11,15 +12,14 @@ import { mergedOf, readRepo, runningOf, sharedOf, tornNotes } from '../lib/ledge
 export const summary = 'The paths of a task against what runs, and with --diff against the files its branch really changed. --rfc <N> --task <id>, --json.';
 
 const USAGE = 'loop paths --rfc <N> --task <id> [--diff] [--json]';
-const WHOLE = /^[1-9]\d*$/;
 
 function parse(argv) {
   const { rest: a, value: rfc } = takeFlag(argv, '--rfc');
   const { rest: b, value: task } = takeFlag(a, '--task');
   const diff = b.includes('--diff');
   const json = b.includes('--json');
-  const wrong = [!WHOLE.test(rfc ?? ''), !WHOLE.test(task ?? ''), b.some((arg) => arg !== '--diff' && arg !== '--json')];
-  return wrong.some(Boolean) ? null : { rfc: Number(rfc), task: Number(task), diff, json };
+  const wrong = [readRfc(rfc) === undefined, readTask(task) === undefined, b.some((arg) => arg !== '--diff' && arg !== '--json')];
+  return wrong.some(Boolean) ? null : { rfc: readRfc(rfc), task: readTask(task), diff, json };
 }
 
 /** The real diff of this worktree, judged against the declared paths and against what runs and what merged. */
@@ -38,7 +38,7 @@ function find({ rfc, task }, ctx) {
   const own = repo.ledgers.find((one) => one.rfc === rfc);
   const fail = (what) => ({ problems: [{ rule: 'paths', what }] });
   if (own === undefined) return fail(`RFC ${rfc} has no ledger in this repo`);
-  return own.state.tasks[task]?.registered ? { ledgers: repo.ledgers, own, task: own.state.tasks[task] } : fail(`task #${task} is not registered in RFC ${rfc}`);
+  return own.state.tasks[task]?.registered ? { ledgers: repo.ledgers, own, task: own.state.tasks[task] } : fail(`task ${shown(task)} is not registered in RFC ${rfc}`);
 }
 
 /** `{ found, lines, problems, real }`: the declared paths against what runs and, when asked, the real diff. */
