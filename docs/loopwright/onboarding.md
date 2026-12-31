@@ -65,7 +65,7 @@ wherever the last run stopped, so an interrupted run costs nothing.
 | `.loopwright/onboarding.yml` | Which phase is done, your answers, and a hash of each persona as the CLI wrote it | yes |
 | `.loopwright/personas/<area>/builder.md` and `reviewer.md` | The personas | yes |
 | `CLAUDE.md`, between `<!-- loopwright:areas:start -->` and `<!-- loopwright:areas:end -->` | The list of areas, for a session that works by hand | yes |
-| `~/.loopwright/ledgers/<owner>/<repo>/rfc-<N>.jsonl` | What the loop dispatched and decided for an RFC | no, on your machine |
+| `~/.loopwright/ledgers/<owner>/<repo>/rfc-<N>.jsonl` | What the loop dispatched and decided for an RFC (the issue with the design, split into tasks) | no, on your machine |
 
 `map.yml` is the truth once it exists, and each command changes only its own
 part. A persona that you edited is never overwritten: the new text is written
@@ -325,11 +325,11 @@ registered), 2 with no `--rfc` or no `--task`.
 
 The criteria with what was run and seen, the rulings and what was not checked, as
 Markdown between `<!-- loop pr-body -->` markers, for the body of a task PR. Run
-it in the worktree of the task. Once `loop ready` would say yes, what was not
-checked is only what the branch reviews left, because they were told what the
-coders and the step reviews left. Until then it is everyone's, and so it is when
-git cannot say what the diff touches, with a note in a comment. The last line
-counts the dispatches and the fix rounds.
+it in the worktree of the task. When `loop ready` would say yes, it lists only
+what the branch reviews left, because they were told what the coders and the step
+reviews left. Otherwise it lists what everyone left, and if git could not say what
+the diff touches it adds a note, in a comment, that sends you to `loop ready`. The
+last line counts the dispatches and the fix rounds.
 Flags: `--rfc <N>`, `--task <id>`.
 Exit codes: 0, even for a task that is not registered, where it says so. 2 with
 no `--rfc` or no `--task`.
@@ -408,7 +408,8 @@ The installer puts the new files back, adds `onboard`, `area-mapper`,
 `persona-writer`, `investigator` and this page, syncs `.loopwright/loop/` and
 rewrites its section of `CLAUDE.md`. Your `config.json` and `baseline.json` are
 not touched. The task form comes back with the fields Paths and Areas, which the
-loop reads; keep your own form if you edited it, and add those two. The
+loop reads. If you had edited the form, put yours back from git, then add those
+two fields. The
 pre-commit hook is not in the list: it changed in its message and a comment, and
 refuses what it refused, so the old one stays. So do `setup.sh` and the
 `quality-gate.yml` workflow, which changed only for a repo with no gate and for

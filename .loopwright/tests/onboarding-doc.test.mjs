@@ -63,8 +63,8 @@ describe('the flags of the reference', () => {
     }
     return [...flags].sort();
   }
-  /** The flags that a part of the doc names. */
-  const named = (text) => [...new Set(text.match(/--[a-z][a-z-]*/g) ?? [])].sort();
+  /** The flags that a part of the doc names, apart from its exit-code sentence: a flag named only there does not count as described. */
+  const named = (text) => [...new Set(text.replace(/^Exit codes?: [\s\S]*?(?=\n\n|$(?![\s\S]))/m, '').match(/--[a-z][a-z-]*/g) ?? [])].sort();
   /** What is written under the heading `<level> loop <name>`, up to the next heading (with `children`, the next of its own level). */
   const section = (level, name, { children = false } = {}) => {
     const start = doc.indexOf(`${level} \`loop ${name}\`\n`);
