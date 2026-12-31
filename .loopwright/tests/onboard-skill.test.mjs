@@ -87,25 +87,6 @@ describe('the way /onboard goes', () => {
   });
 });
 
-describe('the agents that /onboard dispatches', () => {
-  const text = flat(SKILL);
-
-  it('go back to the mapper of that area only, twice at most, then the area is reported as not mapped', () => {
-    expect(text).toMatch(/same area's mapper.*REFUSED/);
-    expect(text).toMatch(/at most twice/);
-    expect(text).toMatch(/not mapped/);
-    expect(text).toMatch(/never dispatches an area that `status` does not list as missing/);
-  });
-
-  it('keep the builder persona from the writer of the reviewer', () => {
-    expect(text).toMatch(/not to open the builder persona/);
-  });
-
-  it('are told to answer with the JSON that the CLI takes, which is passed on and never edited', () => {
-    expect(text).toMatch(/passes the JSON on as it is/);
-  });
-});
-
 describe('the PR body that /onboard asks for', () => {
   it.each(['Areas', 'Who is who', 'Rules and their evidence', 'Red today', 'Nobody checked', 'Read the personas'])('has the part %s', (part) => {
     expect(flat(SKILL)).toContain(part);

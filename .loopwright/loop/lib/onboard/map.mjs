@@ -18,6 +18,12 @@ function contradictions(list) {
   return ["The repo contradicts the gate's config here. Nothing was changed: this is for the person to settle.", ...list.map((sentence) => `  ${sentence}`)];
 }
 
+/** What this area contradicted replaces what it contradicted before, so that the PR reads the last report and not the first. */
+function withContradicts(state, { area, contradicts }) {
+  const kept = Object.fromEntries(Object.entries(state.contradicts ?? {}).filter(([id]) => id !== area));
+  return { ...state, contradicts: contradicts.length > 0 ? { ...kept, [area]: contradicts } : kept };
+}
+
 function apply({ root, now }, value) {
   const state = readState(root);
   if (state === null) return problem('onboarding was not started: run loop onboard start first');
@@ -27,7 +33,7 @@ function apply({ root, now }, value) {
   const checked = checkReport(value, { root, ids, tracked: new Set(trackedFiles(root)) });
   if (checked.problems.length > 0) return refused(checked.problems);
   setReport(doc, checked.area, checked.fields);
-  const { progress, line } = save(root, { state, answers: state.answers, doc, gate: gateIsPresent(readConfig(root)), now });
+  const { progress, line } = save(root, { state: withContradicts(state, checked), answers: state.answers, doc, gate: gateIsPresent(readConfig(root)), now });
   const { all, mapped, missing } = progress.areas;
   const count = `Saved the report of ${checked.area}. ${mapped.length} of ${all.length} areas are mapped${missing.length > 0 ? `; still to map: ${missing.join(', ')}` : ''}.`;
   return { code: 0, out: [count, ...contradictions(checked.contradicts), line].join('\n') };

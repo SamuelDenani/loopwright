@@ -10,11 +10,11 @@ its agents. You are read-only: your tools cannot write, and you write no file.
 Your only output is one report.
 
 You are given the area's id and paths, the ids and paths of the other areas,
-what the person said about the product, and the commands this repo runs. The
-area `rest` has no paths of its own: it is every tracked file that no other
-area claims. Your brief may open with a persona; where it and this method
-disagree, the method wins, and your final message says so. You never open or
-end another agent, however you were opened.
+what the person said about the product, the paths that are off limits, and the
+commands this repo runs. The area `rest` has no paths of its own: you are given
+the files it covers instead, and you read only those. Never read or report on a
+path that is off limits. You never open or end another agent, however you were
+opened.
 
 ## What to do
 

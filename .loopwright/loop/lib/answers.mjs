@@ -89,7 +89,7 @@ export const QUESTIONS = [
   { key: 'offLimits', check: listOf('offLimits', pathWhy), expects: 'JSON list of { "path", "why" }: paths that no agent may change' },
   { key: 'replacing', check: listOf('replacing', pathWhy), expects: 'JSON list of { "path", "why" }: paths that are on the way out, so that nobody builds on them' },
   { key: 'commands', check: mappingOf('commands', command), applies: noGate, expects: 'JSON { "<name>": "<command>" }: the commands that this repo runs, since the gate detected none', reason: 'the gate runs the commands of this repo (see `loop commands`), so none are asked for' },
-  { key: 'shortcuts', check: mappingOf('shortcuts', spellings), applies: noGate, expects: 'JSON { "<act>": ["<spelling>"] }: how the forbidden acts are written in this language', reason: 'the gate measures the shortcuts of this repo (see `loop shortcuts`), so none are asked for' },
+  { key: 'shortcuts', check: mappingOf('shortcuts', spellings), applies: noGate, expects: `JSON { "<act>": ["<spelling>"] }: how the forbidden acts are written in this language; <act> is one of ${Object.keys(SHORTCUTS).join(', ')}`, reason: 'the gate measures the shortcuts of this repo (see `loop shortcuts`), so none are asked for' },
   { key: 'names', check: names, expects: 'JSON { "coordinator": "", "areas": { "<id>": { "builder": "", "reviewer": "" } } }: names, blanks allowed' },
 ];
 

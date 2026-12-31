@@ -4,6 +4,7 @@ import { areasNote } from '../claude-areas.mjs';
 import { readMap } from '../map.mjs';
 import { PHASES, describeNext, disagreement, readState } from '../onboarding.mjs';
 import { usage } from '../onboard-io.mjs';
+import { restOf } from '../rest-files.mjs';
 import { standing } from '../standing.mjs';
 
 export const summary = 'Where onboarding stands and what comes next. Exits 0 only when it is complete. --json for the skill.';
@@ -22,6 +23,9 @@ function textOf({ phases, questions, areas, personas, check, next, notes }) {
   return [...lines, ...proposals, ...notes, describeNext(next)].join('\n');
 }
 
+/** What each area contradicted in its last report, for the areas that the map still has. */
+const contradictsOf = (state, ids) => Object.fromEntries(Object.entries(state?.contradicts ?? {}).filter(([id]) => ids.includes(id)));
+
 /** The list of areas is written once the personas are on disk, so it is only missed from then on. */
 const listNote = (root, map, holds) => (holds.map && holds.personas ? areasNote(root, map) : null);
 
@@ -36,11 +40,12 @@ export function run(argv, { root }) {
     started: state !== null,
     complete,
     phases,
-    next,
+    next: next?.action === 'map' && next.areas.includes('rest') ? { ...next, rest: restOf(root, map) } : next,
     questions: { answered: progress.answered, missing: progress.missing },
     areas: progress.areas,
     personas,
     check,
+    contradicts: contradictsOf(state, progress.areas.all),
     notes: [disagreement(state, map), listNote(root, map, holds)].filter(Boolean),
   };
   return { code: complete ? 0 : 1, out: argv.includes('--json') ? JSON.stringify(result, null, 2) : textOf(result) };
