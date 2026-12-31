@@ -52,9 +52,9 @@ function detectLint(hostRoot, deps, notices) {
 }
 
 /** `bun test` itself: not `bun run test`, which runs a script of the project. */
-const BUN_TEST = /(?<![\w-])bun(\s+((--cwd|--preload|--env-file|-r)\s+\S+|--?[\w-]+(=\S+)?))*\s+test(?![\w:.-])/;
+const BUN_TEST = /(?<![\w-])bun(\s+((--cwd|--preload|--env-file|-r)\s+\S+|-{1,2}\w[\w-]*(=\S+)?))*\s+test(?![\w:.-])/;
 /** vitest or jest run as a command, not a path such as `./jest.setup.ts`. */
-const OTHER_RUNNER = /(?<!\S)(vitest|jest)(?!\S)|\.bin\/(vitest|jest)(?!\S)/;
+const OTHER_RUNNER = /((?<![^\s;&|("'])|bin\/)(vitest|jest)(\.js)?(?![^\s;&|)"'@])/;
 const TEST_FILE = /[._](test|spec)[._]?\.[cm]?[jt]sx?$/;
 
 /** Whether a test file of the project imports from `bun:test`. */

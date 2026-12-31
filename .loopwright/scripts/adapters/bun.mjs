@@ -157,7 +157,7 @@ export function summarizeBunRun({ junit, stderr, status, root, cwd }) {
     message: message.replace(/^error: /, '').split('\n')[0],
   }));
   if (status !== 0 && failures.length + fileFailures.length === 0) {
-    const message = `exited ${status} with no failing test. A missed \`coverageThreshold\` in bunfig.toml does this`;
+    const message = `exited ${status} with no failing test. A missed \`coverageThreshold\` in bunfig.toml can do this`;
     fileFailures.push({ file: 'bun test', message });
   }
 

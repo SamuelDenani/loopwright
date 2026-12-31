@@ -115,6 +115,11 @@ describe('detectStack on a project with bun', () => {
     ['bunx vitest', 'vitest'],
     ['vitest run && bun test scripts', 'vitest'],
     ['node_modules/.bin/vitest && bun test scripts', 'vitest'],
+    ['vitest&&bun test e2e', 'vitest'],
+    ['vitest;bun test e2e', 'vitest'],
+    ['concurrently "vitest run" "bun test e2e"', 'vitest'],
+    ['bunx vitest@3 && bun test e2e', 'vitest'],
+    ['node node_modules/vitest/bin/vitest.js && bun test e2e', 'vitest'],
   ])('keeps vitest when the test script is `%s`, whatever installs the packages', (script, expected) => {
     expect(tests({ scripts: { test: script }, devDependencies: { vitest: '^4' } }, { 'bun.lock': '' })).toBe(expected);
   });
