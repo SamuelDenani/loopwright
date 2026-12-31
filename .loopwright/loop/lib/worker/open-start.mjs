@@ -17,13 +17,15 @@ export function sessionArgs({ cwd, dispatch, rfc }) {
   return ['session', 'claude', '--bg', '--json', '--role', 'worker', '--cwd', cwd, '--name', nameOf(dispatch), '--model', dispatch.model, ...board, '-p', `Read .loopwright/run/${dispatch.id}/prompt.md and carry it out.`];
 }
 
+const refusalOf = (found) => (found !== null && typeof found === 'object' ? (found.message ?? found.detail ?? found.refusal ?? found.code) : undefined);
+
 /** `{ id, ready }` for a session that started, `{ waiting }` for no room now, `{ failed }` for a refusal, `{ unclear }` when it may have started. */
 export function started({ exec, env, root }, args) {
   const result = exec('agentop', args, { env, cwd: root, timeout: AGENTOP_TIMEOUT_MS });
   const found = parseJson(result.stdout);
   // An id that agentop gives is part of what we write and say: one that is not plain is an answer that cannot be read.
   if (typeof found?.id === 'string') return ID.test(found.id) ? { id: found.id, ready: found.configuration?.ready !== false } : { unclear: 'the session id is not one that agentop gives' };
-  const message = found !== null && typeof found === 'object' && !result.error ? (found.message ?? found.detail ?? found.refusal ?? found.code) : undefined;
+  const message = result.error ? undefined : refusalOf(found);
   if (message === undefined) return { unclear: why(result) };
   return NO_ROOM.has(found.code) ? { waiting: shown(message) } : { failed: shown(message) };
 }

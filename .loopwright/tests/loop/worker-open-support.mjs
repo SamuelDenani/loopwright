@@ -32,6 +32,14 @@ export async function workerShop({ reviewers = 0, steps = 1 } = {}) {
   return { root, wt, home, fake, ledgerEvents, env: fake.env };
 }
 
+/** An opening with no row, as a call leaves it when agentop answers with nothing that can be read; agentop is fine again after. */
+export async function openingWithNoRow(shop) {
+  shop.fake.set({ claude: 'stderr-only' });
+  const first = await open(shop);
+  shop.fake.set({ claude: 'ok' });
+  return first;
+}
+
 /** A row in the fake's list, as a session that an earlier call started would be. */
 export function addRow(shop, row) {
   const file = join(dirname(shop.env.PATH), 'state.json');
