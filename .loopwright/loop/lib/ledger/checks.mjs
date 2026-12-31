@@ -16,6 +16,7 @@ function checkReturn(state, { dispatch: id, answer }) {
   const say = says('return');
   if (dispatch === undefined) return [say(`there is no dispatch ${id}; the ledger has ${state.order.join(', ') || 'none'}`)];
   if (dispatch.replacedBy) return [say(`${id} was replaced by ${dispatch.replacedBy}: its work is not on record. If it is on the branch, a review has to judge it.`)];
+  if (dispatch.ended) return [say(`${id} ended without an answer, and the next dispatch of its work was told what it left: an answer after that is refused. Say it in a ruling, or in the brief of that dispatch.`)];
   if (dispatch.returned === null) return answer === undefined ? [] : answeredProblems(dispatch, answer);
   return [say(`${id} already came back (${dispatch.returned.answer.outcome}, ${dispatch.returned.at}): a dispatch returns once; the next work is a new dispatch`)];
 }

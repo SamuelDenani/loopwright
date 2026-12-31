@@ -2,7 +2,7 @@
 import { problem } from './checks.mjs';
 import { approvalProblems } from './approval.mjs';
 import { checkCause } from './cause.mjs';
-import { dispatchOf, keyOf, notDone, twinOf } from './keys.mjs';
+import { dispatchOf, endedRun, keyOf, notDone, twinOf } from './keys.mjs';
 import { shown } from './ids.mjs';
 
 const says = (what) => problem('dispatch', what);
@@ -45,9 +45,18 @@ export function checkWork(state, event) {
   return [...approvalProblems(task).map(says), ...unknown, ...reviewsOf(state, event)];
 }
 
+/** Two workers that ended on the same work stop it: a third needs a ruling by the author that names the last one. */
+function endedProblems(state, event) {
+  const run = endedRun(state, event);
+  const last = run.at(-1);
+  if (run.length < 2 || state.rulings.some(({ by, dispatch }) => by === 'author' && dispatch === last.id)) return [];
+  const names = `${run.slice(0, -1).map(({ id }) => id).join(', ')} and ${last.id}`;
+  return [says(`${names} ended without an answer on this work: it goes to the person. A dispatch of it needs a ruling by the author that names ${last.id} (loop ledger ruling, with "by": "author" and "dispatch": "${last.id}")`)];
+}
+
 /** The work, and then whether it is being done or is done already, which only a reason allows. */
 export function checkDispatch(state, event) {
-  const found = [...checkWork(state, event), ...checkCause(state, event)];
+  const found = [...checkWork(state, event), ...checkCause(state, event), ...endedProblems(state, event)];
   if (found.length > 0 || event.reason !== undefined) return found;
   const task = state.tasks[event.task];
   const twin = twinOf(state, event);

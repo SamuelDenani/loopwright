@@ -25,7 +25,7 @@ function asksOf(dispatches, rulings, byId) {
 const roundOf = (dispatch, byId) => ({
   dispatch: dispatch.id, role: dispatch.role, area: dispatch.area, name: dispatch.persona?.name ?? null, key: keyOf(dispatch, byId), model: dispatch.model, since: dispatch.at,
   outcome: outcomeOf(dispatch), verdict: dispatch.returned?.answer.verdict ?? null, findings: dispatch.returned?.answer.findings ?? [], returnedAt: dispatch.returned?.at ?? null,
-  replacedBy: dispatch.replacedBy,
+  replacedBy: dispatch.replacedBy, ...(dispatch.ended ? { ended: true } : {}),
 });
 
 // `worker` is there only for a dispatch that `loop worker` touched, so that an old ledger reads as it did.

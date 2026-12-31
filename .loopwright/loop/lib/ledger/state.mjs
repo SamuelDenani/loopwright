@@ -41,7 +41,7 @@ const APPLY = {
   },
   return(state, { dispatch: id, answer, head, at }) {
     const dispatch = dispatchOf(state, id);
-    if (dispatch === undefined || dispatch.returned !== null || dispatch.replacedBy) return;
+    if (dispatch === undefined || dispatch.returned !== null || dispatch.replacedBy || dispatch.ended) return;
     dispatch.returned = { at, head, answer };
     if (answer.outcome === 'done') judge(taskOf(state, dispatch.task), dispatch, answer, state.dispatches);
   },
@@ -51,8 +51,11 @@ const APPLY = {
     else taskOf(state, task).approval = { at, by, who, where, hash };
   },
   // The last state of a dispatch is the one that counts.
-  worker(state, { dispatch, state: now, cwd, session, why, at }) {
-    state.workers[dispatch] = { state: now, cwd, at, ...(session ? { session } : {}), ...(why ? { why } : {}) };
+  worker(state, { dispatch, state: now, cwd, session, why, patch, head, at }) {
+    state.workers[dispatch] = { state: now, cwd, at, ...(session ? { session } : {}), ...(why ? { why } : {}), ...(patch ? { patch } : {}), ...(head ? { head } : {}) };
+    const out = dispatchOf(state, dispatch);
+    // An ended dispatch is out of the work for good: no answer comes after it.
+    if (now === 'ended' && out && out.returned === null && !out.replacedBy) out.ended = { at, why, patch, head };
   },
   ruling: (state, event) => state.rulings.push(event),
   force(state, event, at) {
