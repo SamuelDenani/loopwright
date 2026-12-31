@@ -20,7 +20,9 @@ describe('the state of a worker', () => {
     ['a row that is unavailable', { row: row('unavailable', null) }, 'unknown'],
     ['an activity that is null', { row: row('running', null) }, 'unknown'],
     ['an activity that we do not know', { row: row('running', 'thinking') }, 'unknown'],
-    ['a row with no status', { row: { id: 'ses_1', activity: 'working' } }, 'working'],
+    ['a row with no status', { row: { id: 'ses_1', activity: 'working' } }, 'unknown'],
+    ['a status that we do not know, with an activity that we do', { row: row('starting', 'working') }, 'unknown'],
+    ['a status that we do not know, with an activity of exited', { row: row('gone-away', 'exited') }, 'unknown'],
     ['status exited', { row: row('exited', 'waiting') }, 'ended'],
     ['status closed', { row: row('closed', 'working') }, 'ended'],
     ['activity exited', { row: row('running', 'exited') }, 'ended'],
@@ -35,7 +37,14 @@ describe('the state of a worker', () => {
     ['waiting in the first minute after it was asked', { askedAt: at(300), now: at(330) }, 'working'],
     ['waiting a minute after it was asked', { askedAt: at(300), now: at(361) }, 'silent'],
     ['times given as numbers', { openedAt: at(0), askedAt: at(100), now: at(130) }, 'working'],
-    ['an opening time that cannot be read', { openedAt: 'never', now: at(1) }, 'silent'],
+    ['an opening time that cannot be read', { openedAt: 'never', now: at(1) }, 'unknown'],
+    ['an opening time that is missing', { openedAt: undefined }, 'unknown'],
+    ['a time of asking that cannot be read', { askedAt: 'sometime' }, 'unknown'],
+    ['a now that cannot be read', { now: 'later' }, 'unknown'],
+    ['a now as an ISO string, in the first minute', { now: new Date(at(30)).toISOString() }, 'working'],
+    ['a now as an ISO string, after it', { now: new Date(at(90)).toISOString() }, 'silent'],
+    ['a now as a Date', { now: new Date(at(90)) }, 'silent'],
+    ['an unreadable time of a worker that is working, which does not matter', { openedAt: 'never', row: row('running', 'working') }, 'working'],
   ])('is %s -> %s', (_, change, state) => {
     expect(stateOf(change)).toBe(state);
   });

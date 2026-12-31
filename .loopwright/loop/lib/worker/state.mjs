@@ -4,24 +4,28 @@
  * nothing about the worker, so it is never `ended`.
  */
 const GRACE_MS = 60_000;
-// Rows that are not ours to judge: the list names them, and says nothing of whether they run.
-const NOT_OURS = new Set(['unregistered', 'external', 'unavailable']);
+// The statuses of a row that say whether the session runs. Any other (`unregistered`, `external`, `unavailable`, a new one) says nothing.
+const KNOWN = new Set(['running', 'exited', 'closed', 'lost']);
 const GONE = new Set(['exited', 'closed']);
 
-const ms = (time) => (typeof time === 'number' ? time : Date.parse(time));
+// A number, an ISO string or a Date; NaN for anything that is none of them.
+const ms = (time) => (time === null || time === undefined ? Number.NaN : new Date(time).getTime());
 
 const BY_ACTIVITY = { working: 'working', 'waiting-approval': 'needs-person' };
 
 /** `working` for a minute after it was opened or asked, since the turn has not started to show; `silent` after. */
 function waiting(openedAt, askedAt, now) {
   const since = Math.max(ms(openedAt), ms(askedAt ?? openedAt));
-  return now - since < GRACE_MS ? 'working' : 'silent';
+  const waited = ms(now) - since;
+  // A time that cannot be read says nothing: it is not a reason to disturb the worker, nor to call it silent.
+  if (Number.isNaN(waited)) return 'unknown';
+  return waited < GRACE_MS ? 'working' : 'silent';
 }
 
 /** One of `answered`, `unknown`, `ended`, `lost`, `needs-person`, `working`, `silent`. */
 export function workerState({ answered, row, listRead, openedAt, askedAt, now }) {
   if (answered) return 'answered';
-  if (!listRead || NOT_OURS.has(row?.status)) return 'unknown';
+  if (!listRead || (row && !KNOWN.has(row.status))) return 'unknown';
   if (!row || GONE.has(row.status) || row.activity === 'exited') return 'ended';
   if (row.status === 'lost') return 'lost';
   if (row.activity === 'waiting') return waiting(openedAt, askedAt, now);
