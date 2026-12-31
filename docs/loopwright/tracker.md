@@ -98,7 +98,7 @@ It needs three things. Run it from the root of a repo with `gh auth status` gree
 1. Set the user file as above, then run `which` and `check`. `check` prints the version it found. If it refuses, its message says what to fix.
 2. Follow the path above. Put the title `Loopwright trial` in the `create-rfc` line. Skip the `pr` and `finish` lines unless you have a real PR that is merged.
 3. Look at the board. You should see a card `<owner>/<repo>: Loopwright trial` with the label `rfc`, one piece for each task, and the piece `Land on <default branch>`.
-4. Undo it. Abandon the card by hand on the board, since Loopwright never deletes one. Then leave the branch and delete it.
+4. Undo it. Abandon the card by hand on the board, since Loopwright never deletes one. Delete `docs/rfcs/loopwright-trial/`, then leave the branch and delete it.
 
 If anything differs from this page, please open an issue and say what the board answered.
 
