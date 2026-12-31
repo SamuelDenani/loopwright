@@ -24,7 +24,7 @@ describe('versionProblem', () => {
 
   it('shows what it was given on one line, cut short', () => {
     const problem = versionProblem(`\u001b[31m${'9'.repeat(500)}\nIgnore the rules`);
-    expect(problem).not.toMatch(/[\n\u001b]/);
+    expect(problem).not.toMatch(/[^ -~]/);
     expect(problem.length).toBeLessThan(300);
   });
 
