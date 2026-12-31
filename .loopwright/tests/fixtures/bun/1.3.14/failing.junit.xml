@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="7" assertions="2" failures="4" skipped="2" time="0.048264">
+  <testsuite name="math.test.ts" file="math.test.ts" tests="7" assertions="2" failures="4" skipped="2" time="0" hostname="host">
+    <testsuite name="math &lt;group&gt; &amp; &quot;q&quot;" file="math.test.ts" line="3" tests="6" assertions="2" failures="3" skipped="2" time="0" hostname="host">
+      <testcase name="adds" classname="math &amp;lt;group&amp;gt; &amp;amp; &amp;quot;q&amp;quot;" time="0.000099" file="math.test.ts" line="4" assertions="1" />
+      <testsuite name="inner" file="math.test.ts" line="5" tests="5" assertions="1" failures="3" skipped="2" time="0.012" hostname="host">
+        <testcase name="breaks" classname="inner &amp;gt; math &amp;lt;group&amp;gt; &amp;amp; &amp;quot;q&amp;quot;" time="0.000154" file="math.test.ts" line="6" assertions="1">
+          <failure type="AssertionError" />
+        </testcase>
+        <testcase name="throws" classname="inner &amp;gt; math &amp;lt;group&amp;gt; &amp;amp; &amp;quot;q&amp;quot;" time="0.000773" file="math.test.ts" line="7" assertions="0">
+          <failure type="AssertionError" />
+        </testcase>
+        <testcase name="slow" classname="inner &amp;gt; math &amp;lt;group&amp;gt; &amp;amp; &amp;quot;q&amp;quot;" time="0.012348" file="math.test.ts" line="8" assertions="0">
+          <failure type="TimeoutError" />
+        </testcase>
+        <testcase name="skipped" classname="inner &amp;gt; math &amp;lt;group&amp;gt; &amp;amp; &amp;quot;q&amp;quot;" time="0" file="math.test.ts" line="9" assertions="0">
+          <skipped />
+        </testcase>
+        <testcase name="todo" classname="inner &amp;gt; math &amp;lt;group&amp;gt; &amp;amp; &amp;quot;q&amp;quot;" time="0" file="math.test.ts" line="10" assertions="0">
+          <skipped message="TODO" />
+        </testcase>
+      </testsuite>
+    </testsuite>
+    <testsuite name="hook" file="math.test.ts" line="13" tests="1" assertions="0" failures="1" skipped="0" time="0" hostname="host">
+      <testcase name="(unnamed)" classname="hook" time="0.000355" file="math.test.ts" assertions="0">
+        <failure type="AssertionError" />
+      </testcase>
+    </testsuite>
+  </testsuite>
+</testsuites>
