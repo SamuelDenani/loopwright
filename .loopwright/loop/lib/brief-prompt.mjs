@@ -1,4 +1,5 @@
 /** The text of a dispatch: the persona, then what is true beyond its area, then the brief and the shape to answer in. */
+import { BREAKS, oneLine } from './fields.mjs';
 import { answerShape } from './outcome.mjs';
 
 // What a role is, and what its paths are for. Only a coder writes.
@@ -18,12 +19,12 @@ const SCOPE = { step: 'Scope: step, the work named above and nothing else.', bra
 
 const list = (items) => items.map((item) => `- ${item}`);
 // A fact of the map is one line here, whatever it holds, so that it cannot start a part of the prompt.
-const flat = (text) => String(text).replace(/\s*[\r\n]+\s*/g, ' ').trim();
+const flat = oneLine;
 const seen = ({ evidence }) => (evidence ? ` (${flat(evidence)})` : '');
 const section = (title, lines) => (lines.length > 0 ? [`## ${title}`, '', ...lines, ''] : []);
-const blocks = (...parts) => parts.filter((part) => part.length > 0).flatMap((part) => [...part, '']).slice(0, -1);
-/** Text from the brief that may have lines: each one is quoted, so that no heading or fence in it is a part of the prompt. */
-const quote = (label, text) => [label, ...text.split('\n').map((one) => (one === '' ? '>' : `> ${one}`))];
+export const blocks = (...parts) => parts.filter((part) => part.length > 0).flatMap((part) => [...part, '']).slice(0, -1);
+/** Text that may have lines: each one is quoted, so that no heading or fence in it is a part of the prompt. Every kind of line break is one first, since a renderer takes any of them for one. */
+export const quote = (label, text) => [label, ...text.replace(BREAKS, '\n').split('\n').map((one) => (one === '' ? '>' : `> ${one}`))];
 
 /** What an area says of itself and of how it relates to the others, and what the lead area says about it. */
 function otherArea(id, { map, area }) {
@@ -75,14 +76,16 @@ function briefLines(brief, name) {
  * The prompt, from `{ brief, area, others, map, persona, name, commands, shortcuts }`: the parts
  * of `checkBrief`, the map, the text and name of the persona, and the output of `loop commands` and
  * `loop shortcuts`. In that order: the persona first, since a dispatch is that person at work.
+ * `ledger` is the blocks of lines that a ledger knows of this work (see ledger/prompt-facts.mjs): none for `loop brief`.
  */
-export function promptOf({ brief, area, others, map, persona, name, commands, shortcuts }) {
+export function promptOf({ brief, area, others, map, persona, name, commands, shortcuts, ledger = [] }) {
   const beyond = others.flatMap((id) => otherArea(id, { map, area }));
   return [
     persona.trimEnd(), '',
     ...section('What is true of the other areas this work touches', beyond.slice(0, -1)),
     ...section('This repo', blocks(...repoFacts(map), ['### Commands', '', commands.trimEnd()], ['### Shortcuts', '', shortcuts.trimEnd()])),
     ...section('Your brief', briefLines(brief, name)),
+    ...section('What the ledger records', blocks(...ledger)),
     ...section('How to answer', [answerShape(brief.role)]),
   ].join('\n').replace(/\r\n?/g, '\n').trimEnd().concat('\n');
 }

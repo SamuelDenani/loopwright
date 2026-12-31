@@ -1,8 +1,21 @@
 /** What `loop status` says: a view of the state, as data, and the same in words. */
 
+const WHAT = { branch: 'branch review', fix: 'fix', planner: 'the plan' };
+
+/** Where a task with nothing open stopped: its last round with its step and verdict, or a plan and no code yet. Null for the others. */
+function stoppedOf({ status, rounds }) {
+  const last = status === 'working' ? rounds.filter(({ replacedBy }) => !replacedBy).at(-1) : undefined;
+  if (last === undefined) return null;
+  const noCode = last.role === 'planner' && !rounds.some(({ role }) => role === 'coder');
+  return `${last.dispatch} ${last.role}, ${WHAT[last.key] ?? last.key.replace(':', ' ')}: ${last.outcome}${last.verdict ? `, verdict ${last.verdict}` : ''}${noCode ? ', no code yet' : ''}`;
+}
+
 /** `{ rfc, base, ledger, tasks, waitingOnPerson, rulings, forces, torn }`. */
 export function viewOf({ state, torn }, { rfc, file }) {
-  const tasks = Object.values(state.tasks).map(({ id, title, status, waitsOn, open, asks, rounds, review, merged, closed }) => ({ id, title, status, waitsOn, open, asks, rounds, review, merged, closed }));
+  const tasks = Object.values(state.tasks).map((task) => {
+    const { id, title, status, waitsOn, closedBlockers, open, asks, rounds, review, merged, closed } = task;
+    return { id, title, status, waitsOn, closedBlockers, open, asks, rounds, review, merged, closed, stopped: stoppedOf(task) };
+  });
   return {
     rfc, base: state.base, ledger: file, tasks,
     waitingOnPerson: tasks.flatMap((task) => task.asks.filter(({ outcome }) => outcome !== 'blocked').map((ask) => ({ task: task.id, ...ask }))),
@@ -11,7 +24,6 @@ export function viewOf({ state, torn }, { rfc, file }) {
 }
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const ids = (list) => list.map((id) => `#${id}`).join(', ');
 /** A text of several lines stays inside its item: the lines after the first are indented. */
 const inside = (text, pad) => text.split('\n').join(`\n${pad}`);
 
@@ -23,8 +35,8 @@ export function ago(since, now) {
   return minutes < 1440 ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / 1440)} d ago`;
 }
 
-const ending = ({ status, waitsOn, merged, closed }) => {
-  if (status === 'waiting' && waitsOn.length > 0) return ` on ${ids(waitsOn)}`;
+const ending = ({ status, waitsOn, closedBlockers, merged, closed }) => {
+  if (status === 'waiting' && waitsOn.length > 0) return ` on ${waitsOn.map((id) => `#${id}${closedBlockers.includes(id) ? ' (closed, not merged)' : ''}`).join(', ')}`;
   if (merged) return ` (PR ${merged.pr})`;
   return closed ? ` (${closed.why})` : '';
 };
@@ -41,6 +53,7 @@ function taskLines(task, now) {
   return [
     `#${task.id} ${task.title ?? '(no tasks line has it)'}: ${task.status}${ending(task)}`,
     ...task.open.flatMap((one) => [`  ${one.dispatch} ${one.label}: ${one.work}, ${one.model}, since ${one.since} (${ago(one.since, now)})`, `    prompt: ${one.prompt}`]),
+    ...(task.stopped ? [`  stopped after ${task.stopped}`] : []),
     ...reviewLines(task.review),
     ...task.asks.filter(({ outcome }) => outcome === 'blocked').map(({ dispatch, text }) => `  ${dispatch} is blocked, it waits for: ${inside(text, '    ')}`),
     ...task.rounds.filter(({ replacedBy }) => replacedBy).map(({ dispatch, replacedBy }) => `  ${dispatch} was replaced by ${replacedBy}`),

@@ -8,10 +8,17 @@ const ok = (value) => ({ errors: [], value });
 const no = (message) => ({ errors: [message], value: undefined });
 
 export const text = (value, where) => (isSentence(value) ? ok(value.trim()) : no(`${where} must be text that says something`));
-const BREAK = /[\r\n\u2028\u2029]/;
-/** Text that is one line in whatever prints it: a break in it could start a part of the prompt. */
+// The line breaks of the loop, defined once: whatever a reader or a renderer may take for the end of a line.
+const BREAK_SET = '\\n\\v\\f\\r\\u0085\\u2028\\u2029';
+const BREAK = new RegExp(`[${BREAK_SET}]`);
+/** Every line break, a `\r\n` as one, for a text that is cut at them. */
+export const BREAKS = new RegExp(`\\r\\n|[${BREAK_SET}]`, 'g');
+/** One line, whatever the text had: each run of line breaks, and the spaces around it, is one space. */
+export const oneLine = (text) => String(text).replace(new RegExp(`\\s*(?:\\r\\n|[${BREAK_SET}])+\\s*`, 'g'), ' ').trim();
+export const hasBreak = (text) => BREAK.test(text);
+/** Text that is one line in whatever prints it: a break in it could start a part of the prompt. A break at its start or end is trimmed with the spaces. */
 export const line = (value, where) => {
-  if (typeof value === 'string' && BREAK.test(value)) return no(`${where} must be one line`);
+  if (typeof value === 'string' && hasBreak(value.trim())) return no(`${where} must be one line`);
   return text(value, where);
 };
 /** Text that may have lines, with the same line ending everywhere. */

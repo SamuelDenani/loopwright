@@ -40,11 +40,15 @@ The draft is correctly sized only if all three hold:
    when two criteria of the draft share an id.
 5. **Faithfulness** — the draft's goal is something the RFC actually asked
    for. Flag invented scope and goals that contradict the RFC alike.
+6. **Paths** — the draft opens with `Parent RFC: #<N>`, then `Paths:` and
+   `Areas:` lines. Each path is `dir/**` or an exact file, and together they
+   cover what the criteria change and little more; a bare folder name, an empty
+   list or a path of something the criteria never touch is a finding.
 
 ## Output
 
 ```
-FINDING <n>: <draft path> or <draft path>:criterion <n> — <what is wrong> — <one-seam|co-true|vertical|testability|faithfulness>
+FINDING <n>: <draft path> or <draft path>:criterion <n> — <what is wrong> — <one-seam|co-true|vertical|testability|faithfulness|paths>
 VERDICT: no change | <N> findings
 ```
 

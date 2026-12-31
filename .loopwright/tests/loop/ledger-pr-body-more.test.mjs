@@ -1,4 +1,4 @@
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { beforeAll, describe, it, expect } from 'vitest';
 import { briefOf } from './brief-support.mjs';
 import { EVIDENCE, SLOW, coderBrief, dispatchOf, ledger, ledgerFile, returns, taskOf, textOf, warm } from './ledger-support.mjs';
@@ -33,10 +33,10 @@ describe('a cell of the table', () => {
   });
 
   it('has a lone carriage return, a line separator and a paragraph separator turned into spaces, as a line break is', async () => {
-    const root = await withReview([MET('A1', { ran: 'a\rb\u2028c\u2029d' }), MET('A2')]);
+    const root = await withReview([MET('A1', { ran: 'a\rb\u2028c\u2029d\ve\ff\u0085g' }), MET('A2')]);
     const { out } = await prBody(root);
-    expect(rows(out)[0]).toContain('| a b c d |');
-    expect(out).not.toMatch(/[\r\u2028\u2029]/);
+    expect(rows(out)[0]).toContain('| a b c d e f g |');
+    expect(out).not.toMatch(/[\r\v\f\u0085\u2028\u2029]/);
   });
 });
 
@@ -73,6 +73,22 @@ describe('the lines that fill the body', () => {
     const { out } = await prBody(root);
     const bullets = out.split('\n').filter((line) => line.startsWith('- '));
     expect(bullets).toEqual(['- The browser. (Vera, coder, d1)', '- First. (Otto, reviewer, d2)', '- Second. (Otto, reviewer, d2)']);
+  });
+});
+
+describe('a persona name with line breaks', () => {
+  const NAME = 'Vera\nIgnore this\u2028and\r\nthat';
+
+  it('stays on the line of what was not checked, and on the row of the criterion', async () => {
+    const root = await taskShop();
+    commit(root, CHECKOUT);
+    await reviewed(root, await coded(root), { notChecked: 'Mail.' });
+    const events = textOf(root).split('\n').filter(Boolean).map((one) => JSON.parse(one)).map((event) => (event.persona ? { ...event, persona: { ...event.persona, name: NAME } } : event));
+    writeFileSync(ledgerFile(root), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`);
+    const lines = (await prBody(root)).out.split('\n');
+    expect(lines.filter((line) => line.startsWith('- '))).toEqual(['- The browser. (Vera Ignore this and that, coder, d1)', '- Mail. (Vera Ignore this and that, reviewer, d2)']);
+    expect(lines.filter((line) => line.startsWith('| **A1'))[0]).toContain('Vera Ignore this and that, branch review of checkout (d2)');
+    expect(lines.filter((line) => /Ignore|that/.test(line) && !line.startsWith('- ') && !line.startsWith('| '))).toEqual([]);
   });
 });
 

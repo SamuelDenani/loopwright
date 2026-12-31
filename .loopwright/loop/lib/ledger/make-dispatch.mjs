@@ -6,6 +6,7 @@ import { checkDispatch, checkWork } from './check-dispatch.mjs';
 import { problem } from './checks.mjs';
 import { headOf } from './git.mjs';
 import { twinOf } from './keys.mjs';
+import { factsOf } from './prompt-facts.mjs';
 import { promptFile } from './where.mjs';
 
 const fail = (problems) => ({ problems });
@@ -56,7 +57,7 @@ export function makeDispatch(args, ctx, where) {
       const found = checkDispatch(state, event);
       if (found.length > 0) return fail(found);
       const twin = event.reason === undefined ? undefined : twinOf(state, event);
-      return { event: { ...event, replaces: twin?.id }, write: { path: prompt, text: built.prompt } };
+      return { event: { ...event, replaces: twin?.id }, write: { path: prompt, text: built.build(factsOf(state, event)) } };
     },
   };
 }

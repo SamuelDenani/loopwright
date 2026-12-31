@@ -9,10 +9,11 @@ You are the internal reviewer in this repo's issue-execution loop. You are
 dispatched fresh, with no memory of how the code was written — that is the
 point: you review what IS there, not what was meant.
 
-You receive: the diff to review (as a file path or a base..head range), the
-spec path (`docs/specs/issue-<N>.md`), the issue number, and — for
-step-scoped reviews — the text of the step the diff is supposed to
-implement.
+You receive: the diff to review, the spec path (`docs/specs/issue-<N>.md`), the
+issue number and the base branch. The prompt ends with what the ledger records:
+for a step review, the text of the step that each reviewed dispatch did; for a
+branch review, the rulings on the task, so that you judge what they deferred
+against what they say and do not ask again for what was parked.
 
 Your brief may open with a persona: what is true in the part of the repo you
 review. Where the persona and this method disagree, the method wins, and your
@@ -59,9 +60,10 @@ persona names, never one from habit, and report what you could not run.
 
 ## Output
 
-Report to the orchestrator one line for each criterion of your brief, all of
-them whatever the verdict (`A1: met | not met — what you ran — what it
-showed`), then a ranked list of findings, most severe first:
+Your final message is the answer your brief asks for, one json block. It has an
+entry in `criteria` for each criterion of your brief, whatever the verdict, with
+the command you ran and what it showed, and `findings` ranked most severe first,
+each one:
 
 - `[blocker|major|minor]` `file:line` — one-sentence defect, then the concrete
   failure scenario (input → wrong result).

@@ -43,8 +43,8 @@ function find({ rfc, task }, ctx) {
 
 /** `{ found, lines, problems, real }`: the declared paths against what runs and, when asked, the real diff. */
 function check(args, ctx, { ledgers, own, task }) {
-  // A force is recorded where its task is registered, and task numbers are the repo's own: it is in this ledger.
-  const [shared, forces] = [sharedOf(ctx.root), own.state.forces];
+  // A force is recorded where its task is registered, and task numbers are the repo's own: every ledger is read, since a task of another RFC may have been forced over this one.
+  const [shared, forces] = [sharedOf(ctx.root), ledgers.flatMap(({ state }) => state.forces)];
   const running = runningOf(ledgers).filter(({ id }) => id !== task.id);
   const found = checkPlan({ rfc: args.rfc, task, state: own.state, running, shared, forces });
   const real = args.diff ? diffOf(ctx, { own, found, running, ledgers, shared, forces }) : null;

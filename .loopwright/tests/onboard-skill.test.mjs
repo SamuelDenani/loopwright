@@ -1,56 +1,23 @@
 /**
- * /onboard is text that drives the loop CLI, so what can be held mechanically
- * is held here: every command it names exists and takes the flags it uses, it
- * starts from `status`, its two agents cannot write, and the skills that need
- * a map ask for it first.
+ * /onboard is text that drives the loop CLI. That every call it makes names a
+ * command and flags that exist is held for all skills in skills-cli.test.mjs;
+ * here is what is its own: it starts from `status`, its two agents cannot
+ * write, and the skills that need a map ask for it first.
  */
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { QUESTIONS } from '../loop/lib/answers.mjs';
-
-const ROOT = resolve(import.meta.dirname, '../..');
-const LOOP = join(ROOT, '.loopwright/loop');
-const read = (path) => readFileSync(join(ROOT, path), 'utf8');
-const flat = (path) => read(path).replace(/\s+/g, ' ');
+import { callsIn, flat, read } from './skills-support.mjs';
 
 const SKILL = '.claude/skills/onboard/SKILL.md';
 const [MAPPER, WRITER] = ['area-mapper', 'persona-writer'].map((name) => `.claude/agents/${name}.md`);
-const CALL = /node \.loopwright\/loop\/cli\.mjs ([^\n`|]*)/g;
-
-/** `{ command, sub, words }` for every call of the CLI in the text. */
-const callsIn = (text) => [...text.matchAll(CALL)].map(([, rest]) => {
-  const words = rest.trim().split(/\s+/);
-  const [command, second] = words;
-  return { command, sub: command === 'onboard' && second && !second.startsWith('-') ? second : null, words };
-});
 
 const front = (path) => Object.fromEntries(read(path).split('---')[1].trim().split('\n').map((line) => line.split(/:\s*/, 2)));
 
 describe('the commands of /onboard', () => {
   const calls = callsIn(read(SKILL));
-  const onboard = calls.filter(({ command }) => command === 'onboard');
 
-  it('are many, and each names a command that exists', () => {
+  it('name every subcommand of the interview and the phases', () => {
     expect(calls.length).toBeGreaterThan(8);
-    const commands = readdirSync(join(LOOP, 'commands')).map((file) => file.replace(/\.mjs$/, ''));
-    expect(calls.filter(({ command }) => !commands.includes(command)).map(({ words }) => words.join(' '))).toEqual([]);
-  });
-
-  it('name an onboard subcommand that exists, and use only the flags it takes', () => {
-    const io = readFileSync(join(LOOP, 'lib/onboard-io.mjs'), 'utf8');
-    expect(onboard.map(({ sub }) => sub)).toEqual(expect.arrayContaining(['status', 'start', 'answer', 'map', 'personas', 'check']));
-    for (const { sub, words } of onboard) {
-      const file = join(LOOP, 'lib/onboard', `${sub}.mjs`);
-      expect(existsSync(file), `no subcommand ${sub}`).toBe(true);
-      const source = readFileSync(file, 'utf8') + io;
-      expect(words.filter((word) => word.startsWith('--') && !source.includes(word))).toEqual([]);
-    }
-  });
-
-  it('give `answer` a key that is a question of the interview', () => {
-    const keys = onboard.filter(({ sub }) => sub === 'answer').map(({ words }) => words[2]).filter((key) => key && !key.startsWith('<'));
-    expect(keys.filter((key) => !QUESTIONS.some((question) => question.key === key))).toEqual([]);
+    expect(calls.filter(({ command }) => command === 'onboard').map(({ sub }) => sub)).toEqual(expect.arrayContaining(['status', 'start', 'answer', 'map', 'personas', 'check']));
   });
 
   it('start from `status --json`, which is the whole of resuming', () => {
@@ -133,7 +100,7 @@ describe('the guard of /grill-rfc and /execute-issue', () => {
     expect(guard).toBeLessThan(text.indexOf('## 1.'));
     const section = text.slice(text.indexOf('## 0.'), text.indexOf('## 1.')).replace(/\s+/g, ' ');
     expect(section).toMatch(/exits? 1.*\/onboard/i);
-    expect(section).toMatch(/exits? 2.*stop/i);
+    expect(text.slice(0, text.indexOf('## 1.')).replace(/\s+/g, ' ')).toMatch(/(exits? 2|\b2 \(could not run).*stop/i);
   });
 
   it('is not asked of /babysit-pr', () => {

@@ -46,20 +46,25 @@ const APPLY = {
     if (answer.outcome === 'done') judge(taskOf(state, dispatch.task), dispatch, answer, state.dispatches);
   },
   ruling: (state, event) => state.rulings.push(event),
-  force: (state, event) => state.forces.push(event),
+  force(state, event, at) {
+    state.forces.push(event);
+    state.forceAt.push(at);
+  },
   merged(state, { task, pr, commit, at }) {
     taskOf(state, task).merged = { pr, commit, at };
     state.started = true;
   },
-  closed(state, { task, why, at }) {
+  closed(state, { task, why, at }, line) {
     taskOf(state, task).closed = { why, at };
+    state.closedAt[task] = line;
     state.started = true;
   },
 };
 
 /** The state: `{ base, started, tasks, taskOrder, dispatches, order, next, rulings, forces }`, `taskOrder` being the ids in the order they were registered; each task has its `status`, `open`, `asks`, `waitsOn`, `rounds` and `review` worked out. */
 export function stateOf(events) {
-  const state = { base: null, started: false, tasks: {}, taskOrder: [], dispatches: {}, order: [], rulings: [], forces: [] };
-  for (const event of events) APPLY[event.type](state, event);
+  const state = { base: null, started: false, tasks: {}, taskOrder: [], dispatches: {}, order: [], rulings: [], forces: [], forceAt: [], closedAt: {} };
+  // `forceAt` and `closedAt` are the place of each event among the events, which order a force and a close that share a time.
+  events.forEach((event, at) => APPLY[event.type](state, event, at));
   return settle(state);
 }

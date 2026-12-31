@@ -19,6 +19,7 @@ const nameOf = (own) => ({ rfc, id }) => (rfc === own ? `#${id}` : `RFC ${rfc} #
 
 const REASON = {
   blocked: ({ by }) => `waits for ${by.map((id) => `#${id}`).join(', ')}`,
+  closed: ({ by }) => by.map((id) => `#${id} was closed without a merge`).join(', '),
   overlap: ({ ours, theirs, with: other }, name) => `its ${ours} meets ${theirs} of ${name(other)}`,
   limit: ({ limit, held }, name) => `the limit is ${limit} and ${held.map(name).join(', ')} fill${held.length === 1 ? 's' : ''} it`,
   ops: () => 'ops: it never starts',

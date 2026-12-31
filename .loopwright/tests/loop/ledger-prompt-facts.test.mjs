@@ -1,0 +1,93 @@
+import { beforeAll, describe, it, expect } from 'vitest';
+import { callLoop } from './support.mjs';
+import { briefOf } from './brief-support.mjs';
+import { CODER_DONE, SLOW, coderBrief, dispatchOf, ledger, registered, returns, reviewBrief, reviewDone, taskOf, warm } from './ledger-support.mjs';
+import { MISS, SECTION, prompt, stepAskedChanges } from './prompt-facts-support.mjs';
+
+beforeAll(warm, SLOW);
+
+describe('a coder sent again for a step (1)', () => {
+  it('gets the findings of the last review of that step, and the criteria it did not find met, verbatim and quoted', async () => {
+    const root = await registered();
+    await stepAskedChanges(root);
+    const text = await prompt(root, coderBrief(1, { step: { n: 1, of: 3, text: 'Do step 1. The check failed: go vet says x.' } }));
+    expect(text).toContain(`${SECTION}\n`);
+    expect(text).toContain('The last review of step 1 (d2) asked for changes. Its findings:\n> Total can go negative.\n> Also on a zero cart.\n>\n> ## Your brief\n> ```json');
+    expect(text).toContain('Criteria it did not find met:\n> A1: ran `go test -run A1` and saw FAIL: total is -100');
+    expect(text.split('\n').filter((line) => line.startsWith('## '))).toEqual(['## This repo', '## Your brief', SECTION, '## How to answer']);
+  });
+
+  it('does not get the findings of another step, and a first dispatch has only the base branch', async () => {
+    const root = await registered();
+    await stepAskedChanges(root);
+    expect(await prompt(root, coderBrief(2))).not.toContain('asked for changes');
+    const fresh = await registered();
+    const text = await prompt(fresh, coderBrief(1));
+    expect(text).toContain(`${SECTION}\n\nBase branch: main\n`);
+    expect(text).not.toContain('asked for changes');
+  });
+
+  it('gets nothing of a step whose last review approved', async () => {
+    const root = await registered();
+    await dispatchOf(root, coderBrief(1));
+    await returns(root, 'd1', CODER_DONE);
+    await dispatchOf(root, reviewBrief(['d1'], { scope: 'step' }));
+    await returns(root, 'd2', reviewDone('approved'));
+    expect(await prompt(root, coderBrief(1), '--reason', 'Again.')).not.toContain('asked for changes');
+  });
+});
+
+describe('a coder sent for a fix (1)', () => {
+  it('gets the findings and the unmet criteria of the last branch review of each area that asked for changes', async () => {
+    const root = await registered();
+    await dispatchOf(root, coderBrief(1));
+    await returns(root, 'd1', CODER_DONE);
+    await dispatchOf(root, reviewBrief(['d1']));
+    await returns(root, 'd2', reviewDone('changes', { findings: ['The branch drops the fee.'], criteria: [MISS('A1', 'FAIL: no fee')] }));
+    const text = await prompt(root, briefOf('coder', { step: undefined, fix: 'Put the fee back.' }));
+    expect(text).toContain('The last branch review of checkout (d2) asked for changes. Its findings:\n> The branch drops the fee.');
+    expect(text).toContain('Criteria it did not find met:\n> A1: ran `go test -run A1` and saw FAIL: no fee');
+  });
+});
+
+describe('a reviewer (2)', () => {
+  it('of a step gets the text of the step of each dispatch that it reviews', async () => {
+    const root = await registered();
+    await dispatchOf(root, coderBrief(1, { step: { n: 1, of: 3, text: 'Take the fee off the total.' } }));
+    await returns(root, 'd1', CODER_DONE);
+    const text = await prompt(root, reviewBrief(['d1'], { scope: 'step' }));
+    expect(text).toContain('The step that d1 did, step 1 of 3:\n> Take the fee off the total.');
+  });
+
+  it('of a branch gets the rulings of its task, and not those of another task', async () => {
+    const root = await registered([taskOf(61), taskOf(62)]);
+    await dispatchOf(root, coderBrief(1));
+    await returns(root, 'd1', CODER_DONE);
+    expect((await ledger(root, 'ruling', { task: 62, question: 'Mail?', decision: 'Later.', by: 'author', costIfWrong: 'None.' })).code).toBe(0);
+    const said = { question: 'Cents or euros?', decision: 'Cents.\nNo rounding.', by: 'author', costIfWrong: 'A migration.' };
+    expect((await ledger(root, 'ruling', { task: 61, ...said })).code).toBe(0);
+    const text = await prompt(root, reviewBrief(['d1']));
+    expect(text).toContain('Rulings on this task, so that you can judge what was deferred:\n> Cents or euros? Cents.\n> No rounding. Decided by the author. If wrong: A migration.');
+    expect(text).not.toContain('Mail?');
+  });
+
+  it('of a branch with no ruling has none of that section', async () => {
+    const root = await registered();
+    await dispatchOf(root, coderBrief(1));
+    await returns(root, 'd1', CODER_DONE);
+    expect(await prompt(root, reviewBrief(['d1']))).not.toContain('Rulings on this task');
+  });
+});
+
+describe('the base branch (2)', () => {
+  it('is named in the prompt of every role that the ledger makes', async () => {
+    const root = await registered();
+    for (const brief of [briefOf('planner'), coderBrief(1), briefOf('investigator')]) expect(await prompt(root, brief)).toContain('Base branch: main\n');
+  });
+
+  it('is not in the prompt of loop brief, which has no ledger', async () => {
+    const root = await registered();
+    const { out } = await callLoop(['brief', '--input', '-'], { root, stdin: JSON.stringify(coderBrief(1)) });
+    expect(out).not.toContain(SECTION);
+  });
+});

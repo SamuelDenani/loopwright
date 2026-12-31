@@ -38,7 +38,10 @@ export function collide(task, held, { shared, forces }) {
     const found = clash(task.paths, other.paths, shared);
     const force = found && forceOf(forces, task.id, other.id);
     if (force) forced.push({ over: other.id, said: force.said });
-    else if (found) (goesBefore(task.order, other.order) ? goes : clashes).push({ kind: 'overlap', with: ref(other), ...found });
+    else if (found && goesBefore(task.order, other.order)) {
+      // The other task went later and was forced over this one, in its own ledger: it goes on, so nothing waits.
+      if (!forceOf(forces, other.id, task.id)) goes.push({ kind: 'overlap', with: ref(other), ...found });
+    } else if (found) clashes.push({ kind: 'overlap', with: ref(other), ...found });
   }
   return { clashes, forced, goes };
 }
@@ -46,10 +49,13 @@ export function collide(task, held, { shared, forces }) {
 function reasonsOf(task, held, rest) {
   if (task.labels.includes('ops')) return { reasons: [{ kind: 'ops' }], forced: [] };
   const { clashes, forced } = collide(task, held, rest);
+  const closedOn = task.closedBlockers ?? [];
+  const open = task.waitsOn.filter((id) => !closedOn.includes(id));
   return {
     forced,
     reasons: [
-      ...(task.waitsOn.length > 0 ? [{ kind: 'blocked', by: task.waitsOn }] : []),
+      ...(open.length > 0 ? [{ kind: 'blocked', by: open }] : []),
+      ...(closedOn.length > 0 ? [{ kind: 'closed', by: closedOn }] : []),
       ...clashes,
       ...(held.length >= rest.limit ? [{ kind: 'limit', limit: rest.limit, held: held.map(ref) }] : []),
     ],
@@ -57,7 +63,7 @@ function reasonsOf(task, held, rest) {
 }
 
 /**
- * `tasks`: the free ones, in the order they were registered, each `{ rfc, id, paths, waitsOn, labels }`.
+ * `tasks`: the free ones, in the order they were registered, each `{ rfc, id, paths, waitsOn, closedBlockers, labels }`.
  * `running`: `{ rfc, id, paths }` for each task of any RFC that holds a place. `forces`: `{ task, over, said }`.
  * `start` has the tasks that may start together, and `wait` the others with all their `reasons`.
  */

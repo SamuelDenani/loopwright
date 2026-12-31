@@ -33,7 +33,7 @@ export const mergedOf = (ledgers) => tasksOf(ledgers, (task, state, rfc) => (tas
 /** The tasks of one RFC that no dispatch has touched and that have not ended, in the order they were registered. */
 export function freeOf({ rfc, state }) {
   return state.taskOrder.map((id) => state.tasks[id]).filter((task) => task.dispatches.length === 0 && !ended(task))
-    .map(({ id, title, paths, waitsOn, labels }) => ({ rfc, id, title, paths, waitsOn, labels }));
+    .map(({ id, title, paths, waitsOn, closedBlockers, labels }) => ({ rfc, id, title, paths, waitsOn, closedBlockers, labels }));
 }
 
 /** Whether the RFC has tasks and every one of them is merged or closed. */

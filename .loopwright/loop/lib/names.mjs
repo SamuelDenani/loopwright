@@ -4,6 +4,7 @@
  * each area, `rest` last, so that the same input always gives the same names. All are different
  * whatever the case or the accents, and nobody who already has a name is ever renamed.
  */
+import { hasBreak } from './fields.mjs';
 import { REST } from './map.mjs';
 
 export const MAX_NAME = 40;
@@ -36,7 +37,7 @@ function slotsOf(map, input) {
 function shapeError({ where, name }) {
   if (name === '') return null;
   if ([...name].length > MAX_NAME) return `${where}: "${name}" is longer than ${MAX_NAME} characters`;
-  if (/\p{Cc}/u.test(name)) return `${where}: a name is one line`;
+  if (hasBreak(name) || /\p{Cc}/u.test(name)) return `${where}: a name is one line`;
   return MARKUP.test(name) ? `${where}: "${name}" has markup in it; a name is plain text` : null;
 }
 

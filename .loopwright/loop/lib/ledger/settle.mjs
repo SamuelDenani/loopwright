@@ -2,12 +2,15 @@
 import { isOpen, keyOf, labelOf, outcomeOf, workOf } from './keys.mjs';
 
 const ASKS = ['needs-clarification', 'outside-scope', 'blocked'];
-const ENDED = (task) => task?.merged || task?.closed;
 
 const askText = ({ outcome, question, what, belongsTo, waitsFor }) => {
   if (outcome === 'needs-clarification') return question;
   return outcome === 'blocked' ? waitsFor : `${what}${belongsTo ? ` (it belongs to ${belongsTo})` : ''}`;
 };
+
+/** A blocker holds until it merged. One that was closed without a merge holds until the person said otherwise, with words, for this pair, after it closed. */
+const holds = (state, task) => (id) => !state.tasks[id]?.merged
+  && !(state.tasks[id]?.closed && state.forces.some((one, at) => one.task === task.id && one.over === id && one.said.trim() !== '' && state.forceAt[at] > state.closedAt[id]));
 
 /** A question or a block is over with a ruling that names its dispatch, or with a later dispatch for the same step. */
 function asksOf(dispatches, rulings, byId) {
@@ -56,13 +59,14 @@ function statusOf(task, open, asks) {
   return task.dispatches.length > 0 ? 'working' : 'waiting';
 }
 
-/** Adds to each task `status`, `open` (the dispatches that have not come back and were not replaced), `asks`, `waitsOn`, `rounds` and `review`; and `next`, the id of the next dispatch. */
+/** Adds to each task `status`, `open` (the dispatches that have not come back and were not replaced), `asks`, `waitsOn` (`closedBlockers` of them closed without a merge), `rounds` and `review`; and `next`, the id of the next dispatch. */
 export function settle(state) {
   for (const task of Object.values(state.tasks)) {
     const dispatches = task.dispatches.map((id) => state.dispatches[id]);
     task.open = dispatches.filter(isOpen).map(openOf);
     task.asks = asksOf(dispatches, state.rulings, state.dispatches);
-    task.waitsOn = task.blockedBy.filter((id) => !ENDED(state.tasks[id]));
+    task.waitsOn = task.blockedBy.filter(holds(state, task));
+    task.closedBlockers = task.waitsOn.filter((id) => state.tasks[id]?.closed);
     task.rounds = dispatches.map((dispatch) => roundOf(dispatch, state.dispatches));
     task.review = reviewOf(task, touchedBy(dispatches));
     task.status = statusOf(task, task.open, task.asks);
