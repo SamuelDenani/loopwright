@@ -5,7 +5,7 @@
  * that nobody here knows included.
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { Document, parseDocument } from 'yaml';
+import { Document, isMap, isSeq, parseDocument } from 'yaml';
 import { writeText } from './files.mjs';
 import { areaList, mapPath, readMap, sameList } from './map.mjs';
 
@@ -120,14 +120,31 @@ export function setReport(doc, id, fields) {
   for (const field of REPORT_FIELDS) put(doc, node, field, fields[field]);
 }
 
-/** Adds relations to an area, and removes none: the one of the same target and type is updated, since a scan sees the same thing again. */
+/**
+ * Adds relations to an area and removes none, and touches only the entries that change: a comment in the
+ * list, and every key of an entry that is not the evidence, stay. A relation of the same target and type
+ * is the same one seen again, so its evidence (and the line seen there) is updated. Says what it did.
+ */
 export function addRelations(doc, id, relations) {
   const node = areaNode(doc, id);
-  const all = node.get('relations')?.toJSON() ?? [];
-  for (const one of relations) {
-    const at = all.findIndex(({ to, type }) => to === one.to && type === one.type);
-    if (at === -1) all.push(one);
-    else all[at] = one;
+  const list = node.get('relations', true);
+  if (!isSeq(list)) {
+    put(doc, node, 'relations', relations);
+    return { added: relations.length, updated: [] };
   }
-  put(doc, node, 'relations', all);
+  if (list.items.length === 0) list.flow = false;
+  const result = { added: 0, updated: [] };
+  for (const one of relations) {
+    const entry = list.items.find((item) => isMap(item) && item.get('to') === one.to && item.get('type') === one.type);
+    if (entry === undefined) {
+      list.add(doc.createNode(one));
+      result.added += 1;
+    } else if (entry.get('evidence') !== one.evidence) {
+      result.updated.push(`${one.type} ${one.to}: ${entry.get('evidence')} -> ${one.evidence}`);
+      entry.set('evidence', one.evidence);
+      if (one.saw === undefined) entry.delete('saw');
+      else entry.set('saw', one.saw);
+    }
+  }
+  return result;
 }

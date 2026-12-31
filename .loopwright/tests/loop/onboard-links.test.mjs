@@ -1,6 +1,7 @@
 /** `loop onboard map --links <area>`: the report of a scan of another area, which may only add relations to the new one. */
 import { describe, it, expect } from 'vitest';
-import { edit, mapOf, onboard, reportOf } from './onboard-support.mjs';
+import { readFileSync } from 'node:fs';
+import { MAP, edit, mapOf, onboard, reportOf } from './onboard-support.mjs';
 import { check, mappedShop } from './personas-support.mjs';
 import { git } from './support.mjs';
 
@@ -27,15 +28,27 @@ describe('map --links, which only adds', () => {
     expect(areaOf(root, 'checkout').relations.map(({ type, detail }) => [type, detail])).toEqual([['shares-infra', 'By hand.'], ['consumes', 'It asks for the tax.']]);
   });
 
-  it('updates the relation of the same type and target, with its new evidence, and removes nothing', async () => {
+  it('updates only the evidence of the relation of the same type and target, and removes nothing', async () => {
     const root = await added();
     await links(root, 'billing', { area: 'checkout', relations: [toBilling(), toBilling({ type: 'imports', detail: 'It imports it.' })] });
     await links(root, 'billing', { area: 'checkout', relations: [toBilling({ detail: 'It asks for the tax and the fee.', evidence: 'src/checkout/place.ts:1' })] });
     expect(areaOf(root, 'checkout').relations.map(({ type, detail, evidence }) => [type, detail, evidence])).toEqual([
-      ['consumes', 'It asks for the tax and the fee.', 'src/checkout/place.ts:1'], ['imports', 'It imports it.', 'src/checkout/totals.ts:1'],
+      ['consumes', 'It asks for the tax.', 'src/checkout/place.ts:1'], ['imports', 'It imports it.', 'src/checkout/totals.ts:1'],
     ]);
     await links(root, 'billing', { area: 'checkout', relations: [] });
     expect(areaOf(root, 'checkout').relations).toHaveLength(2);
+  });
+
+  it('keeps a comment inside the list and the other keys of the entry that it updates, and says what it replaced', async () => {
+    const root = await added();
+    edit(root, 'relations: []', 'relations:\n      # by a person\n      - { to: billing, type: consumes, detail: By hand., evidence: src/checkout/place.ts:3, note: mine }');
+    const result = await links(root, 'billing', { area: 'checkout', relations: [toBilling(), toBilling({ type: 'imports', detail: 'New.' })] });
+    expect(readFileSync(MAP(root), 'utf8')).toContain('# by a person');
+    expect(areaOf(root, 'checkout').relations).toEqual([
+      { to: 'billing', type: 'consumes', detail: 'By hand.', evidence: 'src/checkout/totals.ts:1', note: 'mine', saw: 'import { Cents } from "./place";' },
+      expect.objectContaining({ type: 'imports', detail: 'New.' }),
+    ]);
+    expect(result.out).toContain('Added 1, updated the evidence of 1 (consumes billing: src/checkout/place.ts:3 -> src/checkout/totals.ts:1).');
   });
 });
 
@@ -51,10 +64,10 @@ describe('map --links', () => {
     ]);
   });
 
-  it('says the same when it is sent twice, and does not repeat a relation', async () => {
+  it('changes nothing when it is sent twice, and says so', async () => {
     const root = await added();
-    const first = await links(root, 'billing', { area: 'checkout', relations: [toBilling()] });
-    expect((await links(root, 'billing', { area: 'checkout', relations: [toBilling()] })).out).toBe(first.out);
+    expect((await links(root, 'billing', { area: 'checkout', relations: [toBilling()] })).out).toContain('Added 1, updated the evidence of 0.');
+    expect((await links(root, 'billing', { area: 'checkout', relations: [toBilling()] })).out).toContain('Added 0, updated the evidence of 0.');
     expect(areaOf(root, 'checkout').relations).toHaveLength(1);
   });
 

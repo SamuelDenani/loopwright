@@ -40,6 +40,9 @@ function apply({ root, now }, value) {
   return { code: 0, out: [count, ...contradictions(checked.contradicts), line].join('\n') };
 }
 
+/** What a scan added and what it replaced, in words. */
+const changes = (added, updated) => ` Added ${added}, updated the evidence of ${updated.length}${updated.length > 0 ? ` (${updated.join('; ')})` : ''}.`;
+
 /** The scan of one area for references to the new area `to`: only its relations to it change. */
 function applyLinks(ctx, value, to) {
   const state = readState(ctx.root);
@@ -48,10 +51,10 @@ function applyLinks(ctx, value, to) {
   const ids = (doc.toJS().areas ?? []).map(({ id }) => id);
   const checked = checkLinks(value, { root: ctx.root, ids, tracked: new Set(trackedFiles(ctx.root)), to });
   if (checked.problems.length > 0) return refused(checked.problems);
-  addRelations(doc, checked.area, checked.relations);
+  const { added, updated } = addRelations(doc, checked.area, checked.relations);
   const gate = gateIsPresent(readConfig(ctx.root));
   const { line } = save(ctx.root, { state: settled(state, checked.area, scanStep(to)), answers: state.answers, doc, gate, now: ctx.now });
-  return { code: 0, out: [`Saved the relations of ${checked.area} to ${to}: ${checked.relations.length}.`, line].join('\n') };
+  return { code: 0, out: [`Saved the relations of ${checked.area} to ${to}: ${checked.relations.length}.${changes(added, updated)}`, line].join('\n') };
 }
 
 export async function run(argv, ctx) {
