@@ -19,7 +19,7 @@ describe('shellCommands, the commands of a line', () => {
     ['a brace group, with the braces as words', '{ a 1; }', [['{', 'a', '1'], ['}']]],
     ['${VAR}, which is not a group', 'echo ${HOME}', [['echo', '${HOME}']]],
     ['a comment, up to the line break', "a 1 # it's; b 2\nc 3", [['a', '1'], ['c', '3']]],
-    ["an ANSI-C quote: the $ is not part of the word", "$'a b' $\"c\" $x", [['a b', 'c', '$x']]],
+    ['a $ before a quote still splits the words right', "$'a b' $\"c\" $x", [['$a b', '$c', '$x']]],
     ['a & at the very start', '& a 1', [['a', '1']]],
     ['a backslash at the very end, in quotes and out', 'echo "a\\\n echo b\\', [['echo', 'a echo b\\']]],
     ['a # inside a word, which is no comment', 'echo a#b', [['echo', 'a#b']]],
@@ -38,9 +38,9 @@ describe('shellCommands, what runs inside a command', () => {
     ['nested, escaped backticks', 'echo `a \\`b 2\\``', [['b', '2'], ['a', ''], ['echo', '']]],
     ['<(...)', 'diff <(a 1) <(b 2)', [['diff', '<'], ['a', '1'], ['<'], ['b', '2']]],
     ['a single quote does not look inside', "echo '$(a 1)'", [['echo', '$(a 1)']]],
-    ['a heredoc with a quoted delimiter: the body is text', "cat <<'EOF'\n$(a 1) don't\nEOF\nb 2", [['cat', '<<'], ['b', '2']]],
-    ['a heredoc with a bare delimiter: the body runs its $(...)', 'cat <<EOF\n$(a 1) don\'t\nEOF\nb 2', [['a', '1'], ['cat', '<<'], ['b', '2']]],
-    ['a heredoc inside $(...) in double quotes, as in a commit message', 'git commit -m "$(cat <<\'EOF\'\nit\'s done\nEOF\n)"\nc 3', [['cat', '<<'], ['git', 'commit', '-m', ''], ['c', '3']]],
+    ['a heredoc with a quoted delimiter: the body is text, after the <<', "cat <<'EOF'\n$(a 1) don't\nEOF\nb 2", [['cat', '<<', "$(a 1) don't"], ['b', '2']]],
+    ['a heredoc with a bare delimiter: the body is text too', 'cat <<EOF\n$(a 1) don\'t\nEOF\nb 2', [['cat', '<<', "$(a 1) don't"], ['b', '2']]],
+    ['a heredoc inside $(...) in double quotes, as in a commit message', 'git commit -m "$(cat <<\'EOF\'\nit\'s done\nEOF\n)"\nc 3', [['cat', '<<', "it's done"], ['git', 'commit', '-m', ''], ['c', '3']]],
   ])('%s', (_name, line, expected) => {
     expect(shellCommands(line)).toEqual(expect.arrayContaining(expected));
     expect(shellCommands(line)).toHaveLength(expected.length);
@@ -48,6 +48,10 @@ describe('shellCommands, what runs inside a command', () => {
 
   it('keeps the redirection with its & in one word, so that it does not start a command', () => {
     expect(shellCommands('a 1 2>&1 | b 2 &>log')).toEqual([['a', '1', '2>&1'], ['b', '2'], ['>log']]);
+  });
+
+  it('puts the body of each heredoc after its own <<', () => {
+    expect(shellCommands('cat <<A <<B | wc\none\nA\ntwo\nB\nz 1')).toEqual([['cat', '<<', 'one', '<<', 'two'], ['wc'], ['z', '1']]);
   });
 
   it('never throws on odd input', () => {

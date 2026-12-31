@@ -2,7 +2,7 @@
 import { parseArgs } from 'node:util';
 import { RANGE, versionProblem } from '../../../tracker/lib/agentistics-version.mjs';
 import { safe } from '../../../tracker/lib/safe.mjs';
-import { WORKERS, readSettings, resolveWorkers, sourceLabel } from '../../../tracker/lib/settings.mjs';
+import { readSettings, resolveWorkers, sourceLabel } from '../../../tracker/lib/settings.mjs';
 import { refused } from '../refusal.mjs';
 import { CHECK_USAGE } from './usage.mjs';
 

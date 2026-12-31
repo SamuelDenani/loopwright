@@ -1,8 +1,9 @@
 /**
  * Splits a shell line into the commands it would run, each as its words with the quotes taken off.
- * It goes into $(...) and backticks (also inside double quotes), <(...), subshells and heredoc bodies, so that
+ * It goes into $(...) and backticks (also inside double quotes), <(...) and subshells, so that
  * `echo "$(agentop session kill x)"` yields the `agentop` command. It reads what is written, never what a
  * variable, a glob or a brace expansion would make of it: `a=agentop; $a x` is `$a x` here.
+ * The body of a heredoc is text: it is put as one word after its `<<`, for whoever wants to read it (a shell fed by it).
  * Odd input never throws, except a nesting thousands deep, which overflows the stack: the caller catches that.
  */
 const SEPARATORS = new Set([';', '&', '|', '\n', '(', ')']);
@@ -73,11 +74,10 @@ function escaped(st, cur) {
   st.i += 2;
 }
 
-// A blank ends the word, a $ in front of a quote ($'..', $"..") is dropped, and any other character is part of it.
 function plain(st, cur) {
   const c = st.s[st.i];
   if (c === ' ' || c === '\t') endWord(cur);
-  else if (!(c === '$' && oneOf(`'"`, st.s[st.i + 1]))) append(cur, c);
+  else append(cur, c);
   st.i++;
 }
 
@@ -85,7 +85,7 @@ const PARTS = { "'": singleQuoted, '"': doubleQuoted, '`': backticks, '\\': esca
 const readPart = (st, cur) => (PARTS[st.s[st.i]] ?? plain)(st, cur);
 
 // `<<[-] WORD`, `<<[-] 'WORD'` or `<<[-] "WORD"`. The body comes after the next line break.
-const DELIMITER = /^-?[ \t]*(?:'([^']*)'|"([^"]*)"|(\\?[^\s;&|()<>]+))/;
+const DELIMITER = /^-?[ \t]*(?:'([^']*)'|"([^"]*)"|\\?([^\s;&|()<>]+))/;
 
 function heredoc(st, cur) {
   if (st.s[st.i + 2] === '<') {
@@ -98,26 +98,25 @@ function heredoc(st, cur) {
   const found = DELIMITER.exec(st.s.slice(st.i));
   if (!found) return undefined;
   st.i += found[0].length;
-  const bare = found[3];
-  cur.bodies.push({ delim: found[1] ?? found[2] ?? bare.replaceAll('\\', ''), quoted: bare === undefined ? true : bare.includes('\\') });
+  cur.bodies.push({ delim: found[1] ?? found[2] ?? found[3], words: cur.words, at: cur.words.length });
 }
 
-// A body with no quoted delimiter expands $(...) and backticks like double quotes do. The quotes and backslashes are escaped, so that only those run.
-const asDoubleQuoted = (lines) => `"${lines.join('\n').replace(/[\\"]/g, '\\$&')}"`;
-
-function readBodies(st, cur) {
-  for (const { delim, quoted } of cur.bodies.splice(0)) {
-    const lines = [];
-    while (st.i < st.s.length) {
-      const end = st.s.indexOf('\n', st.i);
-      const line = st.s.slice(st.i, end === -1 ? undefined : end);
-      st.i = end === -1 ? st.s.length : end + 1;
-      if (line.trim() === delim) break;
-      lines.push(line);
-    }
-    // The last command is the quoted text itself.
-    if (!quoted) st.out.push(...shellCommands(asDoubleQuoted(lines)).slice(0, -1));
+function readBody(st, delim) {
+  const lines = [];
+  while (st.i < st.s.length) {
+    const end = st.s.indexOf('\n', st.i);
+    const line = st.s.slice(st.i, end === -1 ? undefined : end);
+    st.i = end === -1 ? st.s.length : end + 1;
+    if (line.trim() === delim) break;
+    lines.push(line);
   }
+  return lines.join('\n');
+}
+
+// Read in order, put in from the last, so that an earlier place does not move.
+function readBodies(st, cur) {
+  const read = cur.bodies.splice(0).map((body) => ({ ...body, text: readBody(st, body.delim) }));
+  for (const { words, at, text } of read.reverse()) words.splice(at, 0, text);
 }
 
 function step(st, cur) {

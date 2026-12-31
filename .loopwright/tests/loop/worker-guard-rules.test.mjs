@@ -23,6 +23,20 @@ describe('guardReason, Bash', () => {
     expect(reason).not.toMatch(/[^ -~]/);
   });
 
+  it.each([
+    ['a read of agentop that is not on the list', 'agentop upgrade', 'is not one of the agentop commands'],
+    ['agentop run without --', 'agentop run npm test', '`--`'],
+    ['a loop command that does not exist', `node ${LOOP} nope`, 'is not one of the commands'],
+    ['gh', 'gh pr merge 5', 'writes to an issue or a pull request'],
+    ['a shell that reads its input', 'echo x | sh', 'from its input'],
+  ])('says what is true of %s', (_name, command, said) => {
+    expect(guardReason(bash(command))).toContain(said);
+  });
+
+  it('does not say that a command starts, ends or changes sessions when it is not about sessions', () => {
+    for (const command of ['agentop upgrade', 'agentop run npm test', `node ${LOOP} nope`, 'gh pr merge 5']) expect(guardReason(bash(command))).not.toMatch(/starts, ends or changes/);
+  });
+
   it('names the loop command that is the leader\'s', () => {
     expect(guardReason(bash(`node ${LOOP} ledger dispatch 1 d1`))).toContain('ledger');
   });

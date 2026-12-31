@@ -1,7 +1,9 @@
 /**
  * The Bash half of `loop worker guard`: is any command of the line one that a worker may not run?
  * It stops drift, not intent. It reads what is written, so a command built from a variable, a brace expansion, a
- * script file, a pipe into `sh` or `node -e` gets through, and nothing here claims otherwise.
+ * script file, a pipe into `sh`, `node -e`, `source` or a name in capitals gets through, and nothing here claims
+ * otherwise. After a wrapper (`env`, `sudo`, `xargs`...) the command is the first word that is not an option, a
+ * number or an assignment, so `sudo -u me agentop ...` is not seen: `me` is taken for the command.
  */
 import { posix } from 'node:path';
 import { refusal, shown } from './guard-reason.mjs';
@@ -10,98 +12,83 @@ import { shellCommands } from './shell-split.mjs';
 const LOOP_OK = ['survey', 'commands', 'shortcuts', 'brief', 'answer', 'status', 'next', 'paths', 'ready', 'pr-body', 'audit'];
 const WORKER_OK = ['return', 'check', 'status', 'guard'];
 const TRACKER_OK = ['which', 'check', 'show', 'text', 'trailer'];
-const WRAPPERS = new Set(['env', 'command', 'exec', 'nohup', 'sudo', 'doas', 'xargs', 'nice', 'ionice', 'timeout', 'npx', 'bunx', 'setsid', 'stdbuf', 'watch', 'builtin', 'caffeinate', 'parallel', 'unbuffer', 'strace', 'time', 'coproc', 'busybox', 'toybox']);
-const SHELLS = new Set(['sh', 'bash', 'zsh', 'fish', 'dash', 'ksh', 'su', 'script']);
-const RUNTIMES = new Set(['node', 'nodejs', 'bun', 'tsx']);
+// A worker writes to no issue and to no pull request. `gh api` and `git push` are not looked at.
+const GH_READS = new Map([['issue', ['view', 'list', 'status']], ['pr', ['view', 'list', 'diff', 'checks', 'status', 'checkout']]]);
+const AGENTOP_OK = '`agentop session list`, `agentop session ls`, `agentop run -- <command>`, `agentop heavy -- <command>`, and help or version';
+const WRAPPERS = ['env', 'command', 'exec', 'nohup', 'sudo', 'xargs', 'nice', 'timeout', 'npx', 'bunx', 'time'];
+const SHELLS = ['sh', 'bash', 'zsh', 'fish', 'dash', 'ksh'];
+const RUNTIMES = ['node', 'nodejs', 'bun', 'tsx'];
 const SKIPPED = new Set(['{', '}', '!', 'if', 'then', 'elif', 'else', 'do', 'while', 'until']);
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
-const REDIRECT = /^\d*(?:[<>]|&>)/;
-// A redirection that is only its operator takes the next word as its target. The splitter has already taken the delimiter of `<<`.
-const OPERATOR_ONLY = /^\d*(?:>>?|<<<|<|>&|<&|<>|>\||&>>?)$/;
+const OPTION_OR_NUMBER = /^-|^\d+(?:\.\d+)?[smhd]?$/;
 const SHELL_FLAG = /^-[A-Za-z]*c/;
+// Our two CLIs by their folders, or bare in their own folder. Another `cli.mjs` is not ours.
+const OURS = /^(?:\.\/)?cli\.mjs$|(?:^|\/)(?:loop|tracker)\/cli\.mjs$/;
+const isInfo = (word) => word === undefined || ['--help', '-h', '--version', '-v'].includes(word);
+const nameOf = (word) => posix.basename(word);
 
-// Lower case, because a disk that ignores case finds `AGENTOP` too.
-const nameOf = (word) => posix.basename(word).toLowerCase();
-const isCli = (word) => nameOf(word) === 'cli.mjs';
-const isTarget = (word) => ['agentop', 'eval'].includes(nameOf(word)) || SHELLS.has(nameOf(word)) || RUNTIMES.has(nameOf(word)) || isCli(word);
-
-// The words from the command itself, after assignments, keywords and redirections.
+// The words from the command itself, after assignments and keywords.
 function commandStart(words) {
-  let i = 0;
-  while (i < words.length) {
-    const word = words[i];
-    if (word === 'function') i += 2;
-    else if (ASSIGNMENT.test(word) || SKIPPED.has(word)) i += 1;
-    else if (REDIRECT.test(word)) i += OPERATOR_ONLY.test(word) ? 2 : 1;
-    else break;
-  }
-  return words.slice(i);
+  const first = words.findIndex((word) => !ASSIGNMENT.test(word) && !SKIPPED.has(word));
+  return first === -1 ? [] : words.slice(first);
 }
 
-// `bash <<< "cmd"` and `sh <<EOF` feed it commands: their operands are not scripts.
-function withoutRedirections(args) {
-  const kept = [];
-  for (let i = 0; i < args.length; i += 1) {
-    if (!REDIRECT.test(args[i])) kept.push(args[i]);
-    else if (OPERATOR_ONLY.test(args[i])) i += 1;
-  }
-  return kept;
+// The text after `--` is a command in its turn.
+function afterDashes(verb, args) {
+  const dashes = args.indexOf('--');
+  if (dashes === -1) return refusal(`\`agentop ${verb}\` runs a command only after \`--\`, and that is the part that gets looked at: write \`agentop ${verb} -- <command>\`.`, AGENTOP_OK);
+  return commandReason(args.slice(dashes + 1));
 }
 
 function agentopReason(args) {
   const [verb, sub] = args;
-  if (verb === 'session' && ['list', 'ls'].includes(sub)) return null;
-  const allowed = '`agentop session list`, `agentop session ls` and `agentop run -- <command>`';
-  if (verb !== 'run') return refusal(`${shown(['agentop', ...args.slice(0, 2)])} starts, ends or changes sessions or the board, and that is the leader's.`, allowed);
-  const dashes = args.indexOf('--');
-  if (dashes === -1) return refusal('`agentop run` needs `--` before the command, so that the command can be checked.', allowed);
-  return commandReason(args.slice(dashes + 1));
+  if (isInfo(verb) || (verb === 'session' && (isInfo(sub) || ['list', 'ls'].includes(sub)))) return null;
+  if (verb === 'run' || verb === 'heavy') return afterDashes(verb, args);
+  return refusal(`${shown(['agentop', ...args.slice(0, 2)])} is not one of the agentop commands a worker may run, and the leader does the rest.`, AGENTOP_OK);
+}
+
+function cliAllows(tracker, [command, sub]) {
+  if (isInfo(command)) return true;
+  if (tracker) return TRACKER_OK.includes(command);
+  return command === 'worker' ? isInfo(sub) || WORKER_OK.includes(sub) : LOOP_OK.includes(command);
 }
 
 function cliReason(path, args) {
-  const tracker = /(^|\/)tracker\/cli\.mjs$/i.test(path);
-  const [command, sub] = args;
-  const ok = tracker ? TRACKER_OK.includes(command) : command === 'worker' ? WORKER_OK.includes(sub) : LOOP_OK.includes(command);
-  if (ok) return null;
-  const mine = tracker ? `\`tracker/cli.mjs\` only reads (${TRACKER_OK.join(', ')})` : `\`loop\` only reads (${LOOP_OK.join(', ')}) and \`worker ${WORKER_OK.join('|')}\``;
-  return refusal(`${shown([tracker ? 'tracker' : 'loop', ...args.slice(0, 2)])} writes to the ledger, the board or the sessions, and that is the leader's.`, mine);
+  const tracker = /(?:^|\/)tracker\/cli\.mjs$/.test(path);
+  if (cliAllows(tracker, args)) return null;
+  const allowed = tracker ? `\`tracker\`: ${TRACKER_OK.join(', ')}. A worker never writes to the tracker` : `\`loop\`: ${LOOP_OK.join(', ')}, and \`worker ${WORKER_OK.join('|')}\``;
+  return refusal(`${shown([tracker ? 'tracker' : 'loop', ...args.slice(0, 2)])} is not one of the commands of the ${tracker ? 'tracker' : 'loop'} CLI that a worker may run, and the leader does the rest.`, allowed);
 }
 
-function shellReason(name, all) {
-  const args = withoutRedirections(all);
-  const flag = args.findIndex((arg) => SHELL_FLAG.test(arg) && !arg.startsWith('--'));
-  if (flag === -1) {
-    const readsInput = args.every((arg) => arg.startsWith('-')) || args.includes('-s');
-    return readsInput ? refusal(`${shown([name, ...args])} would run commands from its input, which cannot be checked.`, 'a shell that runs a script file or `-c <command>`') : null;
+function ghReason([family, sub]) {
+  const reads = GH_READS.get(family);
+  if (!reads || sub === undefined || sub.startsWith('-') || reads.includes(sub)) return null;
+  return refusal(`${shown(['gh', family, sub])} writes to an issue or a pull request, and a worker writes to neither: the leader does it.`, '`gh issue view|list|status` and `gh pr view|list|diff|checks|status|checkout`');
+}
+
+// `bash <<EOF` and `bash <<< text` feed it commands: the text after the operator is looked at. With no script and no text, it reads its input.
+function shellReason(args, name) {
+  const flag = args.findIndex((arg) => SHELL_FLAG.test(arg));
+  if (flag !== -1) {
+    const text = args.slice(flag + 1).find((arg) => !arg.startsWith('-'));
+    return text === undefined ? null : bashReason(text);
   }
-  const text = args.slice(flag + 1).find((arg) => !arg.startsWith('-'));
-  return text === undefined ? null : bashReason(text);
+  const fed = args.findIndex((arg) => arg.startsWith('<<'));
+  if (fed !== -1) {
+    const text = args[fed].startsWith('<<<') && args[fed].length > 3 ? args[fed].slice(3) : args[fed + 1];
+    return text === undefined ? null : bashReason(text);
+  }
+  const readsInput = args.every((arg) => arg.startsWith('-')) || args.includes('-s');
+  return readsInput ? refusal(`${shown([name, ...args])} would run commands from its input, which cannot be checked.`, 'a shell that runs a script file or `-c <command>`') : null;
 }
 
-function wrapperReason(name, args) {
-  if (name === 'command' && /^-[vV]$/.test(args[0] ?? '')) return null; // only asks where a program is
-  // `env -S 'cmd args'` and `find -exec cmd args \;` carry a command that this scan would not see as one.
-  const split = args.findIndex((arg) => /^(-S|--split-string)/.test(arg));
-  if (name === 'env' && split !== -1) return bashReason([args[split].replace(/^(-S|--split-string=?)/, ''), ...args.slice(split + 1)].join(' '));
-  const target = args.findIndex(isTarget);
-  return target === -1 ? null : commandReason(args.slice(target));
-}
-
-function commandReason(words) {
-  const [first, ...args] = commandStart(words);
-  if (first === undefined) return null;
-  const name = nameOf(first);
-  if (name === 'agentop') return agentopReason(args);
-  if (isCli(first)) return cliReason(first, args);
-  if (RUNTIMES.has(name)) return runtimeReason(args);
-  if (name === 'eval') return bashReason(args.join(' '));
-  if (SHELLS.has(name)) return shellReason(name, args);
-  if (name === 'find') return findReason(args);
-  return WRAPPERS.has(name) ? wrapperReason(name, args) : null;
+function wrapperReason(args) {
+  const command = args.findIndex((word) => !OPTION_OR_NUMBER.test(word));
+  return command === -1 ? null : commandReason(args.slice(command));
 }
 
 function runtimeReason(args) {
-  const script = args.findIndex(isCli);
+  const script = args.findIndex((arg) => OURS.test(arg));
   return script === -1 ? null : cliReason(args[script], args.slice(script + 1));
 }
 
@@ -109,6 +96,20 @@ function runtimeReason(args) {
 function findReason(args) {
   const exec = args.findIndex((arg) => /^-(exec|execdir|ok|okdir)$/.test(arg));
   return exec === -1 ? null : commandReason(args.slice(exec + 1));
+}
+
+const BY_NAME = new Map([
+  ['agentop', agentopReason], ['gh', ghReason], ['find', findReason], ['eval', (args) => bashReason(args.join(' '))],
+  ...RUNTIMES.map((name) => [name, runtimeReason]),
+  ...SHELLS.map((name) => [name, shellReason]),
+  ...WRAPPERS.map((name) => [name, wrapperReason]),
+]);
+
+function commandReason(words) {
+  const [first, ...args] = commandStart(words);
+  if (first === undefined) return null;
+  if (OURS.test(first)) return cliReason(first, args);
+  return BY_NAME.get(nameOf(first))?.(args, nameOf(first)) ?? null;
 }
 
 /** null, or why one of the commands of the line is refused. */
