@@ -1,6 +1,7 @@
 /** What `loop status` says: a view of the state, as data, and the same in words. */
 import { oneLine } from '../fields.mjs';
 import { findingsOf } from './cause.mjs';
+import { roundsText } from './rounds.mjs';
 
 const WHAT = { branch: 'branch review', fix: 'fix', planner: 'the plan' };
 
@@ -65,7 +66,7 @@ function taskLines(task, now) {
     ...reviewLines(task.review),
     ...task.asks.filter(({ outcome }) => outcome === 'blocked').map(({ dispatch, text }) => `  ${dispatch} is blocked, it waits for: ${inside(text, '    ')}`),
     ...task.rounds.filter(({ replacedBy }) => replacedBy).map(({ dispatch, replacedBy }) => `  ${dispatch} was replaced by ${replacedBy}`),
-    ...(task.rounds.length > 0 ? [`  ${plural(task.rounds.length, 'round')}`] : []),
+    ...(task.rounds.length > 0 ? [`  ${roundsText(task.rounds)}`] : []),
   ];
 }
 

@@ -4,7 +4,7 @@ import { git } from './git.mjs';
 const exists = (root, name) => git(root, ['rev-parse', '--verify', '-q', `${name}^{commit}`]) !== null;
 
 /** `origin/<base>` when there is one: a worktree may have only that, and the local copy may be old. */
-function refOf(root, base) {
+export function refOf(root, base) {
   const ref = [`origin/${base}`, base].find((name) => exists(root, name));
   if (ref === undefined) throw new Error(`the base "${base}" is not a branch of this repo, here or on origin`);
   return ref;

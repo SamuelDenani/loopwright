@@ -65,7 +65,7 @@ const fileIn = (tracked, folders) => {
     const path = checked.value;
     if (path === undefined) return checked;
     if (isTree(path) || folders.has(path.toLowerCase())) return { errors: [`${where}: ${path} is a folder: name a file in it`] };
-    return known.has(path) ? checked : { errors: [`${where}: ${path} does not exist`] };
+    return known.has(path) ? checked : { errors: [`${where}: ${path} does not exist in this folder: a brief is made in the worktree of its task`] };
   };
 };
 

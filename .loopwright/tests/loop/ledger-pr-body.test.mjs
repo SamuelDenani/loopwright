@@ -19,7 +19,7 @@ async function twoRounds(task = taskOf(61)) {
 }
 
 describe('loop pr-body', () => {
-  it('prints the criteria with what was run and seen and by whom, then the rulings with what a wrong one costs, then what was not checked, then the rounds (A3)', async () => {
+  it('prints the criteria with what was run and seen and by whom, then the rulings with what a wrong one costs, then what the branch reviews did not check, then the dispatches and fix rounds (A3)', async () => {
     const { code, out } = await prBody(await twoRounds());
     expect(code).toBe(0);
     expect(out.split('\n')).toEqual([
@@ -37,10 +37,10 @@ describe('loop pr-body', () => {
       '',
       '## Not checked',
       '',
-      '- The browser. (Vera, coder, d1)',
+      '- The browser. (Otto, reviewer, d2)',
       '- Gift cards of two currencies. (Otto, reviewer, d2)',
       '',
-      'Rounds: 2',
+      'Dispatches: 2, fix rounds: 0',
       '<!-- /loop pr-body -->',
     ]);
   });
@@ -68,7 +68,7 @@ describe('loop pr-body, for a task with nothing on record', () => {
       '',
       'Nothing was recorded.',
       '',
-      'Rounds: 0',
+      'Dispatches: 0, fix rounds: 0',
       '<!-- /loop pr-body -->',
     ]);
   });
@@ -110,12 +110,12 @@ describe('loop pr-body, for text that could break it', () => {
     expect(table[2]).toContain('echo a \\| grep a then more');
   });
 
-  it('says a line that two people did not check once', async () => {
+  it('says a line once, as the branch review that repeated it', async () => {
     const root = await taskShop();
     commit(root, { 'src/checkout/place.ts': 'export const fee = 1;\n' });
     await reviewed(root, await coded(root), { notChecked: 'The browser.' });
     const lines = (await prBody(root)).out.split('\n').filter((row) => row.includes('The browser'));
-    expect(lines).toEqual(['- The browser. (Vera, coder, d1)']);
+    expect(lines).toEqual(['- The browser. (Otto, reviewer, d2)']);
   });
 
   it('is usage with no --task, and says so when the task is not in the ledger', async () => {

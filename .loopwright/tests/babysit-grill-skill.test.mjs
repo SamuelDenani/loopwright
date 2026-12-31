@@ -91,6 +91,12 @@ describe('/grill-rfc drafts', () => {
   });
 });
 
+describe('the wave that /grill-rfc shows', () => {
+  it('says what loop.maxParallel is when the config has no such key or no file', () => {
+    expect(flat(GRILL)).toMatch(/`loop\.maxParallel` of `\.loopwright\/config\.json` start together \(3, with no such key or no file\)/);
+  });
+});
+
 describe('the size of the skills', () => {
   // The words each skill had before #54 moved them onto the CLI, and what #55 added for the investigator, after it cut what a command holds. #56 raised babysit-pr from 1489 to 1570 (+81) and execute-issue from 2140 to 2150 (+10): the files of a merge, and the audit at the end of an RFC. No rule of #54 was cut to pay for it. Lines only measure the wrapping.
   it.each([[EXECUTE, 2150], [BABYSIT, 1570], [GRILL, 2824]])('%s has fewer than %i words', (file, before) => {

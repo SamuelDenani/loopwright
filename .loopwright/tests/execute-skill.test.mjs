@@ -57,10 +57,16 @@ describe('a wave of /execute-issue', () => {
 });
 
 describe('a dispatch of /execute-issue', () => {
-  it('goes through `ledger dispatch` and `ledger return`, with the prompt whole, the model and the label', () => {
+  it('goes through `ledger dispatch` and `ledger return`, and tells the agent to read the prompt file, with the model and the label', () => {
     expect(used).toEqual(expect.arrayContaining(['ledger dispatch', 'ledger return']));
-    expect(section(4)).toMatch(/text of the prompt file, whole, as its prompt/);
-    expect(section(4)).toMatch(/that `model`, and that `label` as its description/);
+    expect(section(4)).toMatch(/tell it to read the prompt file and follow it: never paste the text/);
+    expect(section(4)).toMatch(/with that `model` and `label`/);
+  });
+
+  it('makes the worktree in a folder that the session may use, and gives a branch reviewer the range of the base as the remote has it', () => {
+    expect(section(3)).toMatch(/in a folder that this session may use \(`\/add-dir` when it is outside/);
+    expect(section(8)).toMatch(/git fetch origin\s+node .*paths .*--diff/);
+    expect(section(8)).toMatch(/`diff` as `git diff <ref>\.\.\.HEAD`, `<ref>` being the one that `paths --diff` says it changed against/);
   });
 
   it('sends a refusal back to the same agent, twice at most', () => {

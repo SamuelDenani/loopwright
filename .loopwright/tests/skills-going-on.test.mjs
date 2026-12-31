@@ -64,7 +64,7 @@ describe('/execute-issue when a task does not go straight', () => {
   });
 
   it('reviews the branch against the base with the coder dispatches that came back done, and stops at five rounds with a draft', () => {
-    expect(section(8)).toMatch(/`diff` as `git diff <base>\.\.\.HEAD`, `reviews` the ids of the task's coder dispatches that came back done/);
+    expect(section(8)).toMatch(/`diff` as `git diff <ref>\.\.\.HEAD`, `<ref>` being the one that `paths --diff` says it changed against, `reviews` the ids of the task's coder dispatches that came back done/);
     expect(section(8)).toMatch(/Five rounds at most, as in section 7: at the cap the PR stays a draft and the person gets the open findings/);
   });
 

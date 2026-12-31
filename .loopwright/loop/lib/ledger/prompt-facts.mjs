@@ -2,6 +2,7 @@
 import { blocks, quote } from '../brief-prompt.mjs';
 import { givenBy } from './criteria.mjs';
 import { dispatchOf, keyOf, outcomeOf } from './keys.mjs';
+import { notCheckedOf } from './not-checked.mjs';
 
 /** The reviews of the task that came back done, in order: only the last one of a piece of work counts, whatever coders came after it. */
 const reviewsOf = (state, task) => task.dispatches.map((id) => state.dispatches[id]).filter((one) => one.role === 'reviewer' && outcomeOf(one) === 'done');
@@ -42,6 +43,19 @@ function investigationBlock(state, event) {
 
 const rulingsOf = (state, task) => state.rulings.filter((one) => one.task === task.id || dispatchOf(state, one.dispatch)?.task === task.id);
 
+/** What the coders and the step reviews of the task did not check: the branch review checks it, or says that it did not. */
+function leftBlock(state, task) {
+  const before = task.dispatches.map((id) => state.dispatches[id]).filter((one) => one.role === 'coder' || one.scope === 'step');
+  const left = notCheckedOf(before).map(({ text, one }) => `${text} (${one.id})`);
+  return left.length === 0 ? [] : [quote('The coders and the step reviews of this task did not check these. Check each one, or repeat it in your own Not checked:', left.join('\n'))];
+}
+
+/** The rulings of the task, so that a branch reviewer can judge what was deferred. */
+function rulingsBlock(state, task) {
+  const rulings = rulingsOf(state, task);
+  return rulings.length === 0 ? [] : [quote('Rulings on this task, so that you can judge what was deferred:', rulings.map((one) => `${one.question} ${one.decision} Decided by the ${one.by}. If wrong: ${one.costIfWrong}`).join('\n\n'))];
+}
+
 /**
  * The blocks for the dispatch `event`, which is about to be recorded in `state`: the base branch, always, and by role
  * what the last reviews asked for (a coder), the work under review (a step reviewer), the rulings (a branch reviewer).
@@ -60,8 +74,7 @@ export function factsOf(state, event) {
     },
     reviewer: () => {
       if (event.scope === 'step') return doneBy(state, event.reviews ?? []);
-      const rulings = rulingsOf(state, task);
-      return rulings.length === 0 ? [] : [quote('Rulings on this task, so that you can judge what was deferred:', rulings.map((one) => `${one.question} ${one.decision} Decided by the ${one.by}. If wrong: ${one.costIfWrong}`).join('\n\n'))];
+      return [...leftBlock(state, task), ...rulingsBlock(state, task)];
     },
   };
   return [[`Base branch: ${state.base}`], ...(byRole[event.role]?.() ?? [])];
