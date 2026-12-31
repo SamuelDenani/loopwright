@@ -8,7 +8,7 @@ import { summary as commandsSummary } from '../../loop/commands/commands.mjs';
 import { callLoop } from './support.mjs';
 
 const CLI = resolve(import.meta.dirname, '../../loop/cli.mjs');
-const LIST = /^ {2}commands +\S.*\n {2}shortcuts +\S.*$/m;
+const LIST = /^ {2}commands +\S.*\n(?: {2}.*\n)* {2}shortcuts +\S.*$/m;
 
 describe('loop', () => {
   it('lists the commands, one line each, when it gets none', async () => {
