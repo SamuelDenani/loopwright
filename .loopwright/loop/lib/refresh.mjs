@@ -23,8 +23,17 @@ export const askScans = (state, to, areas) => withRefresh(state, { ...state.refr
 /** The step of area `from`'s scan for references to `to`, as `settled` takes it. */
 export const scanStep = (to) => SCAN + to;
 
-/** `[{ area, to }]`: the areas of `ids` that still owe a scan, in the order of `ids`. */
-export const scansOf = (state, ids) => ids.flatMap((area) => pendingOf(state, area).filter(isScan).map((step) => ({ area, to: step.slice(SCAN.length) })));
+/** `[{ area, to }]`: the areas of `ids` that still owe a scan for an area of `ids`, in the order of `ids`. */
+export const scansOf = (state, ids) => ids.flatMap((area) => pendingOf(state, area).filter(isScan).map((step) => ({ area, to: step.slice(SCAN.length) }))).filter(({ to }) => ids.includes(to));
+
+/** The state without what a refresh holds about areas that are not in `ids`: their entries, and the scans for them. */
+export function forget(state, ids) {
+  const kept = Object.entries(state.refresh ?? {})
+    .filter(([area]) => ids.includes(area))
+    .map(([area, steps]) => [area, steps.filter((step) => !isScan(step) || ids.includes(step.slice(SCAN.length)))])
+    .filter(([, steps]) => steps.length > 0);
+  return withRefresh(state, Object.fromEntries(kept));
+}
 
 const WORDS = { report: 'its report', builder: 'its builder persona', reviewer: 'its reviewer persona' };
 
