@@ -23,18 +23,20 @@ async function attempt({ adapter, entry, input, act }, down) {
   return queuedLines(entry, down).join('\n');
 }
 
-/**
- * Resolves what GitHub and the checkout say first, then replays what waits, then does the command or queues it.
- * What the replay did comes after the command's own lines, whichever way the command ends: the first line is read as an id.
- */
-export async function runOnBoard({ adapter, name, queued, input, act }) {
-  const entry = queued ? await adapter.resolve(name, input.ref, input) : null;
-  const { report, stopped } = await adapter.replay();
+/** What the replay did comes after the command's own lines, whichever way the command ends: the first line is read as an id. */
+export async function withReport(report, work) {
   const more = report.length ? `\n\n${report.join('\n')}` : '';
   try {
-    return `${await attempt({ adapter, entry, input, act }, stopped)}${more}`;
+    return `${await work()}${more}`;
   } catch (error) {
     error.message += more;
     throw error;
   }
+}
+
+/** Resolves what GitHub and the checkout say first, then replays what waits, then does the command or queues it. */
+export async function runOnBoard({ adapter, name, queued, input, act }) {
+  const entry = queued ? await adapter.resolve(name, input.ref, input) : null;
+  const { report, stopped } = await adapter.replay();
+  return withReport(report, () => attempt({ adapter, entry, input, act }, stopped));
 }

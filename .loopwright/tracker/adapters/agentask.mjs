@@ -5,6 +5,7 @@ import { explain } from '../lib/refusals.mjs';
 import { readText } from '../lib/rfc-folder.mjs';
 import { readSettings, resolveSettings } from '../lib/settings.mjs';
 import { finish, resolveFinish } from './agentask-finish.mjs';
+import { reconcile } from './agentask-reconcile.mjs';
 import { release, renew, start } from './agentask-lease.mjs';
 import { block, pr, resolveBlock, resolvePr } from './agentask-pr.mjs';
 import { showCard, showPiece } from './agentask-read.mjs';
@@ -66,5 +67,7 @@ export function agentaskAdapter(ctx) {
   };
   const wrapped = Object.fromEntries(Object.entries(methods).map(([name, run]) => [name, told(url, run, () => name === 'finish')]));
   const applied = told(url, apply, (entry) => entry.command === 'finish');
-  return { ...wrapped, resolve, apply: applied, replay: () => replayQueue(ctx, applied), append: (entry) => appendEntry(ctx, entry) };
+  const replay = () => replayQueue(ctx, applied);
+  const reconciled = (ref) => reconcile(env, ref, { replay, finish: (task, pr) => wrapped.finish(task, { pr }) });
+  return { ...wrapped, reconcile: told(url, reconciled), resolve, apply: applied, replay, append: (entry) => appendEntry(ctx, entry) };
 }
