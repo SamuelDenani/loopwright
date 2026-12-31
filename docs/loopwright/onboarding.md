@@ -65,7 +65,7 @@ wherever the last run stopped, so an interrupted run costs nothing.
 | `.loopwright/onboarding.yml` | Which phase is done, your answers, and a hash of each persona as the CLI wrote it | yes |
 | `.loopwright/personas/<area>/builder.md` and `reviewer.md` | The personas | yes |
 | `CLAUDE.md`, between `<!-- loopwright:areas:start -->` and `<!-- loopwright:areas:end -->` | The list of areas, for a session that works by hand | yes |
-| `~/.loopwright/ledgers/<owner>/<repo>/rfc-<N>.jsonl` | What the loop dispatched and decided for an RFC (the issue with the design, split into tasks) | no, on your machine |
+| `~/.loopwright/ledgers/<owner>/<repo>/rfc-<N>.jsonl` | What the loop dispatched and decided for an RFC (the RFC, split into tasks) | no, on your machine |
 
 `map.yml` is the truth once it exists, and each command changes only its own
 part. A persona that you edited is never overwritten: the new text is written
@@ -444,7 +444,7 @@ git diff
 ```
 
 The installer puts the new files back, adds `onboard`, `area-mapper`,
-`persona-writer`, `investigator` and this page, syncs `.loopwright/loop/` and
+`persona-writer`, `investigator`, this page, `tracker.md` and `workers.md`, syncs `.loopwright/loop/` and
 rewrites its section of `CLAUDE.md`. Your `config.json` and `baseline.json` are
 not touched. The task form comes back with the fields Paths and Areas, which the
 loop reads. If you had edited the form, put yours back from git, then add those
