@@ -19,7 +19,7 @@ export const ROLES = Object.keys(MODELS);
 export const personaRole = (role) => (role === 'reviewer' ? 'reviewer' : 'builder');
 
 const OPTIONAL = ['readFirst', 'area', 'model', 'modelReason'];
-const CRITERION = objectOf({ id: line, action: line, effect: line, check: line });
+export const CRITERION = objectOf({ id: line, action: line, effect: line, check: line });
 const BY_ROLE = {
   planner: {},
   coder: { step: objectOf({ n: count, of: count, text: lines }), fix: lines },
@@ -35,7 +35,7 @@ const foldersOf = (tracked) => new Set(tracked.flatMap((file) => {
 const isTree = (path) => path.endsWith('**');
 
 /** A path as an area writes it, or the reason that it is not one. */
-function pathOf(value, where) {
+export function pathOf(value, where) {
   const checked = line(value, where);
   if (checked.errors.length > 0) return checked;
   try {

@@ -1,0 +1,43 @@
+/** Each check is `(state, event) -> problems`, pure: what the ledger refuses, with the reason. */
+import { checkDispatch } from './check-dispatch.mjs';
+import { checkTasks } from './check-tasks.mjs';
+
+export const problem = (rule, what) => ({ rule, what });
+
+const says = (rule) => (what) => problem(rule, what);
+const registered = (state, id, say) => (state.tasks[id]?.registered ? [] : [say(`task #${id} is not registered`)]);
+const ended = (state, id) => (state.tasks[id]?.merged ? 'merged' : state.tasks[id]?.closed ? 'closed' : null);
+
+function checkReturn(state, { dispatch: id }) {
+  const dispatch = state.dispatches[id];
+  const say = says('return');
+  if (dispatch === undefined) return [say(`there is no dispatch ${id}; the ledger has ${state.order.join(', ') || 'none'}`)];
+  if (dispatch.returned === null) return [];
+  return [say(`${id} already came back (${dispatch.returned.answer.outcome}, ${dispatch.returned.at}): a dispatch returns once; the next work is a new dispatch`)];
+}
+
+function checkRuling(state, { task, dispatch: id }) {
+  const say = says('ruling');
+  const dispatch = state.dispatches[id];
+  return [
+    ...(task === undefined ? [] : registered(state, task, say)),
+    ...(id !== undefined && dispatch === undefined ? [say(`there is no dispatch ${id}`)] : []),
+    ...(dispatch !== undefined && task !== undefined && dispatch.task !== task ? [say(`${id} is a dispatch of task #${dispatch.task}, and the ruling names task #${task}`)] : []),
+  ];
+}
+
+function checkForce(state, { task, over }) {
+  const say = says('force');
+  return [...(task === over ? [say('a task is not forced over itself')] : []), ...registered(state, task, say), ...registered(state, over, say)];
+}
+
+/** A task ends once, with a merge or without one. */
+const checkEnd = (type) => (state, { task }) => {
+  const say = says(type);
+  const found = registered(state, task, say);
+  return found.length > 0 || !ended(state, task) ? found : [say(`task #${task} is ${ended(state, task)} already`)];
+};
+
+const CHECKS = { tasks: checkTasks, dispatch: checkDispatch, return: checkReturn, ruling: checkRuling, force: checkForce, merged: checkEnd('merged'), closed: checkEnd('closed') };
+
+export const checkEvent = (state, event) => CHECKS[event.type](state, event);

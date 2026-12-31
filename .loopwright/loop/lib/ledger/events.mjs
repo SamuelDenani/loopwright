@@ -1,0 +1,21 @@
+/** The body of each event that has one, as `loop ledger <event> --input` takes it. A field that is not here is refused by name. */
+import { count, line, lines, listOf, objectOf, oneOf } from '../fields.mjs';
+import { CRITERION, pathOf } from '../brief.mjs';
+
+const commit = (value, where) => (typeof value === 'string' && /^[0-9a-f]{7,40}$/i.test(value) ? { errors: [], value } : { errors: [`${where} must be a commit: 7 to 40 hex digits`] });
+
+const TASK = objectOf(
+  { id: count, title: line, paths: listOf(pathOf), blockedBy: listOf(count), criteria: listOf(CRITERION, 1), labels: listOf(line) },
+  ['blockedBy', 'labels'],
+);
+
+export const BODIES = {
+  tasks: objectOf({ base: line, tasks: listOf(TASK, 1) }, ['base']),
+  ruling: objectOf({ task: count, dispatch: line, question: lines, decision: lines, by: oneOf('author', 'coordinator'), costIfWrong: lines }, ['task', 'dispatch']),
+  force: objectOf({ task: count, over: count, said: lines }),
+  merged: objectOf({ task: count, pr: count, commit }),
+  closed: objectOf({ task: count, why: lines }),
+};
+
+/** A task as it is written: every field there, in one order, with the empty ones that the body left out. */
+export const taskOf = ({ id, title, paths, blockedBy = [], criteria, labels = [] }) => ({ id, title, paths, blockedBy, criteria, labels });
