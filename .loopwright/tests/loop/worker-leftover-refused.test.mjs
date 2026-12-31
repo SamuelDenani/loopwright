@@ -46,6 +46,9 @@ describe('a worktree that is not put back', () => {
     untouched(root, patch);
   });
 
+});
+
+describe('a patch that is not kept', () => {
   it('resets nothing when the patch cannot be written', () => {
     const root = taskRepo();
     dirty(root);

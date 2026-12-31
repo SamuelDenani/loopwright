@@ -10,18 +10,22 @@ const GONE = new Set(['exited', 'closed']);
 
 const ms = (time) => (typeof time === 'number' ? time : Date.parse(time));
 
+const BY_ACTIVITY = { working: 'working', 'waiting-approval': 'needs-person' };
+
+/** `working` for a minute after it was opened or asked, since the turn has not started to show; `silent` after. */
+function waiting(openedAt, askedAt, now) {
+  const since = Math.max(ms(openedAt), ms(askedAt ?? openedAt));
+  return now - since < GRACE_MS ? 'working' : 'silent';
+}
+
 /** One of `answered`, `unknown`, `ended`, `lost`, `needs-person`, `working`, `silent`. */
 export function workerState({ answered, row, listRead, openedAt, askedAt, now }) {
   if (answered) return 'answered';
   if (!listRead || NOT_OURS.has(row?.status)) return 'unknown';
   if (!row || GONE.has(row.status) || row.activity === 'exited') return 'ended';
   if (row.status === 'lost') return 'lost';
-  if (row.activity === 'waiting-approval') return 'needs-person';
-  if (row.activity === 'working') return 'working';
-  if (row.activity !== 'waiting') return 'unknown';
-  // Just opened or just asked, the turn has not started to show: a minute, from the later of the two.
-  const since = Math.max(ms(openedAt), ms(askedAt ?? openedAt));
-  return now - since < GRACE_MS ? 'working' : 'silent';
+  if (row.activity === 'waiting') return waiting(openedAt, askedAt, now);
+  return BY_ACTIVITY[row.activity] ?? 'unknown';
 }
 
 const run = (command, { dispatch, rfc }) => `node .loopwright/loop/cli.mjs ${command.replaceAll('<d>', dispatch).replaceAll('<n>', rfc)}`;
