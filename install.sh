@@ -98,9 +98,11 @@ section=.loopwright/claude-md-section.md
 [ "$gate" = yes ] || section=.loopwright/claude-md-section.no-gate.md
 if grep -qF "$start" CLAUDE.md; then
   grep -qF "$end" CLAUDE.md || { echo "install.sh: CLAUDE.md has a loopwright:start marker but no end marker — fix the file manually"; exit 1; }
+  # A marker line may end in \r (CRLF). It is printed as it was, and the section takes its ending.
   awk -v s="$start" -v e="$end" -v f="$section" '
-    $0==s {print; while ((getline line < f) > 0) print line; skip=1; next}
-    $0==e {print; skip=0; next}
+    { l = $0; cr = ""; if (sub(/\r$/, "", l)) cr = "\r" }
+    l==s {print; while ((getline line < f) > 0) print line cr; skip=1; next}
+    l==e {print; skip=0; next}
     !skip {print}' CLAUDE.md > CLAUDE.md.tmp && mv CLAUDE.md.tmp CLAUDE.md
 else
   { echo ""; echo "$start"; cat "$section"; echo "$end"; } >> CLAUDE.md
@@ -113,8 +115,8 @@ if [ "$gate" = no ]; then
   echo
   echo "Done. This repo has no gate and no verdict, so every PR stays a draft until one exists."
   echo "Next: run ./setup.sh (needs gh auth) to create the labels, then run /onboard in"
-  echo "Claude Code before the first /grill-rfc or /execute-issue. A package.json and"
-  echo "another run of this installer bring the gate."
+  echo "Claude Code before the first /grill-rfc or /execute-issue. A package.json at the"
+  echo "root of the repo and another run of this installer bring the gate."
   exit 0
 fi
 if [ -f .loopwright/config.json ]; then

@@ -29,6 +29,7 @@ node .loopwright/loop/cli.mjs shortcuts >/dev/null || fail "loop shortcuts does 
 grep -q 'no gate' CLAUDE.md || fail "CLAUDE.md does not say that there is no gate"
 ! grep -q 'run-report.mjs' CLAUDE.md || fail "CLAUDE.md names the gate's commands"
 echo "$out" | tail -n 4 | grep -q '/onboard' || fail "the last lines do not name /onboard"
+echo "$out" | tail -n 4 | grep -q 'root of the repo' || fail "the last lines do not say where the package.json goes"
 
 # A2: commit and push, with nothing in the way.
 [ -z "$(git config core.hooksPath)" ] || fail "core.hooksPath is set"
@@ -64,6 +65,19 @@ cmp -s .loopwright/config.json "$work/config.before" || fail "the config changed
 [ -f .github/workflows/quality-gate.yml ] && [ -d .githooks ] || fail "the gate was lost"
 grep -q 'run-report.mjs' CLAUDE.md || fail "the section lost the gate"
 echo "$out" | grep -q 'package.json' || fail "nothing said that the package.json is gone"
+
+# A CLAUDE.md with CRLF line endings: the old section goes, the person's lines stay byte for byte.
+fixture crlf go.mod 'module example.com/app'
+printf 'My notes\r\n\r\n<!-- loopwright:start -->\r\nOLD SECTION\r\n<!-- loopwright:end -->\r\nMore notes\r\n' > CLAUDE.md
+install >/dev/null
+! grep -q 'OLD SECTION' CLAUDE.md || fail "a CRLF CLAUDE.md kept the old section"
+grep -q 'no gate' CLAUDE.md || fail "a CRLF CLAUDE.md did not get the section"
+[ "$(head -n 2 CLAUDE.md | od -c)" = "$(printf 'My notes\r\n\r\n' | od -c)" ] || fail "the person's first lines changed"
+[ "$(tail -n 1 CLAUDE.md)" = "$(printf 'More notes\r')" ] || fail "the person's last line changed"
+echo '{ "name": "late", "private": true }' > package.json
+install >/dev/null
+! grep -q 'no gate' CLAUDE.md && grep -q 'run-report.mjs' CLAUDE.md || fail "a CRLF CLAUDE.md kept the section that says there is no gate"
+[ "$(tail -n 1 CLAUDE.md)" = "$(printf 'More notes\r')" ] || fail "the person's last line changed after the swap"
 
 # --- a repo with only a pyproject.toml ----------------------------------------
 fixture py pyproject.toml '[project]'

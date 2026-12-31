@@ -30,7 +30,7 @@ ensure_label task 1d76db "Task: implementable unit linked to an RFC"
 if [ ! -f .loopwright/config.json ]; then
   echo "no gate:        this repo has no .loopwright/config.json, so there is no verdict."
   echo "                Branch protection is not asked for: no check would ever publish."
-  echo "                Every PR stays a draft. Add a package.json, run install.sh again,"
+  echo "                Every PR stays a draft. Add a package.json at the root of the repo, run install.sh again,"
   echo "                then run this script again to protect the branch."
   echo "Done."
   exit 0
