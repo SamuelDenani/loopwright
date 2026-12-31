@@ -4,27 +4,31 @@ import { parse } from 'yaml';
 import { TrackerError } from './errors.mjs';
 
 export const PROVIDERS = ['github', 'agentask'];
+export const WORKERS = ['subagent', 'agentistics'];
 export const DEFAULT_URL = 'http://localhost:47291';
 const USER_FILE = '~/.loopwright/config.yml';
 const PROJECT_FILE = '.loopwright/config.json';
 
 const isMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-const checkProvider = (file, key, value) => (PROVIDERS.includes(value) ? [] : [`${file}: "${key}" must be ${PROVIDERS.join(' or ')}, not ${JSON.stringify(value)}`]);
+const oneOf = (words) => (file, key, value) => (words.includes(value) ? [] : [`${file}: "${key}" must be ${words.join(' or ')}, not ${JSON.stringify(value)}`]);
+const checkProvider = oneOf(PROVIDERS);
 
 const checkUrl = (file, key, value) => (typeof value === 'string' && URL.canParse(value) && /^https?:$/.test(new URL(value).protocol)
   ? []
   : [`${file}: "${key}" must be an http or https URL, not ${JSON.stringify(value)}`]);
 
 // The keys each file accepts: a mapping is a tree to walk, a function checks the value of a key.
-const USER_TREE = { tracker: { provider: checkProvider, agentask: { url: checkUrl } } };
+const USER_TREE = { tracker: { provider: checkProvider, agentask: { url: checkUrl } }, workers: { provider: oneOf(WORKERS) } };
 const PROJECT_TREE = { tracker: { provider: checkProvider } };
 
 const accepted = (tree, prefix = '') => Object.entries(tree).flatMap(([key, rule]) => (typeof rule === 'function' ? [`${prefix}${key}`] : accepted(rule, `${prefix}${key}.`)));
 const nested = (parts) => parts.reduceRight((inner, part) => (inner ? `${part}: { ${inner} }` : `${part}: ...`), '');
-const misplaced = (key) => (/^tracker\.(agentask(\.|$)|url$)/.test(key)
-  ? `${PROJECT_FILE}: "${key}" belongs in ${USER_FILE} (as tracker.agentask.url), not in the repo`
-  : null);
+const misplaced = (key) => {
+  if (/^tracker\.(agentask(\.|$)|url$)/.test(key)) return `${PROJECT_FILE}: "${key}" belongs in ${USER_FILE} (as tracker.agentask.url), not in the repo`;
+  if (/^workers(\.|$)/.test(key)) return `${PROJECT_FILE}: "${key}" belongs in ${USER_FILE} (as workers.provider), not in the repo: a cloned repo must not decide to open sessions on somebody's machine`;
+  return null;
+};
 const none = () => null;
 
 // Walks the real structure, so a key written with a dot in it can never pass for a nested one.
@@ -33,30 +37,44 @@ function walk(file, doc, tree, path, wrongPlace) {
   return Object.entries(doc).flatMap(([key, value]) => {
     const here = [...path, key];
     const name = here.join('.');
-    if (key.includes('.')) return [`${file}: "${name}" is one key with a dot in it. Write it nested: ${nested(name.split('.'))}`];
     const rule = Object.hasOwn(tree, key) ? tree[key] : undefined;
-    if (rule === undefined) return [wrongPlace(name) ?? `${file}: unknown key "${name}" (accepted: ${accepted(tree).join(', ')})`];
+    const elsewhere = rule === undefined ? wrongPlace(name) : null;
+    if (elsewhere) return [elsewhere];
+    if (key.includes('.')) return [`${file}: "${name}" is one key with a dot in it. Write it nested: ${nested(name.split('.'))}`];
+    if (rule === undefined) return [`${file}: unknown key "${name}" (accepted: ${accepted(tree).join(', ')})`];
     return typeof rule === 'function' ? rule(file, name, value) : walk(file, value, rule, here, wrongPlace);
   });
 }
 
 const check = (file, doc, tree, wrongPlace) => (doc === undefined || doc === null ? [] : walk(file, doc, tree, [], wrongPlace));
 
-// The other top-level keys of config.json belong to the gate; only `tracker` (or a key that tries to be it) is looked at here.
+// The other top-level keys of config.json belong to the gate; only `tracker` and `workers` (or a key that tries to be one) are looked at here.
 function checkProject(project) {
   if (!isMap(project)) return check(PROJECT_FILE, project, {}, none);
-  const mine = Object.entries(project).filter(([key]) => key === 'tracker' || key.startsWith('tracker.'));
+  const mine = Object.entries(project).filter(([key]) => /^(tracker|workers)(\.|$)/.test(key));
   return check(PROJECT_FILE, Object.fromEntries(mine), PROJECT_TREE, misplaced);
+}
+
+// Both files are checked in full whichever setting is asked, so a wrong key is an error either way.
+function problemsOf(user, project, flag, option, words) {
+  const problems = [...check(USER_FILE, user, USER_TREE, none), ...checkProject(project)];
+  if (flag !== undefined && !words.includes(flag)) problems.push(`--${option}: unknown ${option} ${JSON.stringify(flag)} (use ${words.join(' or ')})`);
+  if (problems.length) throw new TrackerError(problems.join('\n'));
 }
 
 // Pure: the two parsed files and the --tracker flag in, the decision out. Both files are checked even when the flag decides.
 export function resolveSettings({ user, project, flag } = {}) {
-  const problems = [...check(USER_FILE, user, USER_TREE, none), ...checkProject(project)];
-  if (flag !== undefined && !PROVIDERS.includes(flag)) problems.push(`--tracker: unknown tracker ${JSON.stringify(flag)} (use ${PROVIDERS.join(' or ')})`);
-  if (problems.length) throw new TrackerError(problems.join('\n'));
+  problemsOf(user, project, flag, 'tracker', PROVIDERS);
   const candidates = [['flag', flag], ['project', project?.tracker?.provider], ['user', user?.tracker?.provider]];
   const [source, provider] = candidates.find(([, value]) => value) ?? ['default', 'github'];
   return { provider, source, url: user?.tracker?.agentask?.url ?? DEFAULT_URL };
+}
+
+// Only the user file may set it, so the project file has no say and the flag comes first.
+export function resolveWorkers({ user, project, flag } = {}) {
+  problemsOf(user, project, flag, 'workers', WORKERS);
+  const [source, provider] = [['flag', flag], ['user', user?.workers?.provider]].find(([, value]) => value) ?? ['default', 'subagent'];
+  return { provider, source };
 }
 
 function load(path, label, parseText) {
