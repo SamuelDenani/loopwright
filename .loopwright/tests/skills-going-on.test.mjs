@@ -118,6 +118,10 @@ describe('the agents, with what the prompt now carries', () => {
     expect(flat('.claude/agents/reviewer.md')).toMatch(/for a step review, the text of the step that each reviewed dispatch did; for a branch review, the rulings on the task/);
   });
 
+  it('has the reviewer of a branch check each thing that the coders and the step reviews did not check, or repeat it in its own `notChecked`', () => {
+    expect(flat('.claude/agents/reviewer.md')).toMatch(/and what the coders and the step reviews did not check: check each one, or repeat it in your own `notChecked`/);
+  });
+
   it('has the coder ask for one json block, and name where the ledger records come: after the brief, before how to answer', () => {
     const text = flat('.claude/agents/coder.md');
     expect(text).toMatch(/one json block/);

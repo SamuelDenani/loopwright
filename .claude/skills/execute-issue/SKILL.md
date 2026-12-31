@@ -16,7 +16,7 @@ The argument is a `task` sub-issue or an `rfc` issue. Two levels run it:
   and the coordinator takes it from there.
 
 With one task, one session plays both. Where the host does not let an agent
-open agents, the coordinator plays every lead.
+open agents, the coordinator plays every lead, and the ledger keeps the tasks apart.
 
 Every command exits 0 (fine), 1 (refused: the `REFUSED` lines say what to fix,
 nothing was written) or 2 (could not run: report and stop). A wave runs without
@@ -85,7 +85,7 @@ Resuming, in a fresh session or after a compaction:
 ## 2. Register the tasks
 
 Skip when `status` lists every open sub-issue. Otherwise record the approved set
-that `/grill-rfc` wrote: `paths` from the `Paths:` line (each path
+that `/grill-rfc` wrote: `paths` from the `Paths:` line or the Paths field of the form (each path
 in backticks, which come off), `criteria` from the `**A<n>**` lines, `blockedBy`
 from the native edges.
 
@@ -128,7 +128,8 @@ with `node .loopwright/loop/cli.mjs ledger force --rfc <RFC> --input <file>`
 
 For each task that starts, make its worktree, in a folder that this session may
 use (`/add-dir` when it is outside, or the coders come back `blocked`), and start its
-lead with the task, RFC and base.
+lead with the task, RFC and base. Keep a native task (TaskCreate) per task and step
+for the person's view; `status` is the record.
 
 ```bash
 git fetch origin
@@ -241,7 +242,7 @@ node .loopwright/loop/cli.mjs ready --rfc <RFC> --task <N>
 ```
 
 - `paths --diff` exit 1: the branch collides with a task. It waits, updates onto
-  the merged base (`git merge origin/<base>`), regenerates what
+  the merged base (`git fetch origin`, then `git merge origin/<base>`), regenerates what
   the lines say to regenerate, and is reviewed again.
 - `ready` names each area that the diff touches and has no review of this commit,
   `rest` too. The task's own spec (`docs/specs/issue-<N>.md`) is no area's file:
@@ -275,4 +276,4 @@ branch) and the block that `pr-body` prints, markers included. Nothing merges he
 ## 10. Start babysitting
 
 Invoke the `loop` skill with `/babysit-pr <pr-number>`, with no interval, and
-report the PR, the base, the gate and what waits.
+report the PR, the base, the gate and what waits and for what.
