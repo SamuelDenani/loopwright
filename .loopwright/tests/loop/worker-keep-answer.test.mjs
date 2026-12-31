@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -51,6 +51,16 @@ describe('keeping an answer', () => {
     const dir = tmp();
     writeFileSync(join(dir, 'blocker'), 'a file where a folder should be');
     expect(() => keepAnswer(join(dir, 'blocker', 'answer.md'), 'x')).toThrow();
+  });
+
+  it('leaves nothing behind when the write fails half way, as on a full disk', () => {
+    const dir = tmp();
+    // The shell limits the size of a file to 2 KB (4 blocks of 512 bytes): the write of a longer one fails with EFBIG after the file is made.
+    const code = `import { keepAnswer } from ${JSON.stringify(MODULE)};
+      try { keepAnswer(${JSON.stringify(join(dir, 'answer.md'))}, 'x'.repeat(100000)); } catch (error) { console.log(error.code); }`;
+    const { stdout } = spawnSync('sh', ['-c', 'ulimit -f 4; exec "$0" --input-type=module -e "$1"', process.execPath, code], { encoding: 'utf8' });
+    expect(stdout.trim()).toBe('EFBIG');
+    expect(readdirSync(dir)).toEqual([]);
   });
 
   it('leaves one whole file when six processes write at the same time', async () => {
