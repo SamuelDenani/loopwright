@@ -14,7 +14,7 @@ export function standing(root, state, map, gate) {
   const some = progress.areas.all.length > 0;
   const holds = {
     interview: progress.missing.length === 0,
-    map: some && progress.areas.missing.length === 0,
+    map: some && progress.areas.missing.length === 0 && progress.areas.scans.length === 0,
     personas: some && personas.missing.length === 0,
     check: some && check.changed.length === 0,
   };

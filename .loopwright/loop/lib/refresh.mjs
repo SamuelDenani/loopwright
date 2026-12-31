@@ -11,8 +11,37 @@ function withRefresh(state, refresh) {
 
 const others = (state, area) => Object.fromEntries(Object.entries(state.refresh ?? {}).filter(([id]) => id !== area));
 
-/** Asks for the whole of `area` again: its report and its two personas. */
-export const ask = (state, area) => withRefresh(state, { ...others(state, area), [area]: STEPS });
+const SCAN = 'links:';
+const isScan = (step) => step.startsWith(SCAN);
+
+/** Asks for the whole of `area` again: its report and its two personas. A scan that it still owes is kept. */
+export const ask = (state, area) => withRefresh(state, { ...others(state, area), [area]: [...STEPS, ...pendingOf(state, area).filter(isScan)] });
+
+/** Asks each of `areas` for its scan for references to the new area `to`. */
+export const askScans = (state, to, areas) => withRefresh(state, { ...state.refresh, ...Object.fromEntries(areas.map((area) => [area, [...pendingOf(state, area).filter((step) => step !== SCAN + to), SCAN + to]])) });
+
+/** The step of area `from`'s scan for references to `to`, as `settled` takes it. */
+export const scanStep = (to) => SCAN + to;
+
+/** `[{ area, to }]`: the areas of `ids` that still owe a scan, in the order of `ids`. */
+export const scansOf = (state, ids) => ids.flatMap((area) => pendingOf(state, area).filter(isScan).map((step) => ({ area, to: step.slice(SCAN.length) })));
+
+const WORDS = { report: 'its report', builder: 'its builder persona', reviewer: 'its reviewer persona' };
+
+/** One sentence for `status`: what each area under refresh still needs, or null when none. */
+export function describeRefresh(state, ids) {
+  const needs = ids.map((area) => [area, pendingOf(state, area).filter((step) => step in WORDS)]).filter(([, steps]) => steps.length > 0);
+  const scans = scansOf(state, ids);
+  const targets = [...new Set(scans.map(({ to }) => to))];
+  const parts = [
+    ...needs.map(([area, steps]) => `${area} still needs ${steps.map((step) => WORDS[step]).join(', ')}`),
+    ...targets.map((to) => {
+      const who = scans.filter((scan) => scan.to === to).map(({ area }) => area);
+      return `${who.join(', ')} still ${who.length === 1 ? 'needs' : 'need'} to be scanned for references to ${to}`;
+    }),
+  ];
+  return parts.length > 0 ? `Refresh under way: ${parts.join('; ')}.` : null;
+}
 
 /** The state with `step` of `area` done. */
 export function settled(state, area, step) {

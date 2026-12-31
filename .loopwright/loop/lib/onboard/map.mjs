@@ -1,11 +1,11 @@
 /** `loop onboard map --input <file|->`: the report of one area, checked against the repo, and kept in that area and nowhere else. */
 import { gateIsPresent, readConfig } from '../gate.mjs';
-import { openMap, setRelationsTo, setReport } from '../map-doc.mjs';
+import { openMap, addRelations, setReport } from '../map-doc.mjs';
 import { lockPath, readState } from '../onboarding.mjs';
 import { save } from '../onboard-save.mjs';
 import { parseJson, readInput, splitInput, takeFlag, usage } from '../onboard-io.mjs';
 import { refused } from '../refusal.mjs';
-import { settled } from '../refresh.mjs';
+import { scanStep, settled } from '../refresh.mjs';
 import { checkLinks, checkReport } from '../report.mjs';
 import { trackedFiles } from '../tracked.mjs';
 import { withLock } from '../lock.mjs';
@@ -48,9 +48,9 @@ function applyLinks(ctx, value, to) {
   const ids = (doc.toJS().areas ?? []).map(({ id }) => id);
   const checked = checkLinks(value, { root: ctx.root, ids, tracked: new Set(trackedFiles(ctx.root)), to });
   if (checked.problems.length > 0) return refused(checked.problems);
-  setRelationsTo(doc, checked.area, to, checked.relations);
+  addRelations(doc, checked.area, checked.relations);
   const gate = gateIsPresent(readConfig(ctx.root));
-  const { line } = save(ctx.root, { state, answers: state.answers, doc, gate, now: ctx.now });
+  const { line } = save(ctx.root, { state: settled(state, checked.area, scanStep(to)), answers: state.answers, doc, gate, now: ctx.now });
   return { code: 0, out: [`Saved the relations of ${checked.area} to ${to}: ${checked.relations.length}.`, line].join('\n') };
 }
 

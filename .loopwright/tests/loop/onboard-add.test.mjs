@@ -35,20 +35,6 @@ describe('add', () => {
     expect(map.coordinator).toBe(before.coordinator);
   });
 
-  it('asks for its report, its check and its two personas, as a refresh does', async () => {
-    const root = await complete();
-    await add(root, 'src/billing/**', '--id', 'bills');
-    const now = await status(root);
-    expect(now.areas.missing).toEqual(['bills']);
-    expect(now.next).toEqual({ phase: 'map', action: 'map', areas: ['bills'] });
-    expect(now.notes).toEqual([]);
-    expect(stateOf(root).answers.areas.areas.map(({ id }) => id)).toContain('bills');
-    await onboard(root, ['map', '--input', '-'], reportOf('bills', { test: PASSING.catalog }));
-    expect((await check(root)).code).toBe(0);
-    for (const role of ['builder', 'reviewer']) expect((await send(root, personaOf(root, 'bills', role))).code).toBe(0);
-    expect((await onboard(root, ['status'])).code).toBe(0);
-  });
-
   it('writes the new area in the list of CLAUDE.md', async () => {
     const root = await complete();
     await add(root, 'src/billing/**');

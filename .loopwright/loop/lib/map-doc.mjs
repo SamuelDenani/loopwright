@@ -120,9 +120,14 @@ export function setReport(doc, id, fields) {
   for (const field of REPORT_FIELDS) put(doc, node, field, fields[field]);
 }
 
-/** Sets the relations of an area that point to `to`, and leaves its other relations and everything else of it. */
-export function setRelationsTo(doc, id, to, relations) {
+/** Adds relations to an area, and removes none: the one of the same target and type is updated, since a scan sees the same thing again. */
+export function addRelations(doc, id, relations) {
   const node = areaNode(doc, id);
-  const kept = (node.get('relations')?.toJSON() ?? []).filter((one) => one.to !== to);
-  put(doc, node, 'relations', [...kept, ...relations]);
+  const all = node.get('relations')?.toJSON() ?? [];
+  for (const one of relations) {
+    const at = all.findIndex(({ to, type }) => to === one.to && type === one.type);
+    if (at === -1) all.push(one);
+    else all[at] = one;
+  }
+  put(doc, node, 'relations', all);
 }

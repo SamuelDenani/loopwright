@@ -10,7 +10,7 @@ import { nameNewAreas } from '../name-new-areas.mjs';
 import { lockPath, readState } from '../onboarding.mjs';
 import { save } from '../onboard-save.mjs';
 import { takeFlag, usage } from '../onboard-io.mjs';
-import { ask } from '../refresh.mjs';
+import { ask, askScans } from '../refresh.mjs';
 import { refused } from '../refusal.mjs';
 import { trackedFiles } from '../tracked.mjs';
 import { withLock } from '../lock.mjs';
@@ -43,14 +43,28 @@ const whoOf = (answers, id) => {
   return who ? ` Its names: ${who.builder} builds, ${who.reviewer} reviews.` : '';
 };
 
-function apply({ root, now }, raw, given) {
+/** The state that asks for the new area, for rest if it exists (files may leave it), and for each other area's scan for references to the new one. */
+function askedFor(state, doc, id) {
+  const ids = (doc.toJS().areas ?? []).map((one) => one.id);
+  const scanned = ids.filter((one) => one !== id && one !== REST);
+  const holdsRest = ids.includes(REST);
+  return { holdsRest, scanned, asked: askScans(holdsRest ? ask(ask(state, id), REST) : ask(state, id), id, scanned) };
+}
+
+/** The state and the path, or `{ stop }` with the refusal: what must hold before an area is added. */
+function ready(root, raw) {
   const state = readState(root);
-  if (state === null) return problem('onboarding was not started: run loop onboard start first');
-  if (!state.answers.areas) return problem('the areas are not confirmed yet: run loop onboard answer areas first');
+  if (state === null) return { stop: problem('onboarding was not started: run loop onboard start first') };
+  if (!state.answers.areas) return { stop: problem('the areas are not confirmed yet: run loop onboard answer areas first') };
   const claude = claudeProblem(root);
-  if (claude) return problem(claude);
+  if (claude) return { stop: problem(claude) };
   const { path, error } = pathOf(raw);
-  if (error) return problem(error);
+  return error ? { stop: problem(error) } : { state, path };
+}
+
+function apply({ root, now }, raw, given) {
+  const { state, path, stop } = ready(root, raw);
+  if (stop) return stop;
   const doc = openMap(root);
   const areas = (doc.toJS().areas ?? []).filter(({ id }) => id !== REST).map(({ id, paths }) => ({ id, paths }));
   const id = given ?? idsFor([path.replace(/\/?\*\*$/, '')])[0];
@@ -61,11 +75,12 @@ function apply({ root, now }, raw, given) {
   const named = nameNewAreas(doc, state, { ...state.answers, areas: confirmed });
   if (named.problems) return refused(named.problems);
   const gate = gateIsPresent(readConfig(root));
-  const { progress, line } = save(root, { state: ask(state, id), answers: named.answers, doc, gate, now });
+  const { asked, holdsRest, scanned } = askedFor(state, doc, id);
+  const { line } = save(root, { state: asked, answers: named.answers, doc, gate, now });
   if (named.answers.names) writeAreas(root, doc.toJS());
-  const others = progress.areas.all.filter((one) => one !== id);
-  const scan = `The others gain only their relations to ${id}: look in each of ${others.join(', ')} for references to it, and send what you find with loop onboard map --links ${id} --input <file|->.`;
-  return { code: 0, out: [`Added the area ${id} (${path}).${whoOf(named.answers, id)}`, scan, line].join('\n') };
+  const why = holdsRest ? [`${REST} is asked for again too: files that it held may now belong to ${id}, so its report and its personas may be wrong.`] : [];
+  const scan = scanned.length === 0 ? [] : [`The others gain only their relations to ${id}: look in each of ${scanned.join(', ')} for references to it, and send what you find with loop onboard map --links ${id} --input <file|->.`];
+  return { code: 0, out: [`Added the area ${id} (${path}).${whoOf(named.answers, id)}`, ...why, ...scan, line].join('\n') };
 }
 
 export async function run(argv, ctx) {

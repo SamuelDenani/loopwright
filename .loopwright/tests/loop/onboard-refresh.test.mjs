@@ -89,6 +89,14 @@ describe('refresh, for what it leaves alone and refuses', () => {
     expect(nameOf(root, 'checkout', 'builder')).toBe(names);
   });
 
+  it('keeps what an earlier refresh asked for when another area is refreshed', async () => {
+    const root = await complete();
+    await refresh(root, 'checkout');
+    await refresh(root, 'catalog');
+    expect((await status(root)).areas.missing).toEqual(['checkout', 'catalog']);
+    expect(stateOf(root).refresh).toEqual({ checkout: ['report', 'builder', 'reviewer'], catalog: ['report', 'builder', 'reviewer'] });
+  });
+
   it('refreshes rest like any other area', async () => {
     const root = await complete();
     expect((await refresh(root, 'rest')).code).toBe(0);

@@ -1,6 +1,6 @@
 /** `loop onboard map --links <area>`: the report of a scan of another area, which may only add relations to the new one. */
 import { describe, it, expect } from 'vitest';
-import { mapOf, onboard, reportOf } from './onboard-support.mjs';
+import { edit, mapOf, onboard, reportOf } from './onboard-support.mjs';
 import { check, mappedShop } from './personas-support.mjs';
 import { git } from './support.mjs';
 
@@ -16,6 +16,28 @@ async function added() {
   await onboard(root, ['add', 'src/billing/**']);
   return root;
 }
+
+describe('map --links, which only adds', () => {
+  const byHand = '{ to: billing, type: shares-infra, detail: By hand., evidence: src/checkout/totals.ts:1, saw: "x" }';
+
+  it('keeps a relation that a person wrote by hand, and one of another type to the same area', async () => {
+    const root = await added();
+    edit(root, 'relations: []', `relations:\n      - ${byHand}`);
+    await links(root, 'billing', { area: 'checkout', relations: [toBilling()] });
+    expect(areaOf(root, 'checkout').relations.map(({ type, detail }) => [type, detail])).toEqual([['shares-infra', 'By hand.'], ['consumes', 'It asks for the tax.']]);
+  });
+
+  it('updates the relation of the same type and target, with its new evidence, and removes nothing', async () => {
+    const root = await added();
+    await links(root, 'billing', { area: 'checkout', relations: [toBilling(), toBilling({ type: 'imports', detail: 'It imports it.' })] });
+    await links(root, 'billing', { area: 'checkout', relations: [toBilling({ detail: 'It asks for the tax and the fee.', evidence: 'src/checkout/place.ts:1' })] });
+    expect(areaOf(root, 'checkout').relations.map(({ type, detail, evidence }) => [type, detail, evidence])).toEqual([
+      ['consumes', 'It asks for the tax and the fee.', 'src/checkout/place.ts:1'], ['imports', 'It imports it.', 'src/checkout/totals.ts:1'],
+    ]);
+    await links(root, 'billing', { area: 'checkout', relations: [] });
+    expect(areaOf(root, 'checkout').relations).toHaveLength(2);
+  });
+});
 
 describe('map --links', () => {
   it('adds the relations to the new area, with the line that was seen, and keeps the others', async () => {

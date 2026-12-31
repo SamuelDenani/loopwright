@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { askedWith } from './answers.mjs';
 import { readYaml, writeYaml } from './files.mjs';
 import { areaList, sameList } from './map.mjs';
-import { pendingOf } from './refresh.mjs';
+import { pendingOf, scansOf } from './refresh.mjs';
 
 // The key of the map that holds the answer, where it is not the key of the question.
 const PART = { names: 'coordinator' };
@@ -42,7 +42,8 @@ export function progressOf(state, map, gate) {
   return {
     answered: asked.filter(given),
     missing: asked.filter((key) => !given(key)),
-    areas: { all, mapped, missing: all.filter((id) => !mapped.includes(id)) },
+    // After an `add`, each other area owes a scan for references to the new one.
+    areas: { all, mapped, missing: all.filter((id) => !mapped.includes(id)), scans: scansOf(state, all) },
   };
 }
 
@@ -60,7 +61,7 @@ export function disagreement(state, map) {
 
 /** Marks `interview` and `map` as done on `date`, or not done, from what is true now. */
 export function syncPhases(state, progress, date) {
-  const done = { interview: progress.missing.length === 0, map: progress.areas.all.length > 0 && progress.areas.missing.length === 0 };
+  const done = { interview: progress.missing.length === 0, map: progress.areas.all.length > 0 && progress.areas.missing.length === 0 && progress.areas.scans.length === 0 };
   for (const [phase, isDone] of Object.entries(done)) {
     if (isDone) state.phases[phase] ??= date;
     else delete state.phases[phase];
@@ -74,6 +75,7 @@ export function nextStep(state, progress, gate) {
   const question = askedWith(gate).find(({ key }) => progress.missing.includes(key));
   if (question) return { phase: 'interview', action: 'answer', key: question.key, expects: question.expects };
   if (progress.areas.missing.length > 0) return { phase: 'map', action: 'map', areas: progress.areas.missing };
+  if (progress.areas.scans.length > 0) return { phase: 'map', action: 'links', scans: progress.areas.scans };
   const later = PHASES.find((phase) => !done[phase]);
   return later ? { phase: later, action: later } : null;
 }
@@ -85,6 +87,7 @@ export function describeNext(next) {
   if (next.action === 'start') return 'Next: loop onboard start';
   if (next.action === 'answer') return `Next: loop onboard answer ${next.key} ${INPUT} (expects ${next.expects})`;
   if (next.action === 'map') return `Next: map the areas that are missing (${next.areas.join(', ')}) with loop onboard map ${INPUT}, one report each`;
+  if (next.action === 'links') return `Next: ${[...new Set(next.scans.map(({ to }) => to))].map((to) => `look for references to ${to} in ${next.scans.filter((scan) => scan.to === to).map(({ area }) => area).join(', ')}, and send each with loop onboard map --links ${to} ${INPUT}`).join('; ')}`;
   if (next.action === 'personas') return `Next: write the personas that are missing, a builder and a reviewer for each area, with loop onboard personas ${INPUT}, one persona each`;
   return `Next: loop onboard ${next.action}${next.action === 'check' ? ' [--input <file|->]' : ''}`;
 }
