@@ -5,11 +5,13 @@
  */
 import { guardReason } from './guard-rules.mjs';
 import { refusal } from './guard-reason.mjs';
+import { GUARD_USAGE } from './usage.mjs';
 
-export const GUARD_USAGE = 'Usage: loop worker guard   (reads the PreToolUse payload of a hook on stdin)';
 export const HOOK_MATCHER = 'Bash|Agent|Task|Workflow|mcp__.*agentistics.*';
-// `|| exit 2`: exit 2 also blocks, so a node that does not start does not let everything through.
-export const HOOK_COMMAND = 'node "$CLAUDE_PROJECT_DIR/.loopwright/loop/cli.mjs" worker guard || exit 2';
+// `|| exit 2`: exit 2 also blocks, so a node that does not start does not let everything through. Claude Code shows the
+// stderr of an exit 2 to the model and the person, and ignores its stdout, so the reason is said there.
+const COULD_NOT_RUN = 'loopwright: the worker guard could not run, so every call of this worker is blocked. Check that node is installed, and run: npm ci --prefix .loopwright';
+export const HOOK_COMMAND = `node "$CLAUDE_PROJECT_DIR/.loopwright/loop/cli.mjs" worker guard || { echo '${COULD_NOT_RUN}' >&2; exit 2; }`;
 
 const deny = (reason) => ({
   code: 0,

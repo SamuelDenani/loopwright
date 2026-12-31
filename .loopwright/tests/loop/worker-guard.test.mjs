@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { dirname, resolve } from 'node:path';
+import { cpSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { guard as guardCommand, HOOK_COMMAND, HOOK_MATCHER } from '../../loop/lib/worker/guard.mjs';
+import { WORKERS } from '../../tracker/lib/settings.mjs';
+import { CHECK_USAGE } from '../../loop/lib/worker/usage.mjs';
 import { callLoop, makeRepo } from './support.mjs';
 
 const CLI = resolve(import.meta.dirname, '../../loop/cli.mjs');
@@ -82,7 +86,7 @@ function runHook(input, PATH) {
 describe('the line of the hook', () => {
   it('has the matcher of the design, and ends in || exit 2', () => {
     expect(HOOK_MATCHER).toBe('Bash|Agent|Task|Workflow|mcp__.*agentistics.*');
-    expect(HOOK_COMMAND).toMatch(/ worker guard \|\| exit 2$/);
+    expect(HOOK_COMMAND).toMatch(/ worker guard \|\| \{ .*>&2; exit 2; \}$/);
   });
 
   it('runs the guard', () => {
@@ -91,9 +95,50 @@ describe('the line of the hook', () => {
     expect(JSON.parse(stdout)).toEqual(DENIAL);
   });
 
-  it('blocks, with exit 2, when node cannot start', () => {
-    const { status, stdout } = runHook(bash('ls'), '/nonexistent');
+  it('blocks, with exit 2, when node cannot start, and says why on stderr, which is what Claude Code reads', () => {
+    const { status, stdout, stderr } = runHook(bash('ls'), '/nonexistent');
     expect(status).toBe(2);
     expect(stdout).toBe('');
+    expect(stderr).toContain('npm ci --prefix .loopwright');
+    expect(stderr).toContain('blocked');
+  });
+
+  it('does not say it when the guard did run, even for a denial', () => {
+    expect(runHook(bash('agentop session kill x'), dirname(process.execPath)).stderr).toBe('');
+  });
+});
+
+// A copy of the code of the loop with no node_modules anywhere above it: a clone that never ran `npm ci --prefix .loopwright`.
+function bareCopy() {
+  const root = mkdtempSync(join(tmpdir(), 'lw-bare-'));
+  for (const folder of ['loop', 'tracker', 'scripts']) cpSync(resolve(import.meta.dirname, '../..', folder), join(root, '.loopwright', folder), { recursive: true, filter: (file) => !file.includes('node_modules') });
+  return root;
+}
+
+describe('loop worker guard, with the packages not installed', () => {
+  const run = (root, input) => spawnSync(process.execPath, [join(root, '.loopwright/loop/cli.mjs'), 'worker', 'guard'], { input, encoding: 'utf8', env: { PATH: dirname(process.execPath) } });
+
+  it('still answers: a pass, and a denial', () => {
+    const root = bareCopy();
+    expect(run(root, bash('npm test'))).toMatchObject({ status: 0, stdout: '\n' });
+    const refused = run(root, bash('agentop session kill x'));
+    expect(refused.status).toBe(0);
+    expect(JSON.parse(refused.stdout)).toEqual(DENIAL);
+  });
+
+  it('keeps `worker check` for what needs a package, and says to install it', () => {
+    const { status, stdout } = spawnSync(process.execPath, [join(bareCopy(), '.loopwright/loop/cli.mjs'), 'worker', 'check'], { encoding: 'utf8', env: { PATH: dirname(process.execPath) } });
+    expect(status).toBe(2);
+    expect(stdout).toContain('npm ci --prefix .loopwright');
+  });
+
+  it('keeps the usage of check in step with the openers that the setting accepts', () => {
+    expect(CHECK_USAGE).toBe(`Usage: loop worker check [--workers ${WORKERS.join('|')}]`);
+  });
+
+  it('lists its usage with no package too', () => {
+    const { status, stdout } = spawnSync(process.execPath, [join(bareCopy(), '.loopwright/loop/cli.mjs'), 'worker'], { encoding: 'utf8', env: { PATH: dirname(process.execPath) } });
+    expect(status).toBe(2);
+    expect(stdout).toContain('Usage: loop worker check [--workers subagent|agentistics]');
   });
 });

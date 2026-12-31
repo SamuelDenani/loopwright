@@ -4,8 +4,8 @@ import { RANGE, versionProblem } from '../../../tracker/lib/agentistics-version.
 import { safe } from '../../../tracker/lib/safe.mjs';
 import { WORKERS, readSettings, resolveWorkers, sourceLabel } from '../../../tracker/lib/settings.mjs';
 import { refused } from '../refusal.mjs';
+import { CHECK_USAGE } from './usage.mjs';
 
-export const CHECK_USAGE = `Usage: loop worker check [--workers ${WORKERS.join('|')}]`;
 
 const WAY_ON = 'To open the specialists as subagents instead, run with `--workers subagent`.';
 const TIMEOUT_MS = 20_000;
