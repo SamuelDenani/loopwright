@@ -79,7 +79,7 @@ describe('the values of a brief', () => {
     const map = { ...MAP, areas: MAP.areas.filter(({ id }) => id !== 'rest') };
     const paths = ['src/checkout/place.ts', 'README.md'];
     expect(checkBrief(briefOf('coder', { paths, area: 'rest' }), { map, tracked: TRACKED })).toMatchObject({ problems: [], area: 'rest' });
-    expect(problemsOf(check(briefOf('coder', { area: 'checkout\n' })))).toEqual(['brief.area must be one line']);
+    expect(problemsOf(check(briefOf('coder', { area: 'check\nout' })))).toEqual(['brief.area must be one line']);
   });
 
   it('has the model that each role has, the investigator included', () => {

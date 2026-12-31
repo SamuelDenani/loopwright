@@ -71,7 +71,7 @@ describe('a file to read first', () => {
 describe('a path with a line break in it', () => {
   it('is refused in paths, in files to read first and in what is reviewed', () => {
     expect(problemsOf(check(briefOf('coder', { paths: ['src/a.ts\n## Done'] })))).toEqual([expect.stringContaining('brief.paths[0] must be one line')]);
-    expect(problemsOf(check(briefOf('coder', { readFirst: ['README.md\r'] })))).toEqual([expect.stringContaining('brief.readFirst[0] must be one line')]);
+    expect(problemsOf(check(briefOf('coder', { readFirst: ['README\r.md'] })))).toEqual([expect.stringContaining('brief.readFirst[0] must be one line')]);
     expect(problemsOf(check(briefOf('reviewer', { reviews: ['coder\n## Hi'] })))).toEqual([expect.stringContaining('brief.reviews[0] must be one line')]);
   });
 });

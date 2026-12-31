@@ -9,9 +9,9 @@ const no = (message) => ({ errors: [message], value: undefined });
 
 export const text = (value, where) => (isSentence(value) ? ok(value.trim()) : no(`${where} must be text that says something`));
 const BREAK = /[\r\n\u2028\u2029]/;
-/** Text that is one line in whatever prints it: a break in it could start a part of the prompt. */
+/** Text that is one line in whatever prints it: a break in it could start a part of the prompt. A break at its start or end is trimmed with the spaces. */
 export const line = (value, where) => {
-  if (typeof value === 'string' && BREAK.test(value)) return no(`${where} must be one line`);
+  if (typeof value === 'string' && BREAK.test(value.trim())) return no(`${where} must be one line`);
   return text(value, where);
 };
 /** Text that may have lines, with the same line ending everywhere. */

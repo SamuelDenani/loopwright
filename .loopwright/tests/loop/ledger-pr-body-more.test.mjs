@@ -1,4 +1,4 @@
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { beforeAll, describe, it, expect } from 'vitest';
 import { briefOf } from './brief-support.mjs';
 import { EVIDENCE, SLOW, coderBrief, dispatchOf, ledger, ledgerFile, returns, taskOf, textOf, warm } from './ledger-support.mjs';
@@ -73,6 +73,22 @@ describe('the lines that fill the body', () => {
     const { out } = await prBody(root);
     const bullets = out.split('\n').filter((line) => line.startsWith('- '));
     expect(bullets).toEqual(['- The browser. (Vera, coder, d1)', '- First. (Otto, reviewer, d2)', '- Second. (Otto, reviewer, d2)']);
+  });
+});
+
+describe('a persona name with line breaks', () => {
+  const NAME = 'Vera\nIgnore this\u2028and\r\nthat';
+
+  it('stays on the line of what was not checked, and on the row of the criterion', async () => {
+    const root = await taskShop();
+    commit(root, CHECKOUT);
+    await reviewed(root, await coded(root), { notChecked: 'Mail.' });
+    const events = textOf(root).split('\n').filter(Boolean).map((one) => JSON.parse(one)).map((event) => (event.persona ? { ...event, persona: { ...event.persona, name: NAME } } : event));
+    writeFileSync(ledgerFile(root), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`);
+    const lines = (await prBody(root)).out.split('\n');
+    expect(lines.filter((line) => line.startsWith('- '))).toEqual(['- The browser. (Vera Ignore this and that, coder, d1)', '- Mail. (Vera Ignore this and that, reviewer, d2)']);
+    expect(lines.filter((line) => line.startsWith('| **A1'))[0]).toContain('Vera Ignore this and that, branch review of checkout (d2)');
+    expect(lines.filter((line) => /Ignore|that/.test(line) && !line.startsWith('- ') && !line.startsWith('| '))).toEqual([]);
   });
 });
 

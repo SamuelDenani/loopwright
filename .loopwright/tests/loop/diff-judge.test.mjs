@@ -51,6 +51,26 @@ describe('a force in a real diff', () => {
   });
 });
 
+describe('more than one path', () => {
+  it('meets a task by any of its paths, and a task is outside only when none of its own paths cover the file', () => {
+    const others = [other(61, 'running', ['src/a/**', 'src/b/**'])];
+    expect(judge({ changed: ['src/b/1.ts'], others }).collisions).toEqual([{ with: { rfc: 12, id: 61 }, status: 'running', files: ['src/b/1.ts'] }]);
+    expect(judge({ changed: ['src/own/x.ts', 'src/two/y.ts', 'src/three/z.ts'], paths: ['src/own/**', 'src/two/**'] }).outside).toEqual(['src/three/z.ts']);
+  });
+});
+
+describe('a force that the other task recorded', () => {
+  const others = [other(61, 'running', ['src/a/**'], { order: '1|2026-01-01T01:00:00.000Z' })];
+  const run = (forces) => judge({ changed: ['src/a/1.ts'], others, order: '1|2026-01-01T00:00:00.000Z', forces });
+
+  it('leaves it from the task that waits for this one: it goes on whatever this one does', () => {
+    expect(run([]).waiting).toHaveLength(1);
+    expect(run([{ task: 61, over: 62, said: 'Go on.' }]).waiting).toEqual([]);
+    expect(run([{ task: 61, over: 99, said: 'Go on.' }]).waiting).toHaveLength(1);
+    expect(run([{ task: 61, over: 62, said: ' ' }]).waiting).toHaveLength(1);
+  });
+});
+
 describe('shared files in a real diff', () => {
   const shared = ['package-lock.json'];
   const merged = (id, files) => other(id, 'merged', [`src/m${id}/**`], { sharedChanged: files });

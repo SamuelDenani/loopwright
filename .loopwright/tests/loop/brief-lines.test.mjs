@@ -25,6 +25,14 @@ describe('a field that is one line in the prompt', () => {
   it('keeps the text as it was written, trimmed, when it is one line', () => {
     expect(check(briefOf('coder', { title: '  Pay with a card  ' })).brief.title).toBe('Pay with a card');
   });
+
+  it('loses a line break at its end or its start, which says nothing, and keeps refusing one inside', () => {
+    expect(check(briefOf('coder', { title: 'Pay with a card\n' }))).toMatchObject({ problems: [], brief: { title: 'Pay with a card' } });
+    expect(check(briefOf('coder', { title: '\r\n Pay with a card\r\n\n' })).brief.title).toBe('Pay with a card');
+    expect(check(briefOf('coder', { area: 'checkout\n' }))).toMatchObject({ problems: [], area: 'checkout' });
+    expect(check(briefOf('coder', { readFirst: ['README.md\r'] })).problems).toEqual([]);
+    expect(problemsOf(check(briefOf('coder', { title: 'Pay\n\u2028with a card\n' })))).toEqual(['brief.title must be one line']);
+  });
 });
 
 describe('a field that may have lines', () => {

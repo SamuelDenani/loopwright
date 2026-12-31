@@ -16,12 +16,13 @@ const reaches = (paths, file) => paths.length === 0 || paths.some((path) => cove
  * and review again as merged), `waiting` (files of a running task that went later, which waits for this one)
  * and `regenerate` (shared files that the base or a merged task changed too, with the merged tasks that are known).
  * A shared file, and the spec of this task, are never outside and never collide.
+ * A force that a task recorded over this one means that it goes on: it is not in `waiting`.
  */
 export function judgeDiff({ id, changed, paths, shared, others, forces, baseChanged, order }) {
   const own = changed.filter((file) => !shared.includes(file) && !isSpecOf(id, file));
   const later = (other) => other.status === 'running' && goesBefore(order, other.order);
   const met = others
-    .filter((other) => !forcedOver(forces, id, other.id))
+    .filter((other) => !forcedOver(forces, id, other.id) && !(later(other) && forcedOver(forces, other.id, id)))
     .map((other) => ({ other, found: { with: ref(other), status: other.status, files: own.filter((file) => reaches(other.paths, file)) } }))
     .filter(({ found }) => found.files.length > 0);
   const regenerate = changed.filter((file) => shared.includes(file))
