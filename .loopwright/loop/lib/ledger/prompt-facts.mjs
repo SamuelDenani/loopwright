@@ -1,16 +1,25 @@
 /** What the ledger knows of a piece of work and a dispatch of it must have: the blocks of lines that `loop ledger dispatch` adds to the prompt, quoted so that none starts a part of it. */
 import { blocks, quote } from '../brief-prompt.mjs';
 import { givenBy } from './criteria.mjs';
-import { dispatchOf } from './keys.mjs';
+import { dispatchOf, keyOf, outcomeOf } from './keys.mjs';
+
+/** The reviews of the task that came back done, in order: only the last one of a piece of work counts, whatever coders came after it. */
+const reviewsOf = (state, task) => task.dispatches.map((id) => state.dispatches[id]).filter((one) => one.role === 'reviewer' && outcomeOf(one) === 'done');
+
+/** The last review of each piece of work that asked for changes: `pick(review)` names the piece, and an approved review ends it. */
+function lastChanges(state, task, pick) {
+  const last = new Map(reviewsOf(state, task).map((one) => [pick(one), one]));
+  return [...last.values()].filter((one) => one.returned.answer.verdict === 'changes');
+}
 
 /** The findings of a review that asked for changes, and the criteria it did not find met, as that review gave them. */
-function changesOf(state, review, label) {
-  if (review?.verdict !== 'changes') return [];
-  const unmet = givenBy(dispatchOf(state, review.dispatch)).filter(({ met }) => met === false);
-  return [blocks(
-    review.findings.length > 0 ? quote(`${label} (${review.dispatch}) asked for changes. Its findings:`, review.findings.join('\n\n')) : [`${label} (${review.dispatch}) asked for changes.`],
+function changesOf(review, label) {
+  const { findings = [] } = review.returned.answer;
+  const unmet = givenBy(review).filter(({ met }) => met === false);
+  return blocks(
+    findings.length > 0 ? quote(`${label} (${review.id}) asked for changes. Its findings:`, findings.join('\n\n')) : [`${label} (${review.id}) asked for changes.`],
     unmet.length > 0 ? quote('Criteria it did not find met:', unmet.map(({ id, ran, showed }) => `${id}: ran \`${ran}\` and saw ${showed}`).join('\n')) : [],
-  )];
+  );
 }
 
 /** What each dispatch that is reviewed did: the text of its step, or of its fix. */
@@ -30,8 +39,8 @@ export function factsOf(state, event) {
   const task = state.tasks[event.task];
   const byRole = {
     coder: () => (event.step
-      ? changesOf(state, task.steps[`step:${event.step.n}`], `The last review of step ${event.step.n}`)
-      : Object.entries(task.branch).flatMap(([area, review]) => changesOf(state, review, `The last branch review of ${area}`))),
+      ? lastChanges(state, task, (one) => keyOf(one, state.dispatches)).filter((one) => keyOf(one, state.dispatches) === `step:${event.step.n}`).map((one) => changesOf(one, `The last review of step ${event.step.n}`))
+      : lastChanges(state, task, (one) => (one.scope === 'branch' ? one.area : keyOf(one, state.dispatches))).filter((one) => one.scope === 'branch').map((one) => changesOf(one, `The last branch review of ${one.area}`))),
     reviewer: () => {
       if (event.scope === 'step') return doneBy(state, event.reviews ?? []);
       const rulings = rulingsOf(state, task);

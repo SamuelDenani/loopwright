@@ -8,9 +8,9 @@ const askText = ({ outcome, question, what, belongsTo, waitsFor }) => {
   return outcome === 'blocked' ? waitsFor : `${what}${belongsTo ? ` (it belongs to ${belongsTo})` : ''}`;
 };
 
-/** A blocker holds until it merged. One that was closed without a merge holds until the person said otherwise, with words, for this pair. */
+/** A blocker holds until it merged. One that was closed without a merge holds until the person said otherwise, with words, for this pair, after it closed. */
 const holds = (state, task) => (id) => !state.tasks[id]?.merged
-  && !(state.tasks[id]?.closed && state.forces.some((one) => one.task === task.id && one.over === id && one.said.trim() !== ''));
+  && !(state.tasks[id]?.closed && state.forces.some((one, at) => one.task === task.id && one.over === id && one.said.trim() !== '' && state.forceAt[at] > state.closedAt[id]));
 
 /** A question or a block is over with a ruling that names its dispatch, or with a later dispatch for the same step. */
 function asksOf(dispatches, rulings, byId) {

@@ -22,8 +22,8 @@ const flat = (text) => String(text).replace(/\s*[\r\n]+\s*/g, ' ').trim();
 const seen = ({ evidence }) => (evidence ? ` (${flat(evidence)})` : '');
 const section = (title, lines) => (lines.length > 0 ? [`## ${title}`, '', ...lines, ''] : []);
 export const blocks = (...parts) => parts.filter((part) => part.length > 0).flatMap((part) => [...part, '']).slice(0, -1);
-/** Text from the brief that may have lines: each one is quoted, so that no heading or fence in it is a part of the prompt. */
-export const quote = (label, text) => [label, ...text.split('\n').map((one) => (one === '' ? '>' : `> ${one}`))];
+/** Text that may have lines: each one is quoted, so that no heading or fence in it is a part of the prompt. Every kind of line break is one first, since a renderer takes any of them for one. */
+export const quote = (label, text) => [label, ...text.replace(/\r\n|[\r\u2028\u2029]/g, '\n').split('\n').map((one) => (one === '' ? '>' : `> ${one}`))];
 
 /** What an area says of itself and of how it relates to the others, and what the lead area says about it. */
 function otherArea(id, { map, area }) {

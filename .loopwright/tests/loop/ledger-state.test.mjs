@@ -110,6 +110,7 @@ describe('the state of an RFC', () => {
     expect(stateOf([START, merged]).tasks[2].waitsOn).toEqual([]);
     expect(stateOf([START, closed]).tasks[2]).toMatchObject({ waitsOn: [1], closedBlockers: [1] });
     expect(stateOf([START, closed, { type: 'force', at: AT, task: 2, over: 1, said: 'Go on.' }]).tasks[2].waitsOn).toEqual([]);
+    expect(stateOf([START, { type: 'force', at: AT, task: 2, over: 1, said: 'Go on.' }, closed]).tasks[2].waitsOn).toEqual([1]);
   });
 
 });
