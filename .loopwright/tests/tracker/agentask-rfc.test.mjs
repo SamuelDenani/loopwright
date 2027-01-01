@@ -65,7 +65,7 @@ describe('create-rfc on the board, when it goes wrong', () => {
   });
 
   it('asks the version first, and a board outside the range gets nothing written', async () => {
-    const board = await boardCtx({ version: '2.272.0' });
+    const board = await boardCtx({ version: '2.268.0' });
     const result = await create(board);
     expect([result.code, /older/.test(result.out), board.fake.requests.map((r) => r.method)]).toEqual([2, true, ['GET']]);
   });

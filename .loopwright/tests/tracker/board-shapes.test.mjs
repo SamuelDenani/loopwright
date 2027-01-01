@@ -139,12 +139,12 @@ describe('board request', () => {
 });
 
 describe('checkVersion', () => {
-  it.each(['2.273.0', '2.275.0', '2.999.12', '2.273.1-beta.1'])('accepts %s', (version) => {
+  it.each(['2.269.0', '2.275.0', '2.999.12', '2.269.1-beta.1'])('accepts %s', (version) => {
     expect(() => checkVersion(version)).not.toThrow();
   });
 
   it.each([
-    ['2.272.9', /older/],
+    ['2.268.9', /older/],
     ['1.0.0', /older/],
     ['3.0.0', /newer/],
     ['4.1.0', /newer/],
@@ -157,7 +157,7 @@ describe('checkVersion', () => {
     expect(error).toBeInstanceOf(TrackerError);
     expect(error.code).toBe(2);
     expect(error.message).toMatch(words);
-    expect(error.message).toContain('2.273.0');
+    expect(error.message).toContain('2.269.0');
     expect(error.message).toContain('3.0.0');
   });
 });

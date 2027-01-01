@@ -17,7 +17,7 @@ Or pass `--workers agentistics` to the skill: it is an argument of `/execute-iss
 
 Turning it on is your standing yes to open workers for tasks you approved. The loop does not ask again for each session. It needs:
 
-- `agentop` on the PATH, at an Agentistics version in the range the code states: from 2.273.0 up to, not including, 3.0.0.
+- `agentop` on the PATH, at an Agentistics version in the range the code states: from 2.269.0 up to, not including, 3.0.0. Below 2.275.0 the code was read and compared, not run.
 - A Claude Code session that Agentistics opened, so that it can file the workers under it. That session is the leader.
 - A linked worktree for each task, on the task's branch, with `npm ci --prefix .loopwright` done in it. Agentistics refuses a worker in the main checkout.
 - A task whose text a person approved. Both openers refuse one without it.

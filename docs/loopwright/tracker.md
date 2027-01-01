@@ -86,7 +86,7 @@ node .loopwright/tracker/cli.mjs release <rfc>
 
 ## What is supported
 
-- Agentistics from 2.273.0 up to, not including, 3.0.0. A version outside it is refused with this range. The adapter also checks the shape of every answer, and a shape it does not know counts as the board not answering.
+- Agentistics from 2.269.0 up to, not including, 3.0.0. A version outside it is refused with this range. Below 2.275.0 the code was read and compared, not run. The adapter also checks the shape of every answer, and a shape it does not know counts as the board not answering.
 - One machine at a time. A board lives on one machine, so a card made elsewhere is not found, and the error says so.
 - Issues work wherever `gh` works. Cloud sessions use issues: they have no board. A project that pins `agentask` in its project file stops there, with exit 3, until you pass `--tracker github`.
 - The adapter sends no credentials, follows no redirect and gives up after 10 seconds. It never deletes, and it never takes over a lease.

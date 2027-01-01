@@ -2,12 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { versionProblem, versionVerdict } from '../../tracker/lib/agentistics-version.mjs';
 
 describe('versionProblem', () => {
-  it.each(['2.273.0', '2.275.0', '2.999.1', '2.273.1-beta.1', '2.273.0+build.5'])('accepts %s', (version) => {
+  it.each(['2.269.0', '2.275.0', '2.999.1', '2.269.1-beta.1', '2.269.0+build.5'])('accepts %s', (version) => {
     expect(versionProblem(version)).toBeUndefined();
   });
 
   it.each([
-    ['below the range', '2.272.9', '2.272.9'],
+    ['below the range', '2.268.9', '2.268.9'],
     ['at the end of the range', '3.0.0', '3.0.0'],
     ['an older major', '1.400.0', '1.400.0'],
     ['text that is not a version', 'hello', 'hello'],
@@ -18,7 +18,7 @@ describe('versionProblem', () => {
   ])('names the range for %s', (_name, version, shown) => {
     const problem = versionProblem(version);
     expect(problem).toContain(shown);
-    expect(problem).toContain('2.273.0');
+    expect(problem).toContain('2.269.0');
     expect(problem).toContain('3.0.0');
   });
 

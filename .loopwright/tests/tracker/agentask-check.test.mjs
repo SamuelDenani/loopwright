@@ -4,8 +4,8 @@ import { boardCtx, makeRfc } from './board-ctx.mjs';
 describe('tracker check against the board (A1)', () => {
   it.each([
     ['in range', '2.275.0', 0, /Agentistics 2\.275\.0/],
-    ['at the oldest supported', '2.273.0', 0, /2\.273\.0/],
-    ['one too old', '2.272.9', 2, /older.*2\.273\.0/s],
+    ['at the oldest supported', '2.269.0', 0, /2\.269\.0/],
+    ['one too old', '2.268.9', 2, /older.*2\.269\.0/s],
     ['a major ahead', '3.0.0', 2, /newer.*3\.0\.0/s],
   ])('a board %s (%s) gives code %i', async (_name, version, code, message) => {
     const board = await boardCtx({ version });
