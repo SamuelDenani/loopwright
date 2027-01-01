@@ -3,6 +3,7 @@ import { oneLine } from '../fields.mjs';
 import { approvalOf } from './approval.mjs';
 import { findingsOf } from './cause.mjs';
 import { roundsText } from './rounds.mjs';
+import { safe } from '../../../tracker/lib/safe.mjs';
 import { shown } from './ids.mjs';
 
 const WHAT = { branch: 'branch review', fix: 'fix', planner: 'the plan' };
@@ -65,12 +66,15 @@ function approvalLine({ approval, merged, closed }) {
   return [`  waits for an approval: ${approval.status === 'none' ? 'none is recorded' : `its text changed after ${approval.who} approved it (${approval.at})`}`];
 }
 
+// What a worker line carries was written by agentop or by a hand: one line, cut.
+const seen = (text) => safe(text ?? '', 120);
+
 const WORKER_SAYS = {
   opening: () => 'starting as a session, not confirmed yet',
-  opened: ({ session }) => `opened as session ${session}`,
-  asked: ({ session }) => `session ${session} was asked once for its answer`,
-  waiting: ({ why }) => `waits for room: ${why}`,
-  failed: ({ why }) => `could not start as a session: ${why}`,
+  opened: ({ session }) => `opened as session ${seen(session)}`,
+  asked: ({ session }) => `session ${seen(session)} was asked once for its answer`,
+  waiting: ({ why }) => `waits for room: ${seen(why)}`,
+  failed: ({ why }) => `could not start as a session: ${seen(why)}`,
 };
 const workerLine = ({ worker }) => (worker ? [`    ${WORKER_SAYS[worker.state](worker)}`] : []);
 

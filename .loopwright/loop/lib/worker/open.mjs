@@ -10,7 +10,7 @@ import { place } from '../ledger/place.mjs';
 import { readLedger, record } from '../ledger/record.mjs';
 import { refused } from '../refusal.mjs';
 import { readSettings, resolveWorkers } from '../../../tracker/lib/settings.mjs';
-import { check } from './check.mjs';
+import { check, shown as cut } from './check.mjs';
 import { LIVE } from './live.mjs';
 import { fileProblems, prepare, undo } from './open-files.mjs';
 import { sessionArgs, sessionOf, started } from './open-start.mjs';
@@ -61,7 +61,7 @@ function problemsOf(state, id, ctx, cwd) {
   ];
 }
 
-const opened = (id, session, ready = true) => ({ code: 0, out: `${id} opened as session ${session}${ready ? '' : '\nNOTE worker-open: agentop says the session is not ready, it may need a person at its window.'}` });
+const opened = (id, session, ready = true) => ({ code: 0, out: `${id} opened as session ${cut(session ?? '')}${ready ? '' : '\nNOTE worker-open: agentop says the session is not ready, it may need a person at its window.'}` });
 
 /** A recorded `opening` is first looked up in the list of sessions, in the folder that the ledger recorded: the child outlives a parent that was killed. */
 async function recovery(ctx, found, args, asked) {
