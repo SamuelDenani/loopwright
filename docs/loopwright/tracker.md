@@ -93,6 +93,19 @@ node .loopwright/tracker/cli.mjs release <rfc>
 - `start`, `renew`, `release` and `pr` do nothing on GitHub. `renew` and `release` are about the lease, below.
 - Exit codes: `0` fine, `1` refused, `2` could not run, `3` the tracker could not be asked. No tasks is `0` with an empty list.
 
+## Sending work upstream
+
+In a fork, open or find the issue in the original project, then link it to the task once. `link` reads that issue once and never writes there.
+
+```bash
+node .loopwright/tracker/cli.mjs link <task-1> --issue up/proj#7
+node .loopwright/tracker/cli.mjs trailer <task-1> --base dev --repo up/proj
+```
+
+- `trailer ... --repo up/proj` prints the short form, `Closes #7`. Put it in the PR body. `trailer` without `--repo` never mentions the issue, so merging in the fork closes nothing upstream.
+- Open the PR by hand, from a branch made from upstream's own, without `.loopwright/` and `docs/rfcs/`.
+- A closing keyword has no effect in a PR whose base is not the default branch, so then the maintainer closes the issue.
+
 ## When the board is down
 
 - `create-rfc`, `write`, `add-task`, `start`, `show`, `renew`, `release`, `reconcile` and `check` stop with exit 3. The message names the address and `--tracker github`. Nothing falls back by itself.

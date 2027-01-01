@@ -62,6 +62,7 @@ const COMMANDS = (ctx, n = '42') => ({
   'add-task': ['add-task', n, '--title', 'T', '--body-file', bodyFile(ctx, 'text')],
   finish: ['finish', n, '--pr', '5'],
   trailer: ['trailer', n, '--base', 'main'],
+  link: ['link', n, '--issue', 'up/proj#7'],
   pr: ['pr', n, '--url', 'https://github.com/o/r/pull/5', '--state', 'open'],
   reconcile: ['reconcile', n],
   start: ['start', n],
@@ -126,7 +127,7 @@ describe('a mirror is not a reference', () => {
 
 describe('a mirror is not a reference, by its marker', () => {
   const marked = (author_association) => ({ 'GET issues/42': ok(issue(42, { body: `text\n\n${markerLine('s-3c4d')}`, author_association })) });
-  const BY_MARKER = ['show', 'text', 'write', 'comment', 'block', 'add-task', 'finish', 'trailer', 'pr', 'reconcile', 'start', 'renew', 'release'];
+  const BY_MARKER = ['show', 'text', 'write', 'comment', 'block', 'add-task', 'finish', 'trailer', 'link', 'pr', 'reconcile', 'start', 'renew', 'release'];
 
   it.each(['OWNER', 'MEMBER', 'COLLABORATOR'])('refuses every command for an issue marked by %s, with nothing written', async (who) => {
     for (const name of BY_MARKER) {

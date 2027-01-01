@@ -38,6 +38,7 @@ async function follow() {
   const pull = { merged: true, base: 'main' };
   const board = await boardCtx({ gh: {
     'GET pulls/7': () => ok({ number: 7, merged: pull.merged, base: { ref: pull.base }, html_url: 'https://github.com/o/r/pull/7', body: trailer }),
+    'GET repos/up/proj/issues/7': ok(issue(7)),
     [`GET ${LIST}1`]: () => ok([prOf(7, { merged: true, body: trailer })]),
   } });
   board.fake.addSession('sess-1');
@@ -54,7 +55,7 @@ async function follow() {
     const first = result.out.split('\n')[0];
     if (command === FILLED.rfc) filled.rfc = first;
     if (command === FILLED.add) filled[filled['task-1'] ? 'task-2' : 'task-1'] = first;
-    if (command === 'trailer') trailer = first;
+    if (command === 'trailer' && !args.includes('--repo')) trailer = first;
   }
   return outcome;
 }
@@ -159,6 +160,25 @@ describe('the table of integration and issues in tracker.md', () => {
     expect(page).toContain('`github` is `integration: none` and `issues: true`');
     expect(page).toMatch(/cannot sit next to `integration` or `issues` in one file/);
     expect(page).toMatch(/`--tracker` never turns mirroring on/);
+  });
+});
+
+describe('Sending work upstream', () => {
+  const section = page.split(/^## /m).find((part) => part.startsWith('Sending work upstream\n')) ?? '';
+
+  it('is a short section, with no em dash', () => {
+    expect(section).not.toBe('');
+    expect(section.trimEnd().split('\n').length).toBeLessThanOrEqual(16);
+    expect(section).not.toContain('\u2014');
+  });
+
+  it('shows what trailer --repo prints, and the three facts that the person needs', async () => {
+    const printed = (await follow()).find(({ line }) => / trailer /.test(line) && line.includes('--repo up/proj')).out.split('\n')[0];
+    expect(printed).toBe('Closes #7');
+    expect(section).toContain(`\`${printed}\``);
+    expect(section).toContain('without `.loopwright/` and `docs/rfcs/`');
+    expect(section).toContain("upstream's own");
+    expect(section).toMatch(/closing keyword[^.]*default branch/i);
   });
 });
 
