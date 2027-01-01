@@ -29,7 +29,7 @@ describe('/execute-issue in a session that goes on', () => {
   it('records a PR that merged or closed while nobody watched, before next, and finishes the task', () => {
     const text = section(1);
     expect(text).toMatch(/shows as anything but `waiting`, `merged` or `closed` may have merged or closed while nobody watched/);
-    expect(text).toMatch(/gh pr list --head <its branch> --state all --json number,state,mergeCommit/);
+    expect(text).toMatch(/gh pr list --repo <owner>\/<repo> --head <its branch> --state all --json number,state,mergeCommit/);
     expect(text.indexOf('ledger merged')).toBeGreaterThan(-1);
     expect(text).toMatch(/before `next`, record `ledger merged`.*ledger closed.*run `finish <N> --pr <pr>` as `\/babysit-pr` does/);
   });
@@ -52,7 +52,7 @@ describe('/execute-issue when registering', () => {
   });
 
   it('says where the pr and the commit of a blocker that merged come from, and that no Paths line means no paths', () => {
-    expect(section(2)).toMatch(/gh pr list --state merged --search "#<N>" --json number,mergeCommit/);
+    expect(section(2)).toMatch(/gh pr list --repo <owner>\/<repo> --state merged --search "#<N>" --json number,mergeCommit/);
     expect(section(2)).toMatch(/`commit` is `mergeCommit\.oid`/);
     expect(section(2)).toMatch(/no `Paths:` line is registered with `paths: \[\]`, and so runs alone/);
   });

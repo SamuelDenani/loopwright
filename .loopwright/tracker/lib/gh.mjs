@@ -1,3 +1,4 @@
+import { repoOf } from '../../scripts/lib/repo.mjs';
 import { TrackerError } from './errors.mjs';
 
 const PAGE = 100;
@@ -20,7 +21,7 @@ function byStatus(http, result, path) {
 function failure(result, path) {
   if (result.error?.code === 'ENOENT') return refused(3, 'The GitHub CLI (gh) is not installed. Install it from https://cli.github.com, run `gh auth login`, then try again.');
   if (result.error) return refused(3, `gh could not run (${result.error.message}). Check the GitHub CLI install, then try again.`);
-  if (/no git remotes found|unable to expand placeholder/.test(result.stderr ?? '')) return refused(3, NO_REMOTE);
+  if (/no git remotes found/.test(result.stderr ?? '')) return refused(3, NO_REMOTE);
   return byStatus(Number(/HTTP (\d{3})/.exec(result.stderr ?? '')?.[1]) || undefined, result, path);
 }
 
@@ -37,10 +38,12 @@ function object(value, path) {
   return value;
 }
 
-// Every call is `gh api` on the current repository, with a JSON body on stdin: no text ever passes through a shell.
+// Every call is `gh api` on the repository of origin, with a JSON body on stdin: no text ever passes through a shell.
 export function ghClient(ctx) {
   const call = async (path, extra = [], input) => {
-    const full = path ? `repos/{owner}/{repo}/${path}` : 'repos/{owner}/{repo}';
+    const repo = repoOf((file, args) => ctx.exec(file, args, { cwd: ctx.root }), 'origin');
+    if (!repo) throw refused(3, NO_REMOTE);
+    const full = path ? `repos/${repo}/${path}` : `repos/${repo}`;
     const result = await ctx.exec('gh', ['api', full, ...extra], { input, cwd: ctx.root });
     if (result.error || result.status !== 0) throw failure(result, path || 'the repository');
     if (!result.stdout.trim()) return null;

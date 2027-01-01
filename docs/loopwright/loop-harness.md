@@ -103,7 +103,7 @@ Ready PR, gate green, reviews addressed → merge
   Actions minutes. To turn it on, for each push to a PR that is not a draft:
 
   ```bash
-  gh variable set CLAUDE_REVIEW --body on
+  gh variable set CLAUDE_REVIEW --repo <owner>/<repo> --body on
   gh secret set CLAUDE_CODE_OAUTH_TOKEN
   ```
 

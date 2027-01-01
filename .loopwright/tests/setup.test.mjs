@@ -6,8 +6,8 @@ import { delimiter, join, resolve } from 'node:path';
 
 const SETUP = resolve(import.meta.dirname, '../../setup.sh');
 const GH = `#!/usr/bin/env bash
+echo "$*" >> "$OUT/gh-calls"
 case "$*" in
-  *nameWithOwner*) echo owner/repo ;;
   *defaultBranchRef*) echo main ;;
   "variable list"*) [ "\${REVIEW:-}" != refused ] || exit 1; echo "\${REVIEW:-}" ;;
   "secret list"*) echo "\${SECRET:-}" ;;
@@ -20,7 +20,7 @@ let out;
 
 function setup(config, extraEnv = {}) {
   if (config) writeFileSync(join(out, '.loopwright/config.json'), JSON.stringify(config));
-  const env = { ...process.env, OUT: out, PATH: [join(out, 'bin'), process.env.PATH].join(delimiter), ...extraEnv };
+  const env = { ...process.env, OUT: out, PATH: [join(out, 'bin'), process.env.PATH].join(delimiter), GH_REPO: 'up/stream', ...extraEnv };
   return spawnSync('bash', [SETUP], { cwd: out, env, encoding: 'utf8' });
 }
 
@@ -29,6 +29,8 @@ const requiredChecks = () => JSON.parse(readFileSync(join(out, 'protection'), 'u
 beforeEach(() => {
   out = mkdtempSync(join(tmpdir(), 'lw-setup-'));
   spawnSync('git', ['init', '-q', out]);
+  spawnSync('git', ['-C', out, 'remote', 'add', 'origin', 'git@github.com:owner/repo.git']);
+  spawnSync('git', ['-C', out, 'remote', 'add', 'upstream', 'git@github.com:up/stream.git']);
   mkdirSync(join(out, 'bin'));
   cpSync(resolve(import.meta.dirname, '../scripts'), join(out, '.loopwright/scripts'), { recursive: true });
   mkdirSync(join(out, '.githooks'));
@@ -66,7 +68,7 @@ describe('setup.sh', () => {
     const { status, stdout } = setup({});
     expect(status).toBe(0);
     expect(stdout).toMatch(/review off/);
-    expect(stdout).toContain('gh variable set CLAUDE_REVIEW --body on');
+    expect(stdout).toContain('gh variable set CLAUDE_REVIEW --repo owner/repo --body on');
     expect(stdout).not.toMatch(/MISSING/);
   });
 
@@ -89,6 +91,31 @@ describe('setup.sh', () => {
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toMatch(/protection MISSING/);
     expect(result.stdout).toMatch(/Done\./);
+    expect(existsSync(join(out, 'protection'))).toBe(false);
+  });
+});
+
+describe('setup.sh names the repository of origin', () => {
+  const calls = () => readFileSync(join(out, 'gh-calls'), 'utf8').trim().split('\n').filter((call) => !call.startsWith('auth status'));
+  const named = (call) => /--repo owner\/repo|repos\/owner\/repo\/|repo view owner\/repo/.test(call);
+
+  it.each([
+    ['the review-on path', { REVIEW: 'on' }],
+    ['the branch-protection path', {}],
+  ])('in every gh call on %s', (_, env) => {
+    const result = setup({}, env);
+    expect(result.status, result.stderr).toBe(0);
+    const all = calls();
+    expect(all.length).toBeGreaterThan(5);
+    expect(all.filter((call) => !named(call))).toEqual([]);
+    expect(all.filter((call) => call.includes('up/stream'))).toEqual([]);
+  });
+
+  it('stops and says how to add one when the clone has no origin', () => {
+    spawnSync('git', ['-C', out, 'remote', 'remove', 'origin']);
+    const result = setup({});
+    expect(result.status).toBe(1);
+    expect(result.stdout + result.stderr).toContain('git remote add origin');
     expect(existsSync(join(out, 'protection'))).toBe(false);
   });
 });

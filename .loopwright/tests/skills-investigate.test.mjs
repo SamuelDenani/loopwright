@@ -60,7 +60,7 @@ describe('the fix loop of /execute-issue', () => {
   });
 
   it('reads the default branch of the repo from the ledger, then from gh, and asks only with no remote', () => {
-    expect(section(2)).toMatch(/gh repo view --json defaultBranchRef/);
+    expect(section(2)).toMatch(/gh repo view <owner>\/<repo> --json defaultBranchRef/);
     expect(section(2)).toMatch(/no remote: ask the person/);
   });
 });

@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { TrackerError } from '../lib/errors.mjs';
 import { findAgentistics } from '../lib/agentistics.mjs';
+import { repoName, bareGhRepo, ghDefault } from '../lib/repo.mjs';
 import { readSettings, resolveSettings, sourceLabel } from '../lib/settings.mjs';
 
 export const summary = 'Say which tracker is in use, and which setting decided';
@@ -39,9 +40,27 @@ function remember(path, now) {
   return '';
 }
 
+// Line 2 and the lines that fix a bare `gh` that would not mean origin. No origin is exit 3: GitHub cannot be asked.
+function repositoryLines(ctx) {
+  let origin;
+  try {
+    origin = repoName(ctx);
+  } catch (error) {
+    throw new TrackerError(error.message, 3);
+  }
+  const fixes = [];
+  if (ctx.env.GH_REPO && ctx.env.GH_REPO !== origin) fixes.push('unset GH_REPO');
+  if (!ctx.env.GH_REPO || ctx.env.GH_REPO !== origin) {
+    if (ghDefault(ctx) !== origin) fixes.push(`gh repo set-default ${origin}`);
+  }
+  return { lines: [`repository: ${origin}`, ...fixes], refused: fixes.length > 0 };
+}
+
 export function run(argv, ctx) {
   const { provider, source } = resolveSettings({ ...readSettings(ctx), flag: parseFlag(argv) });
-  const line = `tracker: ${provider} (${sourceLabel(source, 'tracker')})`;
+  const { lines, refused } = repositoryLines(ctx);
+  const line = [`tracker: ${provider} (${sourceLabel(source, 'tracker')})`, ...lines].join('\n');
+  if (refused) return { code: 1, out: line };
   const mark = join(ctx.home, '.loopwright', 'tracker', 'hint-shown');
   if (source !== 'default' || existsSync(mark) || !findAgentistics(ctx)) return { code: 0, out: line };
   return { code: 0, out: `${line}\n\n${HINT}${remember(mark, ctx.now())}` };

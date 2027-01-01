@@ -27,13 +27,23 @@ function write(relativePath, payload) {
 }
 
 /** Stands in for git, gh and the two engine scripts, and records every call. */
-function fakeRun({ status = '', report = { verdict: 'pass' }, gateExit = 0, gh = [0] } = {}) {
+function fakeRun({
+  status = '',
+  report = { verdict: 'pass' },
+  gateExit = 0,
+  gh = [0],
+  remotes = { origin: 'https://github.com/o/r.git', upstream: 'https://github.com/x/y.git' },
+} = {}) {
   const ghExits = [...gh];
   const calls = [];
   const run = (command, args) => {
     const line = [command === process.execPath ? 'node' : command, ...args].join(' ');
     calls.push(line);
     if (line.startsWith('git rev-parse')) return { status: 0, stdout: `${HEAD}\n`, stderr: '' };
+    if (line.startsWith('git remote get-url')) {
+      const url = remotes[args[2]];
+      return url ? { status: 0, stdout: `${url}\n`, stderr: '' } : { status: 2, stdout: '', stderr: 'no such remote' };
+    }
     if (line.startsWith('git status')) return { status: 0, stdout: status, stderr: '' };
     if (line.includes('quality-gate.mjs')) {
       const counts = { blocking: gateExit, warning: 2 };
@@ -97,6 +107,26 @@ describe('localGate — on a push', () => {
     expect(calls[upload + 1]).toContain('state=success');
   });
 
+  it.each([
+    ['origin', 'o/r'],
+    ['upstream', 'x/y'],
+  ])('posts to the repository of the remote %s, on the first try and on the retry', (remote, repo) => {
+    const { run, published } = fakeRun({ gh: [1, 0] });
+    expect(localGate({ prePush: true, remote, stdin: pushOf(HEAD), run })).toBe(0);
+    expect(published()).toHaveLength(2);
+    for (const call of published()) {
+      expect(call).toContain(`repos/${repo}/statuses/${HEAD}`);
+      expect(call).not.toContain('{owner}');
+    }
+  });
+
+  it('lets the push through, naming the remote, when git cannot resolve it', () => {
+    const { run, published } = fakeRun({ remotes: {} });
+    expect(localGate({ prePush: true, remote: 'gone', stdin: pushOf(HEAD), run })).toBe(0);
+    expect(published()).toEqual([]);
+    expect(errors.join('\n')).toMatch(/not published[^\n]*gone/);
+  });
+
   it('lets the push through without a verdict, and says so, when it cannot publish', () => {
     const { run } = fakeRun({ gh: [1, 1] });
     expect(localGate({ prePush: true, stdin: pushOf(HEAD), run })).toBe(0);
@@ -138,6 +168,12 @@ describe('localGate — run by hand', () => {
     write('config.json', {});
     expect(localGate({ run: fakeRun().run })).toBe(0);
     expect(localGate({ run: fakeRun({ gateExit: 1, report: { verdict: 'block' } }).run })).toBe(1);
+  });
+
+  it('fails when the remote cannot be resolved, without calling gh', () => {
+    const { run, published } = fakeRun({ remotes: {} });
+    expect(localGate({ run })).toBe(2);
+    expect(published()).toEqual([]);
   });
 
   it('fails when the verdict could not be published, because that was the point', () => {
