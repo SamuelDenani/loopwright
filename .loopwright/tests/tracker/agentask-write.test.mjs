@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { boardCtx, makeRfc } from './board-ctx.mjs';
+import { boardCtx, makeRfc, rfcIndex, setTracker, writes, posts } from './board-ctx.mjs';
+import { repoRoutes } from './fake-repo.mjs';
 
 const read = (board, ...parts) => readFileSync(join(board.ctx.root, 'docs', 'rfcs', ...parts), 'utf8');
 
@@ -111,5 +112,72 @@ describe('write on the board, what it must not do to a card', () => {
     const path = await board.run('write', fresh.card.id, '--slug', '../x', '--body-file', board.file('# Plan\n\nAgain.'));
     expect(path.code).toBe(2);
     expect(readdirSync(join(board.ctx.root, 'docs', 'rfcs'))).toEqual(['my-rfc']);
+  });
+});
+
+describe('write with the issue mirror', () => {
+  const mirrored = (repo = repoRoutes()) => boardCtx({ tracker: 'integration: agentistics', repo });
+
+  it('A1: makes one issue labelled rfc, with the marker, the path and the title, and records its number', async () => {
+    const repo = repoRoutes();
+    const board = await mirrored(repo);
+    const rfc = await makeRfc(board);
+    expect(repo.issues).toHaveLength(1);
+    const [issue] = repo.issues;
+    expect([issue.title, issue.labels.map((l) => l.name)]).toEqual(['My RFC', ['rfc']]);
+    expect(issue.body).toContain('Approved text: docs/rfcs/my-rfc/rfc.md');
+    expect(issue.body.trimEnd().endsWith(`Mirror of agentask:${rfc}. The status is on the board.`)).toBe(true);
+    expect(rfcIndex(board)).toMatchObject({ issues: 'o/r', issue: String(issue.number) });
+    expect(writes(board)).toHaveLength(1);
+    expect(writes(board)[0]).toMatchObject({ method: 'POST' });
+  });
+
+  it('A1: the answer ends with the address of the issue', async () => {
+    const board = await mirrored();
+    const created = await board.run('create-rfc', '--title', 'My RFC', '--body-file', board.file('idea'));
+    const result = await board.run('write', created.out.split('\n')[0], '--body-file', board.file('# My RFC\n\nThe plan.'));
+    expect(result.out.split('\n').slice(0, 3)).toEqual(['docs/rfcs/my-rfc/original.md', 'docs/rfcs/my-rfc/rfc.md', 'docs/rfcs/my-rfc/index.json']);
+    expect(result.out.split('\n').pop()).toBe('https://github.com/o/r/issues/1');
+  });
+
+  it('A4: with issues off it refuses, naming the settings page, and writes nothing', async () => {
+    const board = await mirrored(repoRoutes({ issuesOn: false }));
+    const created = await board.run('create-rfc', '--title', 'My RFC', '--body-file', board.file('idea'));
+    const card = board.fake.book.cards[0].card;
+    const detail = card.detail;
+    const before = posts(board).length;
+    const result = await board.run('write', created.out.split('\n')[0], '--body-file', board.file('# My RFC\n\nThe plan.'));
+    expect([result.code, /github\.com\/o\/r\/settings/.test(result.out)]).toEqual([1, true]);
+    expect([posts(board).length, existsSync(join(board.ctx.root, 'docs', 'rfcs')), writes(board), card.detail]).toEqual([before, false, [], detail]);
+  });
+
+  it('A5: an RFC written with the board alone follows the settings when it is written again', async () => {
+    const repo = repoRoutes();
+    const board = await boardCtx({ tracker: 'provider: agentask', repo });
+    const rfc = await makeRfc(board);
+    expect(rfcIndex(board).issue).toBeUndefined();
+    setTracker(board, 'integration: agentistics');
+    await board.run('write', rfc, '--body-file', board.file('# My RFC\n\nThe approved plan.\n\nDetails.'));
+    expect([repo.issues.length, rfcIndex(board).issue]).toEqual([1, '1']);
+  });
+
+  it('a recorded issue is not made again, and settings that are off do not stop it being kept', async () => {
+    const repo = repoRoutes();
+    const board = await mirrored(repo);
+    const rfc = await makeRfc(board);
+    setTracker(board, 'provider: agentask');
+    const again = await board.run('write', rfc, '--body-file', board.file('# My RFC\n\nNewer.'));
+    expect([again.code, repo.issues.length, writes(board).length]).toEqual([0, 1, 1]);
+  });
+
+  it('A6: with the board alone nothing is written to GitHub and the index has no issue keys', async () => {
+    const board = await boardCtx({ tracker: 'provider: agentask', repo: repoRoutes() });
+    const rfc = await makeRfc(board);
+    const result = await board.run('write', rfc, '--body-file', board.file('# My RFC\n\nAgain.'));
+    expect(result).toEqual({ code: 0, out: 'docs/rfcs/my-rfc/original.md\ndocs/rfcs/my-rfc/rfc.md\ndocs/rfcs/my-rfc/index.json' });
+    expect(writes(board)).toEqual([]);
+    expect(Object.keys(rfcIndex(board))).toEqual(['card', 'title', 'landing', 'tasks'].filter((k) => k in rfcIndex(board)));
+    expect(rfcIndex(board)).not.toHaveProperty('issue');
+    expect(rfcIndex(board)).not.toHaveProperty('issues');
   });
 });
