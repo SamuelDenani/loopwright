@@ -15,7 +15,7 @@ describe('numbers are normalised', () => {
     });
     expect((await main(['finish', '#007', '--pr', '009'], ctx)).code).toBe(0);
     expect((await main(['trailer', '007', '--base', 'main'], ctx)).out).toBe('Closes #7');
-    expect(calls.map((call) => call.path)).toEqual(['pulls/9', 'issues/7', 'repo']);
+    expect(calls.map((call) => call.path)).toEqual(['issues/7', 'pulls/9', 'issues/7', 'repo']);
   });
 
   it.each([['show', '0'], ['show', '#000'], ['finish', '7', '--pr', '0'], ['finish', '7', '--pr', '000']])('%s %s is a usage error', async (...line) => {
@@ -51,7 +51,7 @@ describe('an answer that is not an object where one is needed', () => {
 
   it.each(LINES.flatMap(([route, line]) => [[route, 'empty', EMPTY, line], [route, 'null', ok(null), line], [route, 'a list', ok([]), line], [route, 'a string', ok('x'), line]]))(
     '%s answered with %s is exit 3, not a crash', async (route, _kind, answer, line) => {
-      const { ctx } = ghCtx({ [route]: answer, 'GET issues/comments/5': ok({ issue_url: 'https://api.github.com/repos/o/r/issues/7' }) });
+      const { ctx } = ghCtx({ 'GET issues/7': ok(issue(7)), [route]: answer, 'GET issues/comments/5': ok({ issue_url: 'https://api.github.com/repos/o/r/issues/7' }) });
       const out = await main(line.map((part) => (part === 'FILE' ? bodyFile(ctx, 'text') : part)), ctx);
       expect(out.code).toBe(3);
       expect(out.out).toMatch(/GitHub answered/);

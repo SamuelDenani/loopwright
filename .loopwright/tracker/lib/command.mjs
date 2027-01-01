@@ -1,16 +1,30 @@
 import { parseArgs } from 'node:util';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { TrackerError } from './errors.mjs';
 import { parseRef } from './refs.mjs';
 import { adapterFor } from './adapter.mjs';
 import { readSettings, resolveSettings } from './settings.mjs';
 import { runOnBoard } from './board-run.mjs';
+import { findByIssue } from './rfc-folder.mjs';
+import { mirrorRefusal } from './marker.mjs';
+import { repoName } from './repo.mjs';
 
 const camel = (name) => name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
 
 function usageLine(name, positionals, options) {
   const flags = Object.entries(options).map(([key, option]) => (option.required ? `--${key} <${key}>` : `[--${key} <${key}>]`));
   return ['Usage: tracker', name, ...positionals.map((positional) => `<${positional}>`), ...flags].join(' ');
+}
+
+// A number that the RFC folder records is a mirror of a board ref, so it is refused before anything can reach GitHub.
+function refuseMirror(ctx, number) {
+  if (!existsSync(join(ctx.root, 'docs', 'rfcs'))) return;
+  const repo = repoName(ctx);
+  const hit = findByIssue(ctx.root, number, repo);
+  if (!hit) return;
+  if (hit.issues === null || hit.issues === repo) throw mirrorRefusal(number, hit.ref);
+  throw new TrackerError(`#${number} is recorded for ${hit.ref} in ${hit.issues}, but this checkout's origin is ${repo}, so the number means something else here. Use ${hit.ref}.`, 1);
 }
 
 function readBody(path, problem) {
@@ -58,6 +72,7 @@ export function defineCommand({ name, summary, positionals = [], options = {}, c
     } catch (error) {
       throw error.code === 2 && byRef ? problem(error.message) : error;
     }
+    if (byRef && target.tracker === 'github') refuseMirror(ctx, target.ref);
     const found = check(values, target.tracker);
     if (found) throw problem(found);
     if ('body-file' in options) values.body = readBody(values['body-file'], problem);
