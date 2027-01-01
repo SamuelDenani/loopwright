@@ -12,12 +12,16 @@ const LIST_MS = 15_000;
 const DEFAULT_SECONDS = 540;
 const KEEP_WAITING = ['working', 'unknown'];
 
-/** `{ rfc, seconds }`, or undefined for arguments that are not those of the command. */
+/** `{ rfc, seconds, told }`, or undefined for arguments that are not those of the command. `told`: the dispatches whose worker waits for a person who was told. */
 function parse(argv) {
-  const args = parseWorker(argv, { timeout: { type: 'string' } });
+  const args = parseWorker(argv, { timeout: { type: 'string' }, told: { type: 'string', multiple: true } });
   const seconds = args?.values.timeout ?? String(DEFAULT_SECONDS);
-  return args && args.id === undefined && /^\d+$/.test(seconds) ? { rfc: args.rfc, seconds: Number(seconds) } : undefined;
+  const told = args?.values.told ?? [];
+  return args && args.id === undefined && /^\d+$/.test(seconds) && told.every((id) => /^d\d+$/.test(id)) ? { rfc: args.rfc, seconds: Number(seconds), told: new Set(told) } : undefined;
 }
+
+/** A worker that waits for the person is a reason to come back, once: not again when the person was told of it. */
+const comesBack = ({ dispatch, state }, told) => !KEEP_WAITING.includes(state) && !(state === 'needs-person' && told.has(dispatch));
 
 export async function wait(argv, ctx) {
   const args = parse(argv);
@@ -35,7 +39,7 @@ export async function wait(argv, ctx) {
     if (now - listedAt >= LIST_MS) [list, listedAt] = [sessions(ctx), now];
     const rows = lookAt(readLedger(found.file).state, { rfc: args.rfc, root: ctx.root }, list, now);
     if (rows.length === 0) return { code: 0, out: `No worker is open for RFC ${args.rfc}.` };
-    if (now >= deadline || rows.some(({ state }) => !KEEP_WAITING.includes(state))) return { code: 0, out: rows.map(lineOf).join('\n') };
+    if (now >= deadline || rows.some((row) => comesBack(row, args.told))) return { code: 0, out: rows.map(lineOf).join('\n') };
     await sleep(Math.min(FILES_MS, deadline - now));
   }
 }

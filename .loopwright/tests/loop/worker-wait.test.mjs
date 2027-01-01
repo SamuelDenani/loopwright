@@ -86,6 +86,6 @@ describe('loop worker wait (2)', () => {
   it.each([[['--timeout']], [['--timeout', 'soon']], [['--timeout', '-1']], [['--rfc', '12', 'd1']]])('is a usage error for %j', async (extra) => {
     const shop = await openedShop();
     const argv = extra[0] === '--rfc' ? ['wait', ...extra] : ['wait', '--rfc', '12', ...extra];
-    expect(await asLeader(shop, argv)).toEqual({ code: 2, out: 'Usage: loop worker wait --rfc <N> [--timeout <seconds>]' });
+    expect(await asLeader(shop, argv)).toEqual({ code: 2, out: 'Usage: loop worker wait --rfc <N> [--timeout <seconds>] [--told <dispatch>]' });
   });
 });
