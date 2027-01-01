@@ -4,7 +4,7 @@ import { defaultBranch } from '../lib/pulls.mjs';
 import { repoName } from '../lib/repo.mjs';
 import { addTask as writeTask, findByCard, readText, setLanding, setMirror } from '../lib/rfc-folder.mjs';
 import { summaryOf } from './agentask-write.mjs';
-import { mirrorIssue, ready } from './mirror.mjs';
+import { mirrorIssue, ready, record } from './mirror.mjs';
 
 const textOf = (slug, file) => `Approved text: docs/rfcs/${slug}/${file}`;
 
@@ -70,10 +70,10 @@ export async function addTask(env, ref, { title: given, body, blockedBy, labels 
   const tasks = findByCard(ctx.root, ref).index.tasks.map((task) => task.ref);
   await board.editPiece(ref, landing, { blockedBy: [...new Set([...held, ...tasks])] });
   if (!mirrors) return `${id}\n${url}/tasks/${ref}`;
+  const note = { written: `The piece ${id} and docs/rfcs/${folder.slug}/${file} are written`, again: `tracker add-task ${ref} --title "${title}" --body-file <file>` };
   const made = await mirrorIssue(env, {
-    label: 'task', labels, title, summary: summaryOf(body), path: `docs/rfcs/${folder.slug}/${file}`, ref: id, since: card.createdAt, parent: folder.index.issue,
-    written: `The piece ${id} and docs/rfcs/${folder.slug}/${file} are written`, again: `tracker add-task ${ref} --title "${title}" --body-file <file>`,
+    label: 'task', labels, title, summary: summaryOf(body), path: `docs/rfcs/${folder.slug}/${file}`, ref: id, since: card.createdAt, parent: folder.index.issue, ...note,
   });
-  setMirror(ctx.root, folder.slug, id, { issues: folder.index.issues ?? repoName(ctx), issue: made.number });
+  record(made, note, () => setMirror(ctx.root, folder.slug, id, { issues: folder.index.issues ?? repoName(ctx), issue: made.number }));
   return `${id}\n${url}/tasks/${ref}\n${made.url}`;
 }

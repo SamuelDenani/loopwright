@@ -39,7 +39,16 @@ export async function mirrorIssue(env, { label, labels = [], title, summary, pat
     }
     return { number: String(issue.number), url: issue.html_url };
   } catch (error) {
-    const state = issue ? `the issue #${issue.number} is already there but is not linked under #${parent}` : 'the issue was not made';
+    const state = issue ? `the issue #${issue.number} is already there but is not linked under #${parent}` : 'the issue may or may not have been made (running it again adopts it by its marker if it was)';
     throw new TrackerError(`${written}, but ${state} (${error.message}). Run \`${again}\` to go on.`, 3);
+  }
+}
+
+// The last write, the number in index.json: a disk that refuses it is exit 3 too, and the issue is already made.
+export function record(made, { written, again }, act) {
+  try {
+    act();
+  } catch (error) {
+    throw new TrackerError(`${written}, and the issue ${made.url} is made, but index.json could not record it (${error.message}). Run \`${again}\` to go on.`, 3);
   }
 }

@@ -1,8 +1,14 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { boardCtx, rfcIndex, pieces } from './board-ctx.mjs';
 import { repoRoutes } from './fake-repo.mjs';
+
+const disk = vi.hoisted(() => ({ full: false }));
+vi.mock('../../tracker/lib/rfc-folder.mjs', async (original) => {
+  const real = await original();
+  return { ...real, setMirror: (...args) => { if (disk.full) throw new Error('ENOSPC: no space left'); return real.setMirror(...args); } };
+});
 
 const TITLES = ['First step', 'Second step'];
 
@@ -96,7 +102,7 @@ describe('A7: GitHub failing while the issue is made', () => {
     const failed = await write();
     expect(failed.code).toBe(3);
     expect(failed.out).toContain(`The card ${card} and docs/rfcs/my-rfc/ are written`);
-    expect(failed.out).toContain('the issue was not made');
+    expect(failed.out).toContain('may or may not have been made');
     expect(failed.out).toContain(`tracker write ${card}`);
     expect(repo.issues).toHaveLength(0);
     expect((await write()).code).toBe(0);
@@ -129,5 +135,26 @@ describe('A7: GitHub failing while the issue is made', () => {
     expect([repo.issues.length, repo.links.length]).toEqual([2, 0]);
     expect((await task()).code).toBe(0);
     expect([repo.issues.length, repo.links.length]).toEqual([2, 1]);
+  });
+
+  it('an index.json that cannot be written: exit 3, the issue is made, the command to run again; the rerun records it', async () => {
+    const { repo, board, card, write, task } = await start();
+    disk.full = true;
+    const failed = await write();
+    disk.full = false;
+    expect(failed.code).toBe(3);
+    expect(failed.out).toContain('ENOSPC');
+    expect(failed.out).toContain(`tracker write ${card}`);
+    expect(repo.issues).toHaveLength(1);
+    expect((await write()).code).toBe(0);
+    expect(repo.issues).toHaveLength(1);
+    expect(rfcIndex(board).issue).toBe('1');
+    disk.full = true;
+    const lost = await task();
+    disk.full = false;
+    expect([lost.code, repo.issues.length]).toEqual([3, 2]);
+    expect(lost.out).toContain(`tracker add-task ${card} --title "First step"`);
+    expect((await task()).code).toBe(0);
+    expect([repo.issues.length, rfcIndex(board).tasks[0].issue]).toEqual([2, '2']);
   });
 });

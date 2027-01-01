@@ -3,7 +3,7 @@ import { BoardRefusal, checkVersion, safe } from '../lib/board.mjs';
 import { TrackerError } from '../lib/errors.mjs';
 import { repoName } from '../lib/repo.mjs';
 import { findByCard, findByPiece, missing, setMirror, writeRfc } from '../lib/rfc-folder.mjs';
-import { mirrorIssue, ready } from './mirror.mjs';
+import { mirrorIssue, ready, record } from './mirror.mjs';
 
 // The one name this adapter writes comments under, and the only one it will edit.
 export const AUTHOR = 'loopwright';
@@ -72,10 +72,9 @@ export async function write(env, ref, { body, slug }) {
   await board.editCard(ref, { detail: [summaryOf(body), `Approved text: ${dir}/rfc.md`].filter(Boolean).join('\n\n'), labels });
   const files = [`${dir}/original.md`, `${dir}/rfc.md`, `${dir}/index.json`];
   if (!mirrors || (folder?.index.issue && folder.index.issues?.toLowerCase() === repoName(ctx).toLowerCase())) return files.join('\n');
-  const made = await mirrorIssue(env, { label: 'rfc', title: bare, summary: summaryOf(body), path: `${dir}/rfc.md`, ref: card.id, since: card.createdAt,
-    written: `The card ${card.id} and ${dir}/ are written`, again: `tracker write ${card.id} --body-file <file>`,
-  });
-  setMirror(ctx.root, name, null, { issues: repoName(ctx), issue: made.number });
+  const note = { written: `The card ${card.id} and ${dir}/ are written`, again: `tracker write ${card.id} --body-file <file>` };
+  const made = await mirrorIssue(env, { label: 'rfc', title: bare, summary: summaryOf(body), path: `${dir}/rfc.md`, ref: card.id, since: card.createdAt, ...note });
+  record(made, note, () => setMirror(ctx.root, name, null, { issues: repoName(ctx), issue: made.number }));
   return [...files, made.url].join('\n');
 }
 
