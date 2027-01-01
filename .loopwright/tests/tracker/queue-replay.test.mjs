@@ -96,6 +96,7 @@ describe('an entry that the board refuses (A3)', () => {
     await finish(board, tasks[1]);
     await comment(board, tasks[0], 'after');
     await board.fake.restart();
+    board.fake.book.statuses.push({ id: 'abandoned', label: 'abandoned' });
     piece(board, tasks[1]).status = 'abandoned';
     const result = await board.run('start', tasks[0]);
     expect(result.code).toBe(0);

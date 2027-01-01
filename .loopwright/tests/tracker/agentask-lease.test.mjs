@@ -51,6 +51,7 @@ describe('start that is not for a free task', () => {
 
   it.each(['done', 'abandoned', 'a_custom_one'])('refuses a piece that is %s and writes nothing', async (status) => {
     const board = await boardCtx();
+    board.fake.book.statuses.push({ id: 'abandoned', label: 'abandoned' });
     const { tasks } = await rfcWithTasks(board, 'One');
     piece(board, tasks[0]).status = status;
     const before = posts(board).length;
@@ -60,6 +61,7 @@ describe('start that is not for a free task', () => {
 
   it.each(['done', 'abandoned'])('refuses a piece of a card that is %s, before the lease', async (status) => {
     const board = await boardCtx();
+    board.fake.book.statuses.push({ id: 'abandoned', label: 'abandoned' });
     const { tasks } = await rfcWithTasks(board, 'One');
     board.fake.book.cards[0].card.status = status;
     const before = posts(board).length;
