@@ -10,6 +10,7 @@ import { release, renew, start } from './agentask-lease.mjs';
 import { block, pr, resolveBlock, resolvePr } from './agentask-pr.mjs';
 import { showCard, showPiece } from './agentask-read.mjs';
 import { ready } from './mirror.mjs';
+import { link } from './upstream.mjs';
 import { addTask } from './agentask-tasks.mjs';
 import { comment, createRfc, resolveComment, write } from './agentask-write.mjs';
 
@@ -62,6 +63,7 @@ export function agentaskAdapter(ctx) {
     write: (ref, options) => write(env, ref, options),
     addTask: (ref, options) => addTask(env, ref, options),
     trailer: async (ref) => `Loopwright-Task: agentask:${ref}`,
+    link: async (ref, input) => link(ctx, ref, input),
     start: (ref) => start(env, ref),
     renew: (ref) => renew(env, ref),
     release: (ref) => release(env, ref),

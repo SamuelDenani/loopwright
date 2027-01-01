@@ -38,6 +38,7 @@ async function follow() {
   const pull = { merged: true, base: 'main' };
   const board = await boardCtx({ gh: {
     'GET pulls/7': () => ok({ number: 7, merged: pull.merged, base: { ref: pull.base }, html_url: 'https://github.com/o/r/pull/7', body: trailer }),
+    'GET repos/up/proj/issues/7': ok(issue(7)),
     [`GET ${LIST}1`]: () => ok([prOf(7, { merged: true, body: trailer })]),
   } });
   board.fake.addSession('sess-1');

@@ -4,6 +4,7 @@ import { number } from '../lib/refs.mjs';
 import { readPull, defaultBranch } from '../lib/pulls.mjs';
 import { getIssue, showIssue } from './github-read.mjs';
 import { reconcile } from './github-reconcile.mjs';
+import { plainIssue } from './upstream.mjs';
 
 const ORIGINAL = '## Original deliberation (pre-refinement)';
 const NOTHING = 'nothing to do on GitHub issues';
@@ -89,6 +90,7 @@ export function githubAdapter(ctx) {
     comment: read((ref, options) => comment(gh, ref, options)),
     block: read((ref, { reason }) => comment(gh, ref, { body: `Blocked: ${reason}` })),
     trailer: read(async (ref, { base }) => `${base === await defaultBranch(ctx) ? 'Closes' : 'Part of'} #${ref}`),
+    link: read(async (ref) => { throw plainIssue(ref); }),
     finish: (ref, options) => finish(gh, ctx, ref, options),
     reconcile: (ref) => reconcile(gh, ctx, ref, (task, options) => finish(gh, ctx, task, options)),
     start: read(nothing), renew: read(nothing), release: read(nothing), pr: read(nothing),

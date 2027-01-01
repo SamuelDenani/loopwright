@@ -1,4 +1,6 @@
 import { TrackerError } from '../lib/errors.mjs';
+import { repoName } from '../lib/repo.mjs';
+import { findByCard, findByPiece, missing, setMirror } from '../lib/rfc-folder.mjs';
 
 export const UPSTREAM = /^([\w.-]+\/[\w.-]+)#([1-9]\d*)$/;
 
@@ -26,4 +28,21 @@ export async function readUpstream(ctx, spec) {
   }
   if (body.pull_request) throw new TrackerError(`${spec} is a pull request, not an issue. Link the issue it closes instead. Nothing was recorded.`, 1);
   return { title: body.title };
+}
+
+/** The exit 1 for a plain GitHub issue: it has no RFC folder to record a link in. */
+export const plainIssue = (ref) => new TrackerError(`#${ref} is a plain GitHub issue: a plain GitHub issue has no RFC folder to record an upstream link in. Use the reference of a card or task from the board. Nothing was recorded.`, 1);
+
+// Order: origin refused, folder found, issue read, and only then recorded, so a refusal records nothing.
+export async function link(ctx, ref, { issue }) {
+  const [, repo] = UPSTREAM.exec(issue);
+  if (repo.toLowerCase() === repoName(ctx).toLowerCase()) {
+    throw new TrackerError(`${issue} is in origin (${repoName(ctx)}), not upstream. Link an issue of the other repository. Nothing was recorded.`, 1);
+  }
+  const card = findByCard(ctx.root, ref);
+  const found = card ?? findByPiece(ctx.root, ref);
+  if (!found) throw missing(ref);
+  const { title } = await readUpstream(ctx, issue);
+  setMirror(ctx.root, found.slug, card ? null : ref, { upstream: issue });
+  return `linked ${ref} to ${issue}: ${title}`;
 }
