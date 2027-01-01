@@ -3,14 +3,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readReturn } from '../ledger/answer.mjs';
 import { dispatchOf, isOpen } from '../ledger/keys.mjs';
-import { failed, parseJson, shown } from './check.mjs';
+import { askSessions, failed, parseJson, shown } from './check.mjs';
 import { nextStep, workerState } from './state.mjs';
 
-const TIMEOUT_MS = 20_000;
-
 /** `{ read, rows }`: the list of sessions of Agentistics, and whether it could be read at all. */
-export function sessions({ exec, env, root }) {
-  const result = exec('agentop', ['session', 'list', '--json'], { env, cwd: root, timeout: TIMEOUT_MS });
+export function sessions(ctx) {
+  const result = askSessions(ctx);
   const list = failed(result) ? undefined : parseJson(result.stdout);
   const read = Array.isArray(list?.sessions) && !list.unavailable;
   return { read, rows: read ? list.sessions : [] };

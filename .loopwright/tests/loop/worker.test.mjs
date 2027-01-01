@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { answer, fakeAgentop, noAgentop, sessionList, HEALTHY } from '../support/fake-agentop.mjs';
+import { sessionOf } from '../../loop/lib/worker/open-start.mjs';
+import { sessions } from '../../loop/lib/worker/sessions.mjs';
+import { exec } from '../../tracker/lib/context.mjs';
+import { answer, fakeAgentop, noAgentop, sessionList, HEALTHY, PIPE_TAKES } from '../support/fake-agentop.mjs';
 import { callLoop, makeRepo, writeFiles } from './support.mjs';
 
 const USER = 'workers:\n  provider: agentistics\n';
@@ -71,6 +74,17 @@ describe('loop worker check, when Agentistics can be used', () => {
   it('prints only the number of a version with a pre-release after it', async () => {
     const answers = { ...HEALTHY, '--version': answer('agentop v2.276.0-beta.1\nupdate available\n') };
     expect((await setup({ user: USER, machine: fakeAgentop(answers, MANAGED) }).check()).out).toBe('workers: agentistics (user setting), Agentistics 2.276.0-beta.1');
+  });
+
+  it('reads a list that is longer than what agentop gets through a pipe', async () => {
+    const rows = Array.from({ length: 400 }, (_, n) => ({ id: `s-${n}`, label: 'x'.repeat(300) }));
+    const long = sessionList({ sessions: rows });
+    expect(long.stdout.length).toBeGreaterThan(PIPE_TAKES);
+    const machine = fakeAgentop({ ...HEALTHY, 'session list --json': long }, MANAGED);
+    expect(await setup({ user: USER, machine }).check()).toEqual({ code: 0, out: 'workers: agentistics (user setting), Agentistics 2.275.0' });
+    const ctx = { exec, env: machine.env, root: makeRepo({}) };
+    expect(sessions(ctx)).toMatchObject({ read: true, rows: { length: 400 } });
+    expect(sessionOf(ctx, { id: 'd1', cwd: '/nowhere' })).toEqual({ none: true });
   });
 
   it('is on for the flag alone too', async () => {
