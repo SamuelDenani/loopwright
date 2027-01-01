@@ -107,7 +107,9 @@ describe('the Agentistics hint', () => {
     expect(first.out).toContain('tracker:\n  integration: agentistics');
     expect(first.out).toContain('issues: false');
     expect(first.out).not.toContain('provider: agentask');
-    expect(first.out).toContain('workers:\n  provider: agentistics');
+    expect(first.out).not.toContain('provider: agentistics');
+    expect(first.out).toContain('Sessions that Agentistics opens use workers by themselves');
+    expect(first.out).toContain('workers:\n  provider: subagent');
     expect(existsSync(MARK(ctx))).toBe(true);
     expect((await which(ctx)).out).toBe('tracker: github (base default)\nrepository: o/r');
   });

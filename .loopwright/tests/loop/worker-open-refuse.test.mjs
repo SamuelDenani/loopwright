@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { beforeAll, describe, it, expect } from 'vitest';
-import { noAgentop } from '../support/fake-agentop.mjs';
+import { answer, fakeAgentop, HEALTHY, noAgentop } from '../support/fake-agentop.mjs';
 import { SLOW, ledger, taskOf, warm } from './ledger-support.mjs';
 import { git } from './support.mjs';
 import { forget, open, settingsOf, starts, workerEvents, workerShop } from './worker-open-support.mjs';
@@ -19,10 +19,17 @@ const link = (shop, name) => {
   symlinkSync(join(shop.wt, `${name}-real`), join(shop.wt, name));
 };
 
+const AUTO = [
+  ['its version is out of range', { '--version': answer('agentop v2.268.0\n') }, '2.268.0'],
+  ['the list fails', { 'session list --json': answer('', 1, 'backend blocked') }, 'backend blocked'],
+];
+
 // Each step that can fail before the start: what to break, how to open, and what the refusal says.
 const BEFORE_THE_START = [
-  ['the setting says subagent', () => {}, { args: [] }, 'subagent'],
+  ['the setting says subagent', () => {}, { args: [], env: fakeAgentop({}, {}).env }, 'subagent'],
   ['agentop is not on the machine', () => {}, { env: noAgentop(MANAGED).env }, 'agentop is not on the PATH'],
+  ...AUTO.map(([name, answers, said]) => [`opened by Agentistics, no flag: ${name}`, () => {}, { args: [], env: fakeAgentop({ ...HEALTHY, ...answers }, MANAGED).env }, said, true]),
+  ['opened by Agentistics, no flag: agentop is not on the machine', () => {}, { args: [], env: noAgentop(MANAGED).env }, 'not on the PATH', true],
   ['the dispatch is not on the ledger', () => {}, { id: 'd9' }, 'there is no dispatch d9'],
   ['the task has no approval of its text now', (shop) => ledger(shop.root, 'tasks', { base: 'main', tasks: [taskOf(61, { title: 'Changed' })] }), {}, 'changed after it was approved'],
   ['it runs in the main checkout', () => {}, { root: 'main' }, 'linked worktree'],
@@ -48,7 +55,7 @@ const BEFORE_THE_START = [
 ];
 
 describe('a refusal before the start (A2)', () => {
-  it.each(BEFORE_THE_START)('%s: no session, nothing written by this call, no worker line', async (_name, breakIt, { id = 'd1', args, root, env, reviewed } = {}, said) => {
+  it.each(BEFORE_THE_START)('%s: no session, nothing written by this call, no worker line', async (_name, breakIt, { id = 'd1', args, root, env, reviewed } = {}, said, why) => {
     const shop = await workerShop({ reviewers: reviewed ? 1 : 0 });
     await breakIt(shop);
     const had = existsSync(settingsOf(shop));
@@ -57,6 +64,7 @@ describe('a refusal before the start (A2)', () => {
     expect(code).toBe(1);
     expect(out).toMatch(/^REFUSED worker-(open|check): /);
     expect(out).toContain(said);
+    if (why) for (const part of ['Agentistics opened this session', '--workers subagent', '~/.loopwright/config.yml']) expect(out).toContain(part);
     expect(starts(shop)).toEqual([]);
     expect(workerEvents(shop)).toEqual([]);
     expect(existsSync(join(shop.wt, '.loopwright/run'))).toBe(hadRun);
@@ -114,5 +122,33 @@ describe('a worktree that has a worker already', () => {
     expect(out).toContain('d1 is open in this worktree');
     expect(starts(shop)).toHaveLength(1);
     expect(workerEvents(shop).filter(({ dispatch }) => dispatch === 'd2')).toEqual([]);
+  });
+});
+
+describe('a session that is a worker', () => {
+  const asWorker = async () => {
+    const shop = await workerShop({ steps: 2 });
+    expect((await open(shop, 'd1')).code).toBe(0);
+    const session = workerEvents(shop).find(({ state }) => state === 'opened').session;
+    return { shop, env: { ...shop.env, AGENTOP_MANAGED_ID: session } };
+  };
+
+  it.each([[[]], [['--workers', 'agentistics']], [['--workers', 'subagent']]])('refuses %j, saying whose session it is, and starts nothing', async (args) => {
+    const { shop, env } = await asWorker();
+    const { code, out } = await open(shop, 'd2', { args, env });
+    expect(code).toBe(1);
+    expect(out).toMatch(/^REFUSED worker-open: /);
+    expect(out).toContain('session of worker d1');
+    expect(out).toContain('a worker opens no other');
+    expect(out).not.toContain('opened as a subagent');
+    expect(starts(shop)).toHaveLength(1);
+    expect(workerEvents(shop).filter(({ dispatch }) => dispatch === 'd2')).toEqual([]);
+  });
+
+  it('does not refuse a managed session that is not on the ledger', async () => {
+    const shop = await workerShop({ steps: 2 });
+    const { code, out } = await open(shop, 'd2', { env: { ...shop.env, AGENTOP_MANAGED_ID: 'somebody-else' } });
+    expect(out).toContain('d2 opened');
+    expect(code).toBe(0);
   });
 });

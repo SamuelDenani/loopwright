@@ -384,8 +384,10 @@ does not exist.
 
 ### `loop worker`
 
-Who opens the specialists: subagents, which is the default, or sessions of
-Agentistics. `check` says which one is set, and why, and whether this machine can
+Who opens the specialists: subagents, or sessions of Agentistics. The order is
+the flag, then the user file, then a session that Agentistics opened, then subagents. Detection is
+`AGENTOP_MANAGED_ID`, which such a session sets, so it defaults to sessions.
+`check` says which one is set, and why, and whether this machine can
 do it. It opens nothing. Flag: `--workers <subagent|agentistics>`, which beats
 the setting.
 `open <dispatch> --rfc <N>` opens one dispatch of the ledger as one session of
@@ -470,7 +472,7 @@ still listed after a good `close` is normal. A session whose row is `exited` or
 `closed`, or is gone from a list that was read, counts as retired and is not asked
 again. When agentop does not accept the request it exits 1, the settings file is gone
 all the same, and the same command is run again. The run folder stays.
-[workers.md](workers.md) says how to turn it on and what a person sees.
+[workers.md](workers.md) says how to turn it off and what a person sees.
 `guard` is the hook of a worker: it reads one call of a tool as JSON on stdin and
 refuses what a worker may not do (starting agents or sessions, writing to the
 board or the ledger). Of `loop worker` it lets `return`, `status` and `check` pass;

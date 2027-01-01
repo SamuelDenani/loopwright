@@ -7,8 +7,8 @@ execution half. The opinions both halves serve are stated in
 below runs: `docs/loopwright/onboarding.md` says how, and has the reference of
 every `loop` command. RFCs and tasks live in GitHub issues unless you choose
 the Agentistics board: `docs/loopwright/tracker.md` says how, and what lives
-where. The specialists open as subagents, or, if you turn it on, as visible
-sessions of Agentistics: `docs/loopwright/workers.md`.
+where. The specialists open as visible sessions of Agentistics when the session
+was opened by Agentistics, and as subagents otherwise: `docs/loopwright/workers.md`.
 
 ## Flow
 

@@ -23,6 +23,11 @@ describe('loop worker open, a coder (A1)', () => {
     expect(starts(shop).flat().filter((arg) => ['--force', '--shared-cwd', '--mode', '--wait'].includes(arg))).toEqual([]);
   });
 
+  it('with no flag and no user file, a session that Agentistics opened opens the dispatch', async () => {
+    const shop = await workerShop();
+    expect(await open(shop, 'd1', { args: [] })).toEqual({ code: 0, out: 'd1 opened as session fake-1' });
+    expect(starts(shop)).toHaveLength(1);
+  });
 });
 
 describe('what loop worker open writes and says', () => {

@@ -108,3 +108,13 @@ describe('the upgrade steps', () => {
     }
   });
 });
+
+describe('the section of loop worker', () => {
+  const section = doc.split('### `loop worker`')[1].split('\n## ')[0].replace(/\s+/g, ' ');
+
+  it('no longer says that subagents are the default, names the order and the detection', () => {
+    expect(section).not.toMatch(/which is the default/);
+    expect(section).toContain('AGENTOP_MANAGED_ID');
+    expect(section).toMatch(/flag, then the user file, then a session that Agentistics opened, then subagents/);
+  });
+});

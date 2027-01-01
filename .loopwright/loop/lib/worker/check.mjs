@@ -8,6 +8,7 @@ import { CHECK_USAGE } from './usage.mjs';
 
 
 const WAY_ON = 'To open the specialists as subagents instead, run with `--workers subagent`.';
+const WHY_TRIED = 'Workers were tried because Agentistics opened this session; to turn that off for good, set workers.provider: subagent in ~/.loopwright/config.yml.';
 const TIMEOUT_MS = 20_000;
 // The offline flag of `agentop --version`: with it the version check asks no network.
 const OFFLINE = { AGENTISTICS_NO_UPDATE_CHECK: '1' };
@@ -67,9 +68,9 @@ function problemOf(ctx) {
 export function check(argv, ctx) {
   const { flag, usage } = parseFlag(argv);
   if (usage) return { code: 2, out: usage };
-  const { provider, source } = resolveWorkers({ ...readSettings(ctx), flag });
+  const { provider, source } = resolveWorkers({ ...readSettings(ctx), flag, managed: ctx.env.AGENTOP_MANAGED_ID });
   const line = `workers: ${provider} (${sourceLabel(source, 'workers')})`;
   if (provider === 'subagent') return { code: 0, out: line };
   const { problem, number } = problemOf(ctx);
-  return problem ? refused([{ rule: 'worker-check', what: `${problem} ${WAY_ON}` }]) : { code: 0, out: `${line}, Agentistics ${number}` };
+  return problem ? refused([{ rule: 'worker-check', what: [problem, WAY_ON, source === 'session' && WHY_TRIED].filter(Boolean).join(' ') }]) : { code: 0, out: `${line}, Agentistics ${number}` };
 }

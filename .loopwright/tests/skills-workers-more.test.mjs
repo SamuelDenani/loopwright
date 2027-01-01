@@ -10,8 +10,10 @@ const rule = (n) => read(BABYSIT).split(/^\d\. \*\*/m)[n].replace(/\s+/g, ' ');
 
 describe('resuming with workers', () => {
   it('looks at `worker status` first and does what each line says: opening or waiting is opened again, live is waited for, never made again, returned is closed', () => {
-    expect(part).toMatch(/Resuming: `node \.loopwright\/loop\/cli\.mjs worker status --rfc <RFC>` first, and do what each line says\./);
-    expect(part).toMatch(/A dispatch that is `opening` or `waiting` is opened again, and one that is live is waited for, never made again \(`--reason` is refused while it is live\); one that `returned` is closed/);
+    expect(part).toMatch(/When resuming, run `node \.loopwright\/loop\/cli\.mjs worker status --rfc <RFC>` first, whoever opens: a worker may be live from an earlier session\. Do what each line says\. `opening` or `waiting` is opened again, live is waited for, never made again \(`--reason` is refused while it is live\), `returned` is closed/);
+    expect(part.indexOf('When resuming')).toBeGreaterThan(-1);
+    expect(part.indexOf('When resuming')).toBeLessThan(part.indexOf('- **Subagent**'));
+    expect(part.indexOf('When resuming')).toBeLessThan(part.indexOf('- **Worker**'));
   });
 
   it('shows the flag of `worker check` in the code block of section 0', () => {
