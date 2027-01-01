@@ -528,10 +528,13 @@ the loop now refuses to dispatch a task before a person's approval of it is
 recorded, and the skills of v0.5.0 do not know how to record one. These steps
 remove what shipped with v0.5.0 and changed since. An install that has
 `docs/loopwright/onboarding.md` came from v0.5.0; one that does not is older, and
-its steps are in the next section.
+its steps are in the next section. If you ran the installer over v0.4.0 and never
+removed its files, take the steps of the next section, and remove
+`docs/loopwright/onboarding.md` with them.
 
 **First, commit what you changed.** The steps delete files, and git history is
-then the only copy of what you wrote in them.
+then the only copy of what you wrote in them. Read a rule that you wrote in an agent
+before you let it go.
 
 ```bash
 git status --short   # nothing here? then there is nothing to commit
