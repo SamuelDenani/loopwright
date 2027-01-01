@@ -11,7 +11,7 @@ export function status(argv, ctx) {
   if (!args || args.id !== undefined) return { code: 2, out: STATUS_USAGE };
   const found = place(ctx, args.rfc);
   if (found.problems) return refused(found.problems);
-  const rows = lookAt(readLedger(found.file).state, args.rfc, sessions(ctx), ctx.now.getTime());
+  const rows = lookAt(readLedger(found.file).state, { rfc: args.rfc, root: ctx.root }, sessions(ctx), ctx.now.getTime());
   if (argv.includes('--json')) return { code: 0, out: JSON.stringify(rows) };
   return { code: 0, out: rows.length === 0 ? `No worker is open for RFC ${args.rfc}.` : rows.map(lineOf).join('\n') };
 }

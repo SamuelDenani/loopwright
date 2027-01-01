@@ -36,13 +36,13 @@ export const stateOf = (state, id, list, now) => {
 };
 
 /** One entry for each worker that was opened and has not come back, ended or been closed: `{ dispatch, state, session, next }`. */
-export function lookAt(state, rfc, list, now) {
+export function lookAt(state, { rfc, root }, list, now) {
   return Object.entries(state.workers)
     .filter(([id, worker]) => ['opened', 'asked'].includes(worker.state) && dispatchOf(state, id) && isOpen(dispatchOf(state, id)))
     .map(([id, worker]) => {
       const found = stateOf(state, id, list, now);
       const session = shown(worker.session ?? '');
-      return { dispatch: id, state: found, session, next: nextStep(found, { dispatch: id, rfc, session, asked: worker.state === 'asked' }) };
+      return { dispatch: id, state: found, session, next: nextStep(found, { dispatch: id, rfc, session, root, cwd: worker.cwd, asked: worker.state === 'asked' }) };
     });
 }
 

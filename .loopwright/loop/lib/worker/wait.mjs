@@ -33,7 +33,7 @@ export async function wait(argv, ctx) {
   for (;;) {
     const now = clock();
     if (now - listedAt >= LIST_MS) [list, listedAt] = [sessions(ctx), now];
-    const rows = lookAt(readLedger(found.file).state, args.rfc, list, now);
+    const rows = lookAt(readLedger(found.file).state, { rfc: args.rfc, root: ctx.root }, list, now);
     if (rows.length === 0) return { code: 0, out: `No worker is open for RFC ${args.rfc}.` };
     if (now >= deadline || rows.some(({ state }) => !KEEP_WAITING.includes(state))) return { code: 0, out: rows.map(lineOf).join('\n') };
     await sleep(Math.min(FILES_MS, deadline - now));

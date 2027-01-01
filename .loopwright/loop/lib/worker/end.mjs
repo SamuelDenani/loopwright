@@ -27,7 +27,7 @@ function endable(state, id, worker, ctx, rfc) {
   const now = stateOf(state, id, sessions(ctx), ctx.now.getTime());
   const asked = worker.state === 'asked';
   if (now === 'ended' || now === 'lost' || (now === 'silent' && asked)) return { now };
-  const ids = { dispatch: id, rfc, session: shown(worker.session), asked };
+  const ids = { dispatch: id, rfc, session: shown(worker.session), asked, root: ctx.root, cwd: worker.cwd };
   return { why: `${id} is ${now}, and only a worker that is ended, lost, or silent after it was asked is ended here: ${nextStep(now, ids)}` };
 }
 

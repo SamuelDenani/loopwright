@@ -19,7 +19,7 @@ async function locked(ctx, found, args) {
   if (seen.why) return problem(seen.why);
   const { state, worker } = seen;
   const session = shown(worker.session);
-  const ids = { dispatch: args.id, rfc: args.rfc, session };
+  const ids = { dispatch: args.id, rfc: args.rfc, session, root: ctx.root, cwd: worker.cwd };
   if (worker.state === 'asked') return problem(`${args.id} was asked once already, and a second ask is refused. If it is silent again: ${nextStep('silent', { ...ids, asked: true })}`);
   const now = stateOf(state, args.id, sessions(ctx), ctx.now.getTime());
   if (now !== 'silent') return problem(`${args.id} is ${now}, and only a worker that is silent is asked: ${nextStep(now, ids)}`);

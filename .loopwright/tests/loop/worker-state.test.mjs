@@ -52,16 +52,16 @@ describe('the state of a worker', () => {
 
 describe('what the leader does next', () => {
   const dispatch = 'd14';
-  const next = (state, extra) => nextStep(state, { dispatch, rfc: 32, session: 'ses_1', ...extra });
+  const next = (state, extra) => nextStep(state, { dispatch, rfc: 32, session: 'ses_1', root: '/repo', cwd: '/repo-wt', ...extra });
 
   it.each([
-    ['answered', /cli\.mjs ledger return --dispatch d14 --input \.loopwright\/run\/d14\/answer\.md/],
-    ['working', /cli\.mjs worker wait --rfc 32/],
-    ['unknown', /not counted as dead.*cli\.mjs worker status --rfc 32/],
+    ['answered', /cd \/repo-wt && node \.loopwright\/loop\/cli\.mjs ledger return --dispatch d14 --input \/repo-wt\/\.loopwright\/run\/d14\/answer\.md --rfc 32$/],
+    ['working', /cd \/repo && node \.loopwright\/loop\/cli\.mjs worker wait --rfc 32$/],
+    ['unknown', /not counted as dead.*cli\.mjs worker status --rfc 32$/],
     ['needs-person', /session ses_1.*never answer for the person/],
-    ['silent', /cli\.mjs worker ask d14 --rfc 32/],
-    ['ended', /cli\.mjs worker end d14 --rfc 32/],
-    ['lost', /cli\.mjs worker end d14 --rfc 32/],
+    ['silent', /session ses_1.*cli\.mjs worker ask d14 --rfc 32$/],
+    ['ended', /cli\.mjs worker end d14 --rfc 32$/],
+    ['lost', /confirms with agentop.*cli\.mjs worker end d14 --rfc 32$/],
   ])('says it for %s', (state, expected) => {
     expect(next(state)).toMatch(expected);
   });
