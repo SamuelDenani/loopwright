@@ -138,6 +138,7 @@ Use a fork of your own, on a throwaway branch, with `gh auth status` green and t
 4. Look at the issues of the fork: the issue of the RFC and one for each task, with the labels `rfc` and `task`, and the line `Mirror of agentask:` in each body.
 5. Look at the PR body: it has `Part of #N` or `Closes #N`, and the `Loopwright-Task` line.
 6. Look at the board: the card `<owner>/<repo>: Loopwright trial` with the label `rfc`, one piece for each task, and the piece `Land on <default branch>`.
-7. Undo it by hand, because the code never deletes an issue or a card: close the issues by hand as not planned, abandon the card, delete `docs/rfcs/loopwright-trial/`, then leave the branch and delete the branch.
+7. Undo it, since the code never deletes an issue or a card. Close the issues by hand as not planned: `gh issue close <n> --reason "not planned"`.
+8. Check the board, abandon the card by hand, delete `docs/rfcs/loopwright-trial/`, then leave the branch and delete the branch.
 
 If anything differs from this page, please open an issue and say what the board answered.
