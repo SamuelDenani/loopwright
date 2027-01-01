@@ -307,11 +307,25 @@ describe('When one side is missing (A3): each case of the page is what the code 
 describe('Try it on a real install (A5)', () => {
   const section = page.split(/^## /m).find((part) => part.startsWith('Try it on a real install\n')) ?? '';
   const steps = section.split('\n').filter((line) => /^\d+\. /.test(line)).map((line) => line.replace(/^\d+\. /, ''));
-  const doing = (step) => /^(Look at|Check|Confirm)\b/.test(step) || /`(gh|node \.loopwright\/tracker\/cli\.mjs) [^`]+`/.test(step);
+  const COMMAND = /`(gh|git|rm|node \.loopwright\/tracker\/cli\.mjs) [^`]+`/g;
+  const looking = (step) => /^(Look at|Check|Confirm)\b/.test(step);
+  // one action: a look with no command in it, or one command with no second verb of doing
+  const one = (step) => {
+    const commands = step.match(COMMAND) ?? [];
+    if (looking(step)) return commands.length === 0 && !/\b(then|and then)\b/.test(step);
+    return (commands.length === 1 || /^Abandon the card by hand\b/.test(step)) && !/\bthen\b/.test(step) && !/^[^`]*`[^`]+`[^.]*\b(and|then) [a-z]+ /.test(step.replace(/, (once|after)[^.]*/, ''));
+  };
 
-  it('has numbered steps, each a command or a look, and no em dash', () => {
-    expect(steps.length).toBeGreaterThanOrEqual(5);
-    expect(steps.filter((step) => !doing(step))).toEqual([]);
+  it('has numbered steps, each one command or one look, and no em dash', () => {
+    expect(steps.length).toBeGreaterThanOrEqual(10);
+    expect(steps.filter((step) => !one(step))).toEqual([]);
+    expect(one('Check the board, abandon the card by hand, delete `docs/rfcs/loopwright-trial/`, then leave the branch')).toBe(false);
+    expect(one('Run `node .loopwright/tracker/cli.mjs which`, then `node .loopwright/tracker/cli.mjs check`.')).toBe(false);
+  });
+
+  it('gives a step that makes the PR body to look at, and names every command', () => {
+    expect(steps.findIndex((step) => /`node \.loopwright\/tracker\/cli\.mjs trailer <task-1>/.test(step))).toBeLessThan(steps.findIndex((step) => /^Look at what `trailer` printed/.test(step)));
+    expect(steps.filter((step) => /\bthe other lines\b/.test(step))).toEqual([]);
     expect(section).not.toContain('\u2014');
   });
 
@@ -328,10 +342,10 @@ describe('Try it on a real install (A5)', () => {
   });
 
   it('says how to undo it by hand, and does not claim that the code deletes anything', () => {
-    expect(section).toMatch(/close the issues by hand as not planned/i);
-    expect(section).toMatch(/abandon the card/i);
-    expect(section).toContain('docs/rfcs/loopwright-trial/');
-    expect(section).toMatch(/delete the branch/i);
+    expect(section).toMatch(/`gh issue close <n> --reason "not planned"`/);
+    expect(section).toMatch(/abandon the card by hand/i);
+    expect(section).toContain('`rm -r docs/rfcs/loopwright-trial/`');
+    expect(section).toMatch(/`git branch -D <branch>`/);
     expect(section).toMatch(/never deletes an issue or a card/);
     expect(section).not.toMatch(/(?<!never )deletes (the|an) (issue|card)/i);
   });

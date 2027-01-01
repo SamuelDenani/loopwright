@@ -130,15 +130,19 @@ node .loopwright/tracker/cli.mjs trailer <task-1> --base dev --repo up/proj
 
 All of this has run on a fake board and a fake `gh`, and not yet been run on a real fork or a real board. That includes the issue routes: sub-issues, blocked-by and the mirror. The parts most likely to differ are the shapes of the board's answers, filing a session on `finish`, and the lease when two machines meet.
 
-Use a fork of your own, on a throwaway branch, with `gh auth status` green and the user file set as above. `write` and `add-task` put `docs/rfcs/loopwright-trial/` in the checkout.
+Use a fork of your own, on a throwaway branch, with `gh auth status` green and the user file set as above, with the mirrored setting. New forks have issues off: turn them on first, or open `https://github.com/<owner>/<fork>/settings` and tick Features, Issues. `write` and `add-task` put `docs/rfcs/loopwright-trial/` in the checkout. Steps 11 to 14 undo it by hand, since the code never deletes an issue or a card.
 
-1. Turn issues on in the fork, since new forks have them off: `gh repo edit <owner>/<fork> --enable-issues`. Or open `https://github.com/<owner>/<fork>/settings` and tick Features, Issues.
-2. Run `node .loopwright/tracker/cli.mjs which`, then `node .loopwright/tracker/cli.mjs check`. `check` prints the board's version. If it refuses, its message says what to fix.
-3. Run `node .loopwright/tracker/cli.mjs create-rfc --title "Loopwright trial" --body-file deliberation.md`, then the other lines of "One RFC" above. Skip the `pr` and `finish` lines unless you have a real PR that is merged.
-4. Look at the issues of the fork: the issue of the RFC and one for each task, with the labels `rfc` and `task`, and the line `Mirror of agentask:` in each body.
-5. Look at the PR body: it has `Part of #N` or `Closes #N`, and the `Loopwright-Task` line.
-6. Look at the board: the card `<owner>/<repo>: Loopwright trial` with the label `rfc`, one piece for each task, and the piece `Land on <default branch>`.
-7. Undo it, since the code never deletes an issue or a card. Close the issues by hand as not planned: `gh issue close <n> --reason "not planned"`.
-8. Check the board, abandon the card by hand, delete `docs/rfcs/loopwright-trial/`, then leave the branch and delete the branch.
-
-If anything differs from this page, please open an issue and say what the board answered.
+1. `gh repo edit <owner>/<fork> --enable-issues`
+2. `node .loopwright/tracker/cli.mjs which`
+3. `node .loopwright/tracker/cli.mjs check`
+4. `node .loopwright/tracker/cli.mjs create-rfc --title "Loopwright trial" --body-file deliberation.md`
+5. `node .loopwright/tracker/cli.mjs add-task <rfc> --title "Index the titles" --body-file task-1.md`
+6. `node .loopwright/tracker/cli.mjs start <task-1>`
+7. `node .loopwright/tracker/cli.mjs trailer <task-1> --base main`
+8. Look at the issues of the fork: the issue of the RFC and one for each task, with the labels `rfc` and `task`, and the line `Mirror of agentask:` in each body.
+9. Look at what `trailer` printed for the PR body: `Part of #N` or `Closes #N`, and the `Loopwright-Task` line.
+10. Look at the board: the card `<owner>/<repo>: Loopwright trial` with the label `rfc`, one piece for each task, and the piece `Land on <default branch>`.
+11. `gh issue close <n> --reason "not planned"`, once for each issue.
+12. Abandon the card by hand, in the board.
+13. `rm -r docs/rfcs/loopwright-trial/`
+14. `git branch -D <branch>`, after you leave it.
