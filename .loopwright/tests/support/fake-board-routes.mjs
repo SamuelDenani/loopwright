@@ -3,7 +3,7 @@ import { claim, links } from './fake-board-lease.mjs';
 import { sessions } from './fake-board-sessions.mjs';
 import { find, hasFiling, nextId, ok, refuse, reservedName, reservedRefusal, startCard } from './fake-board-shared.mjs';
 
-const STATUS_IDS = ['backlog', 'todo', 'in_progress', 'blocked', 'in_review', 'done', 'abandoned'];
+const STATUS_IDS = ['todo', 'in_progress', 'blocked', 'in_review', 'done'];
 const KEPT = new Set(['todo', 'in_progress', 'blocked', 'done']);
 
 export function newBook(version, now = Date.now) {

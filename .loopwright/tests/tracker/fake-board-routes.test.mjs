@@ -12,7 +12,7 @@ const makeCard = async (title) => (await send(board, 'POST', '/api/tasks', { tit
 describe('fake board cards', () => {
   it('lists the default statuses', async () => {
     const { body } = await send(board, 'GET', '/api/tasks/statuses');
-    expect(body.statuses.map((s) => s.id)).toEqual(['backlog', 'todo', 'in_progress', 'blocked', 'in_review', 'done', 'abandoned']);
+    expect(body.statuses.map((s) => s.id)).toEqual(['todo', 'in_progress', 'blocked', 'in_review', 'done']);
   });
 
   it('creates a todo card, and answers the old one for an existing title', async () => {
