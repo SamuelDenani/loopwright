@@ -77,6 +77,7 @@ export const REFUSED_COMMANDS = [
   ['the loop CLI, as a program', `./${LOOP} ledger x`],
   ['the tracker CLI: create', `node ${TRACKER} create --title x`],
   ['the tracker CLI: comment', `node ${TRACKER} comment 5 --body x`],
+  ['the tracker CLI: link', `node ${TRACKER} link s-3c4d --issue up/proj#7`],
   ['the tracker CLI, in a wrapper', `xargs node ${TRACKER} close`],
 ];
 
