@@ -1,6 +1,6 @@
 // A whole tracker run against the fake board: a real git repository as root, the board's address in the user file,
 // and `gh` faked. The clock is the test's, shared by the context and the fake board.
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach } from 'vitest';
 import { main } from '../../tracker/cli.mjs';
@@ -15,13 +15,16 @@ afterEach(async () => {
   for (const fake of open.splice(0)) await fake.close(); // rejects on a forbidden request, which fails the test
 });
 
-export async function boardCtx({ version, gh = {}, remote = 'https://github.com/o/r.git' } = {}) {
+// `repo`, when given, is the whole table of `gh` (see fake-repo.mjs); `tracker` is the lines under `tracker:` of the user file.
+const userFile = (tracker, url) => `tracker:\n  ${tracker.split('\n').join('\n  ')}\n  agentask:\n    url: ${url}\n`;
+
+export async function boardCtx({ version, gh = {}, repo, tracker = 'provider: agentask', remote = 'https://github.com/o/r.git' } = {}) {
   const clock = { at: Date.parse('2026-01-01T00:00:00Z') };
   const fake = await startBoard({ version, now: () => clock.at });
   open.push(fake);
-  const { ctx: fakeGh, calls } = ghCtx({ 'GET repo': ok({ full_name: 'o/r', default_branch: 'main' }), ...gh });
+  const { ctx: fakeGh, calls } = ghCtx(repo ?? { 'GET repo': ok({ full_name: 'o/r', default_branch: 'main' }), ...gh });
   const real = realContext();
-  const base = makeCtx({ user: `tracker:\n  provider: agentask\n  agentask:\n    url: ${fake.url}\n` });
+  const base = makeCtx({ user: userFile(tracker, fake.url) });
   const ctx = {
     ...base, fetch: globalThis.fetch, now: () => new Date(clock.at),
     exec: (file, args, options) => (file === 'gh' ? fakeGh : real).exec(file, args, { cwd: base.root, ...options }),
@@ -30,8 +33,14 @@ export async function boardCtx({ version, gh = {}, remote = 'https://github.com/
   if (remote) ctx.exec('git', ['remote', 'add', 'origin', remote]);
   const run = (...args) => main(args, ctx);
   const file = (text, name) => bodyFile(ctx, text, name);
-  return { ctx, fake, calls, run, file, tick: () => { clock.at += 1000; }, advance: (ms) => { clock.at += ms; } };
+  return { ctx, fake, calls, url: fake.url, run, file, tick: () => { clock.at += 1000; }, advance: (ms) => { clock.at += ms; } };
 }
+
+// Change the setting between two commands: rewrites the user file of this context.
+export const setTracker = (board, lines) => writeFileSync(join(board.ctx.home, '.loopwright', 'config.yml'), userFile(lines, board.url));
+
+// The calls to GitHub that write.
+export const writes = (board) => board.calls.filter((call) => call.method !== 'GET');
 
 // An RFC on the board with its text in the repo: the ref of the card.
 export async function makeRfc(board, title = 'My RFC') {
