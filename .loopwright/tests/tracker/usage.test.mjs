@@ -16,6 +16,7 @@ const LINES = [
   ['pr', '7', '--url', 'ftp://x', '--state', 'open'], ['pr', '7', '--url', 'https://x/pull/1', '--state', 'done'], ['pr', '7', '--state', 'open'],
   ['block', '7', '--reason', '   '], ['create-rfc', '--title', '  ', '--body-file', (f) => f],
   ['start'], ['renew', '7', '8'], ['release', '--nope'],
+  ['link', 's-3c4d', '--issue', 'up/proj'], ['trailer', '7', '--base', 'main', '--repo', 'up'],
 ];
 
 describe('usage errors', () => {
