@@ -81,7 +81,7 @@ const subRoute = ({ state, find, write }, key, method, path) => {
   });
 };
 
-export function repoRoutes({ issuesOn = true, now = DEFAULT_NOW, pulls = [] } = {}) {
+export function repoRoutes({ issuesOn = true, now = DEFAULT_NOW, pulls = [], more = {} } = {}) {
   const state = { issuesOn, issues: [], links: [], comments: [], failing: new Set(), lostAt: null, writes: 0 };
   const find = finder(state);
   const add = adder(state, now);
@@ -92,6 +92,7 @@ export function repoRoutes({ issuesOn = true, now = DEFAULT_NOW, pulls = [] } = 
     'GET repo': () => ok({ full_name: 'o/r', default_branch: 'main', has_issues: state.issuesOn }),
     'POST issues': write('POST issues', ({ title, body, labels }) => ok(add({ title, body, labels }))),
     ...pullRoutes(pulls),
+    ...more,
   };
   const dynamic = (key) => {
     const [method, path] = [key.slice(0, key.indexOf(' ')), key.slice(key.indexOf(' ') + 1)];
