@@ -2,17 +2,22 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeCtx } from './ctx.mjs';
+import { gitExec } from './fake-git.mjs';
 
 export const ok = (value) => ({ status: 0, stdout: JSON.stringify(value), stderr: '' });
 export const bad = (stderr, status = 1) => ({ status, stdout: '', stderr });
 export const absent = () => ({ status: null, stdout: '', stderr: '', error: Object.assign(new Error('spawn gh ENOENT'), { code: 'ENOENT' }) });
 
-// `routes` maps "METHOD path" (without the repos/{owner}/{repo}/ prefix) to a result, or to a function (body) => result.
-export function ghCtx(routes, options) {
+// `routes` maps "METHOD path" (without the repos/o/r/ prefix) to a result, or to a function (body) => result.
+// `git` answers from `remotes` and `config` (see fake-git.mjs); a `gh api` path outside repos/o/r fails the test.
+export function ghCtx(routes, { remotes, config, ...options } = {}) {
   const calls = [];
+  const git = gitExec({ remotes, config });
   const exec = (file, args, { input, cwd } = {}) => {
+    if (file === 'git') return git(file, args);
     const method = args.includes('--method') ? args[args.indexOf('--method') + 1] : 'GET';
-    const path = args[1].replace('repos/{owner}/{repo}', '').replace(/^\//, '') || 'repo';
+    if (!/^repos\/o\/r(\/|$)/.test(args[1])) throw new Error(`gh call outside repos/o/r/: ${args[1]}`);
+    const path = args[1].replace('repos/o/r', '').replace(/^\//, '') || 'repo';
     const body = input === undefined ? undefined : JSON.parse(input);
     calls.push({ file, args, method, path, body, cwd });
     const answer = routes[`${method} ${path}`];

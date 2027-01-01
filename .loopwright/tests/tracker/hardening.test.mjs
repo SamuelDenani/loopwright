@@ -63,11 +63,18 @@ describe('what a failure says', () => {
   afterEach(cleanup);
 
   it('names a clone with no GitHub remote, and does not blame the connection', async () => {
-    const stderr = 'failed to run git: unable to expand placeholder {owner}: no git remotes found';
-    const out = await main(['show', '7'], ghCtx({ 'GET issues/7': bad(stderr) }).ctx);
+    const out = await main(['show', '7'], ghCtx({}, { remotes: {} }).ctx);
     expect(out.code).toBe(3);
     expect(out.out).toMatch(/no GitHub remote/);
+    expect(out.out).toMatch(/git remote add origin/);
     expect(out.out).not.toMatch(/connection/);
+  });
+
+  it.each([{}, { env: { GH_REPO: 'x/y' } }])('in a fork clone, %j, asks only the repository of origin (show 7 reads the issue and its sub-issues)', async (extra) => {
+    const remotes = { origin: 'git@github.com:o/r.git', upstream: 'https://github.com/x/y' };
+    const { ctx, calls } = ghCtx({ 'GET issues/7': ok(issue(7)), 'GET issues/7/sub_issues?per_page=100&page=1': ok([]) }, { remotes, config: { 'remote.upstream.gh-resolved': 'base' }, ...extra });
+    expect((await main(['show', '7'], ctx)).code).toBe(0);
+    expect(calls.map((call) => call.args[1])).toEqual(['repos/o/r/issues/7', 'repos/o/r/issues/7/sub_issues?per_page=100&page=1']);
   });
 
   it('does not call a missing repository or link endpoint a bad issue number', async () => {
