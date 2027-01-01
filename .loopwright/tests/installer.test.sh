@@ -12,6 +12,7 @@ work=$(mktemp -d); trap 'rm -rf "$work" "$marker" "$reports"; rmdir "$SOURCE/.cl
 mkdir -p "$marker" "$reports" && echo x > "$marker/file" && echo x > "$reports/test-results.json"
 cd "$work"
 git init -q .
+git remote add origin git@github.com:owner/repo.git
 mkdir -p app
 cat > package.json <<'JSON'
 { "name": "fixture-next-app", "private": true,

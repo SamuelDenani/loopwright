@@ -11,7 +11,11 @@ describe('the Claude review in CI', () => {
     expect(conditions).toEqual(["    if: ${{ vars.CLAUDE_REVIEW == 'on' && !github.event.pull_request.draft }}"]);
   });
 
-  it.each(['setup.sh', 'README.md', 'docs/loopwright/loop-harness.md'])('is turned on with the same command in %s', (path) => {
-    expect(read(path)).toContain('gh variable set CLAUDE_REVIEW --body on');
+  it.each([
+    ['setup.sh', 'gh variable set CLAUDE_REVIEW --repo ${REPO} --body on'],
+    ['README.md', 'gh variable set CLAUDE_REVIEW --repo <owner>/<repo> --body on'],
+    ['docs/loopwright/loop-harness.md', 'gh variable set CLAUDE_REVIEW --repo <owner>/<repo> --body on'],
+  ])('is turned on with a command that names the repository in %s', (path, command) => {
+    expect(read(path)).toContain(command);
   });
 });
