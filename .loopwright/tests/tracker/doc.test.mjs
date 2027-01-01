@@ -3,8 +3,8 @@
  * These tests follow it too: the commands in its bash blocks are run, in order, against the fake board.
  */
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { parse } from 'yaml';
 import { main } from '../../tracker/cli.mjs';
 import { LEASE_MS } from '../../tracker/adapters/agentask-lease.mjs';
@@ -12,53 +12,7 @@ import { RANGE } from '../../tracker/lib/agentistics-version.mjs';
 import { DEFAULT_URL, resolveSettings } from '../../tracker/lib/settings.mjs';
 import { boardCtx } from './board-ctx.mjs';
 import { ok, issue } from './fake-gh.mjs';
-import { LIST, prOf } from './fake-pulls.mjs';
-
-const ROOT = resolve(import.meta.dirname, '../../..');
-const PAGE = join(ROOT, 'docs/loopwright/tracker.md');
-const page = readFileSync(PAGE, 'utf8');
-
-const blocks = (lang) => [...page.matchAll(new RegExp(`^\`\`\`${lang}\\n([\\s\\S]*?)^\`\`\``, 'gm'))].map(([, body]) => body);
-const SHELL = /^node \.loopwright\/tracker\/cli\.mjs (.+)$/;
-const lines = blocks('bash').flatMap((block) => block.split('\n')).filter((line) => line.trim() && !line.startsWith('#'));
-const words = (line) => (line.match(/"[^"]*"|\S+/g) ?? []).map((word) => word.replace(/^"|"$/g, ''));
-
-// The page says: the first line a command prints is the reference to use in the lines after it.
-const FILLED = { add: 'add-task', rfc: 'create-rfc' };
-
-// The page tells a person to write each text in a file first: the test writes one the first time a name is used.
-function textFile(root, name) {
-  const path = join(root, name);
-  if (!existsSync(path)) writeFileSync(path, `Text of ${name}\n`);
-  return path;
-}
-
-async function follow() {
-  let trailer = '';
-  const pull = { merged: true, base: 'main' };
-  const board = await boardCtx({ gh: {
-    'GET pulls/7': () => ok({ number: 7, merged: pull.merged, base: { ref: pull.base }, html_url: 'https://github.com/o/r/pull/7', body: trailer }),
-    'GET repos/up/proj/issues/7': ok(issue(7)),
-    [`GET ${LIST}1`]: () => ok([prOf(7, { merged: true, body: trailer })]),
-  } });
-  board.fake.addSession('sess-1');
-  board.ctx.env.AGENTOP_MANAGED_ID = 'sess-1';
-  const filled = { rfc: '', 'task-1': '', 'task-2': '' };
-  const outcome = [];
-  for (const line of lines) {
-    const [command, ...args] = words(SHELL.exec(line)?.[1] ?? line);
-    const argv = [command, ...args].map((word) => filled[word.replace(/^<|>$/g, '')] ?? word);
-    const at = argv.indexOf('--body-file') + 1;
-    if (at) argv[at] = textFile(board.ctx.root, argv[at]);
-    const result = await board.run(...argv);
-    outcome.push({ line, code: result.code, out: result.out });
-    const first = result.out.split('\n')[0];
-    if (command === FILLED.rfc) filled.rfc = first;
-    if (command === FILLED.add) filled[filled['task-1'] ? 'task-2' : 'task-1'] = first;
-    if (command === 'trailer' && !args.includes('--repo')) trailer = first;
-  }
-  return outcome;
-}
+import { PAGE, page, blocks, lines, SHELL, MODES, follow } from './doc-follow.mjs';
 
 describe('the commands of tracker.md', () => {
   it('are all calls of the tracker CLI, one to a line', () => {
@@ -66,10 +20,11 @@ describe('the commands of tracker.md', () => {
     expect(lines.filter((line) => !SHELL.test(line))).toEqual([]);
   });
 
-  it('run in order from nothing to a finished task, each one exiting 0', async () => {
-    const outcome = await follow();
+  it.each(MODES)('run in order from nothing to a finished task, each one exiting 0: %s', async (mode) => {
+    const { outcome, repo } = await follow(mode);
     expect(outcome.filter(({ code }) => code !== 0).map(({ line, out }) => `${line} -> ${out}`)).toEqual([]);
     expect(outcome.find(({ line }) => / finish /.test(line)).out).toMatch(/: done, PR #7 merged into main/);
+    if (repo) expect(repo.issues.map(({ state }) => state)).toEqual(['open', 'closed', 'open']); // the RFC, task 1, task 2
   });
 
   it('name every command that the CLI lists', async () => {
@@ -104,7 +59,7 @@ describe('the facts of tracker.md that the code holds', () => {
   });
 
   it('prints the reference and then the address for create-rfc and add-task, and the id of a comment first', async () => {
-    const outcome = await follow();
+    const { outcome } = await follow(MODES[0]);
     const out = (word) => outcome.find(({ line }) => line.includes(` ${word} `)).out.split('\n');
     expect([out('create-rfc')[0], out('create-rfc')[1]]).toEqual([expect.stringMatching(/^t-/), expect.stringMatching(/^http/)]);
     expect(out('add-task')[0]).toMatch(/^s-/);
@@ -173,7 +128,7 @@ describe('Sending work upstream', () => {
   });
 
   it('shows what trailer --repo prints, and the three facts that the person needs', async () => {
-    const printed = (await follow()).find(({ line }) => / trailer /.test(line) && line.includes('--repo up/proj')).out.split('\n')[0];
+    const printed = (await follow(MODES[0])).outcome.find(({ line }) => / trailer /.test(line) && line.includes('--repo up/proj')).out.split('\n')[0];
     expect(printed).toBe('Closes #7');
     expect(section).toContain(`\`${printed}\``);
     expect(section).toContain('without `.loopwright/` and `docs/rfcs/`');
@@ -197,5 +152,23 @@ describe('the page', () => {
   it('says plainly that it was proven on a fake board and not yet on a real one', () => {
     expect(page).toMatch(/fake board/);
     expect(page).toMatch(/not yet (been )?(run|tried|proven)[^.]*real/i);
+  });
+});
+
+describe('What lives where, with issues (A3)', () => {
+  const rows = page.split('\n').filter((line) => line.startsWith('|')).map((line) => line.split('|').slice(1, -1).map((cell) => cell.trim()));
+  const row = (name) => rows.find(([first]) => first === name) ?? [];
+
+  it('has a column for the board with issues, and says what each row of it is', () => {
+    expect(rows.find(([first]) => first === '')).toEqual(['', 'GitHub issues', 'Agentistics board', 'Board with issues']);
+    expect(row('Status')[3]).toBe('open or closed, copied from the board');
+    expect(row('PR link')[3]).toMatch(/`Closes #N` or `Part of #N` with the `Loopwright-Task` line/);
+    ['Comments', 'Blockers and parent', 'Lease'].forEach((name) => expect(row(name)[3]).toMatch(/^the board only$/));
+  });
+
+  it('says that trailer prints both lines, as the code does', async () => {
+    expect(page).toMatch(/`trailer` prints the lines for the PR body/);
+    const { outcome } = await follow(MODES[1]);
+    expect(outcome.find(({ line }) => / trailer /.test(line) && !line.includes('--repo')).out.split('\n')).toEqual(['Closes #2', expect.stringMatching(/^Loopwright-Task: agentask:s-/)]);
   });
 });

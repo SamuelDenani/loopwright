@@ -179,7 +179,7 @@ language, which has no swap route.
 | T7 | Release tool | `release` | `changesets`, internal, host-first |
 | T8 | How work enters the pipeline | `intake` | hand-written RFC |
 | T9 | How a repo is divided and described | `persona` | `map.yml` and one builder and one reviewer persona per area, written by `/onboard` |
-| T10 | Where work is tracked | `tracker` | `github` (issues). T8 is how work enters; this is where it is kept. `docs/loopwright/tracker.md` says how to choose |
+| T10 | Where work is tracked | `tracker` | `github` (issues), required when there is no integration; an integration can hold the work instead, or together with issues that mirror it. T8 is how work enters; this is where it is kept. `docs/loopwright/tracker.md` says how to choose |
 
 A default is the recommended choice for that territory. Where the territory is
 built, the default names what runs today. Where it has no implementation yet,
@@ -239,3 +239,6 @@ place, and keeps its id, in the form `P4 (withdrawn, RFC #N)`.
 - 2027-01-01, RFC #116, task #134: T3's default now depends on who opened the
   session: a session that Agentistics opened opens visible sessions, any other
   opens subagents, and `workers.provider` decides otherwise. No id or name changed.
+- 2027-01-01, RFC #116, task #123: T10's default now says that issues are required when
+  there is no integration, and that an integration can hold the work instead, or
+  together with issues that mirror it. No id or name changed.
