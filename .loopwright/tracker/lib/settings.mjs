@@ -83,7 +83,7 @@ function problemsOf(user, project, flag, option, words) {
   if (problems.length) throw new TrackerError(problems.join('\n'));
 }
 
-const SOURCES = { project: 'project setting', user: 'user setting', default: 'base default' };
+const SOURCES = { project: 'project setting', user: 'user setting', session: 'this session was opened by Agentistics', default: 'base default' };
 /** Where a setting came from, in words. `option` is the flag that would have decided it, such as "tracker". */
 export const sourceLabel = (source, option) => (source === 'flag' ? `--${option} flag` : SOURCES[source]);
 
@@ -117,9 +117,9 @@ export function resolveSettings({ user, project, flag } = {}) {
 }
 
 // Only the user file may set it, so the project file has no say and the flag comes first.
-export function resolveWorkers({ user, project, flag } = {}) {
+export function resolveWorkers({ user, project, flag, managed } = {}) {
   problemsOf(user, project, flag, 'workers', WORKERS);
-  const [source, provider] = [['flag', flag], ['user', user?.workers?.provider]].find(([, value]) => value) ?? ['default', 'subagent'];
+  const [source, provider] = [['flag', flag], ['user', user?.workers?.provider], ['session', managed?.trim() ? 'agentistics' : undefined]].find(([, value]) => value) ?? ['default', 'subagent'];
   return { provider, source };
 }
 
