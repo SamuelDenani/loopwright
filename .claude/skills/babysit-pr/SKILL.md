@@ -10,7 +10,8 @@ task PRs. Each invocation is one tick: for **each listed PR**, read its state an
 apply the rule table once, then report and (under `/loop`) schedule the next tick
 for the soonest thing you wait on; CI takes minutes, so never poll every 60s. A PR
 that reaches a terminal rule (1 or 7) leaves the list; the loop stops when it is
-empty. At the start, tell the person the line that says which tracker is in use:
+empty. At the start, tell the person the line that says which tracker is in use and `<owner>/<repo>`, the value of the second line it prints
+(`repository: <owner>/<repo>`), which every `gh` call of this skill names:
 `node .loopwright/tracker/cli.mjs which`, and the line of `node .loopwright/loop/cli.mjs worker check`
 (`--workers <value>` when the person gave one; exit 1: say what it printed and stop).
 `--workers <value>` may follow the PR numbers: it is an argument of the skill. Every agent
@@ -26,9 +27,9 @@ at exit 1 otherwise).
 ## Read the state
 
 ```bash
-gh pr view <N> --json state,isDraft,headRefName,baseRefName,mergeable,statusCheckRollup,reviewDecision,url
-gh pr checks <N>
-gh pr view <N> --comments   # quality-gate sticky comment + Claude review, when it is on
+gh pr view <N> --repo <owner>/<repo> --json state,isDraft,headRefName,baseRefName,mergeable,statusCheckRollup,reviewDecision,url
+gh pr checks <N> --repo <owner>/<repo>
+gh pr view <N> --repo <owner>/<repo> --comments   # quality-gate sticky comment + Claude review, when it is on
 ```
 
 ### Find the verdict
@@ -36,10 +37,10 @@ gh pr view <N> --comments   # quality-gate sticky comment + Claude review, when 
 A verdict belongs to one commit. Read both kinds on the PR's **current head**:
 
 ```bash
-SHA=$(gh pr view <N> --json headRefOid -q .headRefOid)
-gh api "repos/{owner}/{repo}/commits/$SHA/check-runs?check_name=Quality%20gate" \
+SHA=$(gh pr view <N> --repo <owner>/<repo> --json headRefOid -q .headRefOid)
+gh api "repos/<owner>/<repo>/commits/$SHA/check-runs?check_name=Quality%20gate" \
   --jq '.check_runs[] | "CI: \(.status) \(.conclusion)"'
-gh api "repos/{owner}/{repo}/commits/$SHA/status" \
+gh api "repos/<owner>/<repo>/commits/$SHA/status" \
   --jq '.statuses[] | select(.context == "Quality gate (local)") | "local: \(.state)"'
 node -p "JSON.parse(fs.readFileSync('.loopwright/config.json')).verdict?.ci ?? 'every-push'"
 ```
@@ -73,9 +74,9 @@ section 4 of `/execute-issue`.
    For a task's PR, first:
    - **Merged**: `node .loopwright/loop/cli.mjs ledger merged --rfc <RFC> --input <file>`
      with `{ "task", "pr", "commit", "files" }`: the commit is in
-     `gh pr view <pr> --json mergeCommit`, and `files` are the names of the PR, from
-     `gh api repos/{owner}/{repo}/pulls/<pr>/files --paginate --jq '.[] | .filename, (.previous_filename // empty)'`
-     (`gh pr view --json files` stops at 100 files and has no old name of a rename).
+     `gh pr view <pr> --repo <owner>/<repo> --json mergeCommit`, and `files` are the names of the PR, from
+     `gh api repos/<owner>/<repo>/pulls/<pr>/files --paginate --jq '.[] | .filename, (.previous_filename // empty)'`
+     (`gh pr view <pr> --repo <owner>/<repo> --json files` stops at 100 files and has no old name of a rename).
      Then always `node .loopwright/tracker/cli.mjs finish <task> --pr <pr>`: it says "already closed" where a closing keyword did it.
      The PR of a feature branch merged into the default branch: `finish <RFC> --pr <pr>`, then
      `node .loopwright/tracker/cli.mjs release <RFC>`. The coordinator session then runs `/execute-issue <RFC>` for the next wave:
@@ -113,7 +114,7 @@ section 4 of `/execute-issue`.
    at exit 0, run in the worktree of the task with the head checked out. A task that
    is not registered stays a draft. A review that a `REFUSED ready:` line asks for
    is dispatched as in section 8 of `/execute-issue`, and the fix of what a review
-   asked for as in rule 3. Then `gh pr ready <N>`, and `node .loopwright/tracker/cli.mjs pr <task> --url <url> --state ready`.
+   asked for as in rule 3. Then `gh pr ready <N> --repo <owner>/<repo>`, and `node .loopwright/tracker/cli.mjs pr <task> --url <url> --state ready`.
    With the Claude review turned on, this starts the `claude-review` check
    and rule 2 waits for it; skipped or absent on a ready PR, it is off.
    - **The body.** `node .loopwright/loop/cli.mjs pr-body --rfc <RFC> --task <task>`
@@ -147,7 +148,7 @@ section 4 of `/execute-issue`.
    `default-branch` and the PR targets the default branch, or when somebody
    asked for one with the `run-gate` label. (`every-push` means CI already ran.)
    - **Needed and missing** → ask for it, once per head, and wait:
-     `gh pr edit <N> --remove-label run-gate; gh pr edit <N> --add-label run-gate`.
+     `gh pr edit <N> --repo <owner>/<repo> --remove-label run-gate; gh pr edit <N> --repo <owner>/<repo> --add-label run-gate`.
      It comes last: one CI run per PR, not per fix.
    - **CI could not start** (the job failed with no steps, and its annotation
      talks about payments or a spending limit) → the Actions quota is gone: do

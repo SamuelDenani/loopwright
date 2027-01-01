@@ -19,7 +19,7 @@ describe('audit of an RFC that does not add up', () => {
       'RFC unruled #63: d4 is blocked, it waits for: the schema. Fix: a person settles it with loop ledger ruling --rfc 12',
       expect.stringMatching(/^RFC unmet #61: criterion A2 was met by no branch review\. Fix: a person records it with loop ledger ruling --rfc 12 --input - and the body \{.*"settles":\["A2"\]\}$/),
       expect.stringMatching(new RegExp(`^RFC outside #61: its merge commit ${commit.slice(0, 7)} changed src/catalog/y\\.ts, outside its paths \\(src/checkout/\\*\\*\\)\\. Fix: .*"settles":\\["src/catalog/y\\.ts"\\]\\}$`)),
-      `NOTE merge #61: its merge commit ${commit.slice(0, 7)} has one parent and no "files" were recorded, so the audit read that one commit only; a rebase merge has more. Record the files of the PR with ledger merged, from: gh api repos/{owner}/{repo}/pulls/70/files --paginate (\`gh pr view --json files\` stops at 100 files).`,
+      `NOTE merge #61: its merge commit ${commit.slice(0, 7)} has one parent and no "files" were recorded, so the audit read that one commit only; a rebase merge has more. Record the files of the PR with ledger merged, from: gh api repos/<owner>/<repo>/pulls/70/files --paginate (\`gh pr view --json files\` stops at 100 files).`,
     ]);
   });
 

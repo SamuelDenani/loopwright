@@ -88,7 +88,7 @@ describe('the branch and the PR of /onboard', () => {
     const text = section(2);
     expect(text).toMatch(/only the files of the list above that `git status --porcelain` shows changed/);
     expect(text).toMatch(/that is a link, the target/);
-    expect(text).toMatch(/Else, if `gh pr list --head chore\/onboarding --state open` finds a PR, give its link and stop/);
+    expect(text).toMatch(/Else, if `gh pr list --repo <owner>\/<repo> --head chore\/onboarding --state open` finds a PR, give its link and stop/);
     expect(text).toMatch(/Never a second PR/);
   });
 
@@ -136,7 +136,7 @@ describe('the PR of /onboard', () => {
 
   it('opens the PR as a draft, and settles a proposal before it, by the choice of the person only', () => {
     const text = section(8);
-    expect(text).toMatch(/gh pr create --draft /);
+    expect(text).toMatch(/gh pr create --repo <owner>\/<repo> --draft /);
     expect(text).toMatch(/settle `personas\.proposals`/);
     expect(text).toMatch(/Only their choice does either/);
   });

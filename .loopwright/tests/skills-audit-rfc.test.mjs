@@ -4,7 +4,7 @@ import { callsIn, flat, read } from './skills-support.mjs';
 
 const [EXECUTE, BABYSIT] = ['execute-issue', 'babysit-pr'].map((name) => `.claude/skills/${name}/SKILL.md`);
 const rule = (n) => read(BABYSIT).split(/^\d\. \*\*/m)[n].replace(/\s+/g, ' ');
-const FILES = /gh api repos\/\{owner\}\/\{repo\}\/pulls\/<pr>\/files --paginate --jq '\.\[\] \| \.filename, \(\.previous_filename \/\/ empty\)'/;
+const FILES = /gh api repos\/<owner>\/<repo>\/pulls\/<pr>\/files --paginate --jq '\.\[\] \| \.filename, \(\.previous_filename \/\/ empty\)'/;
 
 describe('/babysit-pr at the end of an RFC', () => {
   it('runs `audit --rfc` once, when the last task of the RFC is merged or closed', () => {
@@ -24,8 +24,8 @@ describe('the files of a merge', () => {
     expect(rule(1)).toMatch(FILES);
   });
 
-  it('say why that command: `gh pr view --json files` stops at 100 files and gives no old name of a rename', () => {
-    expect(rule(1)).toMatch(/`gh pr view --json files` stops at 100 files and has no old name of a rename/);
+  it('say why that command: `gh pr view <pr> --repo <owner>/<repo> --json files` stops at 100 files and gives no old name of a rename', () => {
+    expect(rule(1)).toMatch(/`gh pr view <pr> --repo <owner>\/<repo> --json files` stops at 100 files and has no old name of a rename/);
   });
 
   it('are asked for by /execute-issue too, where it records a merge that nobody watched', () => {

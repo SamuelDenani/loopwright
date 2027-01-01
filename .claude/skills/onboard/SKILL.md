@@ -15,8 +15,12 @@ and change nothing. Exit codes: 0 fine, 1 refused, 2 could not run.
 
 The state lives on `chore/onboarding`: be on it before you read the state.
 
+`<owner>/<repo>` in every `gh` call of this skill is the value of the second line
+that `which` prints (`repository: <owner>/<repo>`). Ask it first:
+
 ```bash
-gh repo view --json defaultBranchRef --jq .defaultBranchRef.name
+node .loopwright/tracker/cli.mjs which
+gh repo view <owner>/<repo> --json defaultBranchRef --jq .defaultBranchRef.name
 git symbolic-ref --short refs/remotes/origin/HEAD
 git status --porcelain
 git fetch origin chore/onboarding
@@ -59,7 +63,7 @@ error: report it and stop. The skill does the phase that `next` names, then asks
   first commit after it. Anything else changed: stop.
 - Exit 0 and the person asked for a refresh or an add (`/onboard refresh <area>`,
   `/onboard add <path>`): section 9, which is not a second run of this one. Else, if
-  `gh pr list --head chore/onboarding --state open` finds a PR, give its link and
+  `gh pr list --repo <owner>/<repo> --head chore/onboarding --state open` finds a PR, give its link and
   stop. Else section 8. Never a second PR.
 
 ## 3. Survey (`next.action` is `start`)
@@ -173,7 +177,7 @@ over the persona). Only their choice does either. Commit it.
 
 ```bash
 git push -u origin chore/onboarding
-gh pr create --draft --base <default branch> --head chore/onboarding --title "chore: onboard this repo" --body-file <file outside the repo>
+gh pr create --repo <owner>/<repo> --draft --base <default branch> --head chore/onboarding --title "chore: onboard this repo" --body-file <file outside the repo>
 ```
 
 Leave `--draft` out only when `node .loopwright/loop/cli.mjs commands` lists a

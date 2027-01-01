@@ -43,7 +43,7 @@ function outside(task, state, rfc, root) {
   const [own, shared, settled] = [matcher(declared), matcher(sharedOf(root)), settledBy(state, task.id)];
   return [
     ...(read.missing ? [note('merge', task.id, `its merge commit ${commit} ${lack.why}; the audit read the files recorded with the merge${read.shallow ? `. Run ${lack.fix} to read the commit` : ''}`)] : []),
-    ...(read.oneCommit ? [note('merge', task.id, `its merge commit ${commit.slice(0, 7)} has one parent and no "files" were recorded, so the audit read that one commit only; a rebase merge has more. Record the files of the PR with ledger merged, from: gh api repos/{owner}/{repo}/pulls/${task.merged.pr}/files --paginate (\`gh pr view --json files\` stops at 100 files)`)] : []),
+    ...(read.oneCommit ? [note('merge', task.id, `its merge commit ${commit.slice(0, 7)} has one parent and no "files" were recorded, so the audit read that one commit only; a rebase merge has more. Record the files of the PR with ledger merged, from: gh api repos/<owner>/<repo>/pulls/${task.merged.pr}/files --paginate (\`gh pr view --json files\` stops at 100 files)`)] : []),
     ...read.files.filter((file) => !own(file) && !shared(file) && !isSpecOf(task.id, file) && !settled.has(file))
       .map((file) => item('outside', task.id, rfc, `its merge commit ${commit.slice(0, 7)} changed ${file}, outside its paths (${declared.join(', ')})`, ruling(rfc, task.id, `Why did the merge change ${file}?`, [file]))),
   ];

@@ -46,6 +46,10 @@ node .loopwright/tracker/cli.mjs which
 node .loopwright/loop/cli.mjs worker check [--workers <value>]
 ```
 
+`<owner>/<repo>` in every `gh` call of this skill is the value of the second line
+`which` prints (`repository: <owner>/<repo>`): a `gh` call that does not name it may
+ask another repository than the one of origin.
+
 `--workers <value>` may follow the reference: it is an argument of the skill, and
 goes to `worker check`, `worker open` and `/babysit-pr`. Exit 1: say what it printed
 and stop; never change the opener yourself.
@@ -77,7 +81,7 @@ node .loopwright/loop/cli.mjs status --rfc <RFC>
 A task that `status`
 shows as anything but `waiting`, `merged` or `closed` may have merged or closed
 while nobody watched: ask, for each,
-`gh pr list --head <its branch> --state all --json number,state,mergeCommit` (`[]`
+`gh pr list --repo <owner>/<repo> --head <its branch> --state all --json number,state,mergeCommit` (`[]`
 is no PR yet) and, before `next`, record `ledger merged` (`files` as /babysit-pr rule 1), or
 `node .loopwright/loop/cli.mjs ledger closed --rfc <RFC> --input <file>`
 (`{ "task", "why" }`), tell the person which tasks waited for it, and for a merge
@@ -125,7 +129,7 @@ A ruling that changes a criterion: register again, and record the approval with 
 branch and pushed, if absent) and always when `docs/rfcs/` has the folder of the RFC, else the default branch, read with
 `git symbolic-ref --short refs/remotes/origin/HEAD` (without `origin/`), which
 the ledger reads too when `base` is left out; with no `origin/HEAD`,
-`gh repo view --json defaultBranchRef`; with no remote: ask the person. Never
+`gh repo view <owner>/<repo> --json defaultBranchRef`; with no remote: ask the person. Never
 assume `main`.
 
 ```bash
@@ -136,7 +140,7 @@ A task with no `Paths:` line is registered with `paths: []`, and so runs alone.
 A task that is already done (a blocker too) is registered, then recorded
 with `node .loopwright/loop/cli.mjs ledger merged --rfc <RFC> --input <file>`
 (`{ "task", "pr", "commit", "files" }`, found with
-`gh pr list --state merged --search "#<N>" --json number,mergeCommit`; `commit` is
+`gh pr list --repo <owner>/<repo> --state merged --search "#<N>" --json number,mergeCommit`; `commit` is
 `mergeCommit.oid`, `files` as /babysit-pr rule 1), to free what it blocks. `/execute-issue <task>` with no
 ledger registers that task alone, under its RFC; if a blocker of it is open,
 stop and report; never leave an edge out to get past a refusal.
@@ -323,7 +327,7 @@ for having no verdict is fixed by removing its cause, never with `--no-verify`.
 node .loopwright/loop/cli.mjs pr-body --rfc <RFC> --task <N>
 node .loopwright/tracker/cli.mjs trailer <N> --base <base>
 git push -u origin task/<N>-<slug>
-gh pr create --draft --base <base> --title "<type>: <task title> (#<N>)" --body-file <body file>
+gh pr create --repo <owner>/<repo> --draft --base <base> --title "<type>: <task title> (#<N>)" --body-file <body file>
 node .loopwright/tracker/cli.mjs pr <N> --url <url> --state open
 ```
 
