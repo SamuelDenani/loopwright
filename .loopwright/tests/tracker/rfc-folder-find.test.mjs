@@ -60,6 +60,25 @@ describe('finding a folder', () => {
     expect(error.code).toBe(2);
     expect(error.message).toContain('docs/rfcs/one/index.json');
   });
+
+  const task = (extra) => ({ ref: 's-1', title: 'a', file: 'tasks/01-a.md', blockedBy: [], labels: [], ...extra });
+  const wrong = [
+    ['issues', 'nope', 'rfc'], ['issues', 3, 'rfc'],
+    ['issue', 42, 'rfc'], ['issue', '4x', 'rfc'], ['issue', '0', 'rfc'],
+    ['upstream', 'o/r', 'rfc'], ['upstream', 'o/r#0', 'rfc'],
+    ['issues', 'nope', 'task'], ['issues', 3, 'task'],
+    ['issue', 42, 'task'], ['issue', '4x', 'task'], ['issue', '0', 'task'],
+    ['upstream', 'o/r', 'task'], ['upstream', 'o/r#0', 'task'],
+  ].map(([field, value, level]) => [`${field} ${JSON.stringify(value)} on the ${level}`, field, value, level]);
+  it.each(wrong)('refuses %s, naming the file and the field', (_name, field, value, level) => {
+    const base = { card: 't-1', title: 'x', tasks: [] };
+    const index = level === 'rfc' ? { ...base, [field]: value } : { ...base, tasks: [task({ [field]: value })] };
+    writeFileSync(rfcs('one', 'index.json'), JSON.stringify(index));
+    const error = failure(() => findByCard(root, 't-2'));
+    expect(error.code).toBe(2);
+    expect(error.message).toContain('docs/rfcs/one/index.json');
+    expect(error.message).toContain(`"${field}"`);
+  });
 });
 
 describe('readText', () => {

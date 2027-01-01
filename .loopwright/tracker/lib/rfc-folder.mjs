@@ -23,11 +23,20 @@ export function checkSlug(slug) {
 const rfcsDir = (root) => join(root, 'docs', 'rfcs');
 const pathOf = (slug) => `docs/rfcs/${slug}/index.json`;
 
+const FIELDS = { issues: /^[\w.-]+\/[\w.-]+$/, issue: /^[1-9]\d*$/, upstream: /^[\w.-]+\/[\w.-]+#[1-9]\d*$/ };
+const wrongField = (o) => Object.keys(FIELDS).find((key) => o[key] !== undefined && !(typeof o[key] === 'string' && FIELDS[key].test(o[key])));
+
 function checked(slug, index) {
   const bad = (what) => new TrackerError(`${pathOf(slug)} is damaged (${what}). Fix it by hand or restore it from git.`);
   const entry = (t) => t && isText(t.ref) && isText(t.title) && TASK_FILE.test(t.file) && isTexts(t.blockedBy) && isTexts(t.labels);
   if (!index || !isText(index.card) || !isText(index.title)) throw bad('it needs a card and a title');
   if (index.landing !== undefined && !isText(index.landing)) throw bad('the landing piece is not text');
+  const own = wrongField(index);
+  if (own) throw bad(`the "${own}" of the RFC is not in its expected shape`);
+  for (const t of Array.isArray(index.tasks) ? index.tasks : []) {
+    const field = t && typeof t === 'object' && wrongField(t);
+    if (field) throw bad(`the "${field}" of ${t.ref} is not in its expected shape`);
+  }
   if (!Array.isArray(index.tasks) || !index.tasks.every(entry)) throw bad('a task entry is wrong or names a file outside tasks/');
   return index;
 }
