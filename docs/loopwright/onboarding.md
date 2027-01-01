@@ -65,7 +65,7 @@ wherever the last run stopped, so an interrupted run costs nothing.
 | `.loopwright/onboarding.yml` | Which phase is done, your answers, and a hash of each persona as the CLI wrote it | yes |
 | `.loopwright/personas/<area>/builder.md` and `reviewer.md` | The personas | yes |
 | `CLAUDE.md`, between `<!-- loopwright:areas:start -->` and `<!-- loopwright:areas:end -->` | The list of areas, for a session that works by hand | yes |
-| `~/.loopwright/ledgers/<owner>/<repo>/rfc-<N>.jsonl` | What the loop dispatched and decided for an RFC (the issue with the design, split into tasks) | no, on your machine |
+| `~/.loopwright/ledgers/<owner>/<repo>/rfc-<N>.jsonl` | What the loop dispatched and decided for an RFC | no, on your machine |
 
 `map.yml` is the truth once it exists, and each command changes only its own
 part. A persona that you edited is never overwritten: the new text is written
@@ -418,6 +418,13 @@ line says what to do in words first and then gives the command last, as
 whole, from any folder. The `answered` command is `ledger return --dispatch <d>
 --input <absolute answer.md> --rfc <N>`, and it goes into the worktree of the worker,
 where `ledger return` has to run; the others go into the folder you ran `status` in.
+`status` lists, besides, three workers that Agentistics may not list: `opening`
+(the start was not confirmed, for example because the leader was lost: the line is
+`worker open <d> --rfc <N>` again, in the worktree of the worker, which looks for its
+session first, and never a new dispatch), `waiting` (no room: the same line, later)
+and `returned` (the dispatch came back and its worker was not closed, for example
+because Agentistics was off: the line is `worker close`). `wait` prints them and never
+waits for them: when they are all that is left it comes back at once.
 A session id, or a reason read from the ledger, is shown as one line, cut.
 `wait --rfc <N> [--timeout <seconds>] [--told <dispatch>]` looks at the answer files
 every 2 seconds and at the list every 15, and comes back as soon as one worker is
@@ -463,6 +470,7 @@ still listed after a good `close` is normal. A session whose row is `exited` or
 `closed`, or is gone from a list that was read, counts as retired and is not asked
 again. When agentop does not accept the request it exits 1, the settings file is gone
 all the same, and the same command is run again. The run folder stays.
+[workers.md](workers.md) says how to turn it on and what a person sees.
 `guard` is the hook of a worker: it reads one call of a tool as JSON on stdin and
 refuses what a worker may not do (starting agents or sessions, writing to the
 board or the ledger). Of `loop worker` it lets `return`, `status` and `check` pass;
@@ -538,7 +546,7 @@ git diff
 ```
 
 The installer puts the new files back, adds `onboard`, `area-mapper`,
-`persona-writer`, `investigator` and this page, syncs `.loopwright/loop/` and
+`persona-writer`, `investigator`, this page, `tracker.md` and `workers.md`, syncs `.loopwright/loop/` and
 rewrites its section of `CLAUDE.md`. Your `config.json` and `baseline.json` are
 not touched. The task form comes back with the fields Paths and Areas, which the
 loop reads. If you had edited the form, put yours back from git, then add those

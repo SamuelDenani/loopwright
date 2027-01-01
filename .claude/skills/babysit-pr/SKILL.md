@@ -1,6 +1,6 @@
 ---
 name: babysit-pr
-description: Babysit one or more open task PRs until they are ready to merge - watch the quality gate and reviews, dispatch coder agents to fix findings, promote draft to ready when the gate is green. Designed to run under /loop. Usage - /babysit-pr <pr-number> [<pr-number> ...].
+description: Babysit one or more open task PRs until they are ready to merge - watch the quality gate and reviews, dispatch coder agents to fix findings, promote draft to ready when the gate is green. Designed to run under /loop. Usage - /babysit-pr <pr-number> [<pr-number> ...] [--workers <value>].
 ---
 
 # Babysit PRs
@@ -11,7 +11,10 @@ apply the rule table once, then report and (under `/loop`) schedule the next tic
 for the soonest thing you wait on; CI takes minutes, so never poll every 60s. A PR
 that reaches a terminal rule (1 or 7) leaves the list; the loop stops when it is
 empty. At the start, tell the person the line that says which tracker is in use:
-`node .loopwright/tracker/cli.mjs which`. A `tracker` command exits 3 when the
+`node .loopwright/tracker/cli.mjs which`, and the line of `node .loopwright/loop/cli.mjs worker check`
+(`--workers <value>` when the person gave one; exit 1: say what it printed and stop).
+`--workers <value>` may follow the PR numbers: it is an argument of the skill. Every agent
+below is opened as section 4 of `/execute-issue` says, and a dispatch that is open is looked up first as the Resuming part of section 4 of `/execute-issue` says. A `tracker` command exits 3 when the
 tracker could not be asked: `which` and `text` say what they printed and stop;
 `renew`, `release` and `reconcile` say it once, and the tick goes on (the audit
 lines still reach the person); `comment`, `block`, `pr` and `finish` say "queued"
@@ -90,7 +93,7 @@ section 4 of `/execute-issue`.
 3. **Quality gate red** → every blocker is listed with `file:line` in the sticky
    PR comment and the `quality-reports-*` artifact (CI verdict), or in
    `.loopwright/reports/quality-gate.json` (local; run
-   `node .loopwright/scripts/local-gate.mjs` if it is gone). Check out the branch.
+   `node .loopwright/scripts/local-gate.mjs` if it is gone). Check out the branch. When section 4 opens the agents as sessions, do it in the task's worktree (`git worktree list`; section 3 of `/execute-issue` makes it if it is gone), never by a checkout in the main one.
    A blocker that names its own cause (a lint or type error with its line) goes
    straight to a **coder** with a `fix` per blocker (or one for related blockers),
    as in `/execute-issue` section 4: the area of the failing file leads. One whose
@@ -131,7 +134,7 @@ section 4 of `/execute-issue`.
    - Disagree → reply with why, and evidence. Never silently ignore a finding,
      and never change code to appease a review you believe is wrong.
 6. **This loop pushed fixes nobody else has read**, because no `claude-review`
-   succeeded on the current head (it is off, or it failed) → dispatch a fresh
+   succeeded on the current head (it is off, or it failed) → dispatch (and open, section 4 of `/execute-issue`) a fresh
    **reviewer** (`scope: step`, `reviews` the fix dispatches, `diff` their range)
    on those fix commits only, with the spec path (the RFC body, for a feature
    branch into the default branch) and the answers already given to earlier

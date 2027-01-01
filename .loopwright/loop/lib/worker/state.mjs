@@ -41,6 +41,9 @@ const quoted = (path) => (/^[\w./@:+-]+$/.test(path) ? path : `'${path.replaceAl
 /** The command to run in `dir`, from any folder: it goes there first. */
 export const commandIn = (dir, command, { dispatch, rfc }) => `cd ${quoted(dir)} && node .loopwright/loop/cli.mjs ${command.replaceAll('<d>', dispatch).replaceAll('<n>', rfc)}`;
 
+/** The states of a worker that no wait can change: the leader does what the line says. */
+export const STANDING = ['opening', 'waiting', 'returned'];
+
 /**
  * The line that tells the leader what to do about `state`: the words first, then the command, so the command is what
  * is copied. `root` is where the leader runs `worker` commands, `cwd` the worktree of the worker, where `ledger return`
@@ -51,7 +54,7 @@ export function nextStep(state, { dispatch, rfc, session, root, cwd, asked = fal
   const end = at('worker end <d> --rfc <n>');
   const answer = `${cwd}/.loopwright/run/${dispatch}/answer.md`;
   const steps = {
-    answered: `verify it, then record it in its worktree: ${commandIn(cwd, `ledger return --dispatch <d> --input ${quoted(answer)} --rfc <n>`, { dispatch, rfc })}`,
+    answered: `record it in its worktree, where the ledger checks it: ${commandIn(cwd, `ledger return --dispatch <d> --input ${quoted(answer)} --rfc <n>`, { dispatch, rfc })}`,
     working: `keep waiting: ${at('worker wait --rfc <n>')}`,
     unknown: `Agentistics could not be read, so this is not counted as dead; look again later: ${at('worker status --rfc <n>')}`,
     'needs-person': `tell the person that session ${session} waits for an approval in its window, and never answer for the person`,
@@ -60,6 +63,9 @@ export function nextStep(state, { dispatch, rfc, session, root, cwd, asked = fal
       : `ask once for the answer, then send the message it prints to session ${session}: ${at('worker ask <d> --rfc <n>')}`,
     ended: `it is gone without an answer: ${end}`,
     lost: `Agentistics lost track of it, and this first confirms with agentop that it is not running: ${end}`,
+    opening: `its start was not confirmed, so open it again, and never make the dispatch again (it looks for its session first): ${commandIn(cwd, 'worker open <d> --rfc <n>', { dispatch, rfc })}`,
+    waiting: `it waits for room, so open it again later, and never make the dispatch again: ${commandIn(cwd, 'worker open <d> --rfc <n>', { dispatch, rfc })}`,
+    returned: `it came back and its worker is not closed: ${at('worker close <d> --rfc <n>')}`,
   };
   return steps[state];
 }

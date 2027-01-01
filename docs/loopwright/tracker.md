@@ -21,7 +21,7 @@ The board is expected at http://localhost:47291. If yours is elsewhere, add `age
 
 - **Who wins.** The `--tracker` flag, then the project file, then the user file, then `github`. The flag exists on the commands that take no reference: `which`, `check` and `create-rfc`.
 - **A reference decides for itself.** `12` or `#12` is a GitHub issue. `t-...` is an RFC and `s-...` is a task on the board. So the setting is only read when an RFC is created.
-- **Keys.** The user file takes `tracker.provider`, `tracker.agentask.url` and `workers.provider`, and refuses any other key by name. The project file takes `tracker.provider` only: any other `tracker` key and any `workers` key is refused, and the rest of that file belongs to the gate. None of these keys can change what the gate demands (P7). `workers.provider` chooses where the loop's specialists run. Its page comes with worker mode (#70).
+- **Keys.** The user file takes `tracker.provider`, `tracker.agentask.url` and `workers.provider`, and refuses any other key by name. The project file takes `tracker.provider` only: any other `tracker` key and any `workers` key is refused, and the rest of that file belongs to the gate. None of these keys can change what the gate demands (P7). `workers.provider` chooses where the loop's specialists run. Its page is [workers.md](workers.md).
 - **Check it.** `which` says what is in use and which setting decided. `check` asks the tracker, and for the board it also checks the version and the statuses the loop uses.
 
 ```bash

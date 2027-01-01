@@ -35,15 +35,29 @@ export const stateOf = (state, id, list, now) => {
   return workerState({ answered: isAnswered(worker.cwd, dispatchOf(state, id)), row, listRead: list.read, openedAt: worker.at, askedAt: asked, now });
 };
 
-/** One entry for each worker that was opened and has not come back, ended or been closed: `{ dispatch, state, session, next }`. */
-export function lookAt(state, { rfc, root }, list, now) {
-  return Object.entries(state.workers)
-    .filter(([id, worker]) => ['opened', 'asked'].includes(worker.state) && dispatchOf(state, id) && isOpen(dispatchOf(state, id)))
-    .map(([id, worker]) => {
-      const found = stateOf(state, id, list, now);
-      const session = shown(worker.session ?? '');
-      return { dispatch: id, state: found, session, next: nextStep(found, { dispatch: id, rfc, session, root, cwd: worker.cwd, asked: worker.state === 'asked' }) };
-    });
+/** The row of a worker whose dispatch is out and was started: `{ dispatch, state, session, next }`. */
+function liveRow(id, worker, { rfc, root }, found) {
+  const session = shown(worker.session ?? '');
+  return { dispatch: id, state: found, session, next: nextStep(found, { dispatch: id, rfc, session, root, cwd: worker.cwd, asked: worker.state === 'asked' }) };
 }
 
-export const lineOf = ({ dispatch, state, session, next }) => `${dispatch} ${state}, session ${session}: ${next}`;
+/** The row of a worker that no wait can change: one not confirmed as started, one that waits for room, or one that came back and was not closed. */
+function standingRow(id, worker, { rfc, root }, found) {
+  const session = worker.session === undefined ? undefined : shown(worker.session);
+  return { dispatch: id, state: found, ...(session === undefined ? {} : { session }), next: nextStep(found, { dispatch: id, rfc, session, root, cwd: worker.cwd }) };
+}
+
+/** One entry for each worker that the ledger has and that is not done: the ones opened and not back (`working`, `silent`...), and the ones that `STANDING` names. */
+export function lookAt(state, where, list, now) {
+  return Object.entries(state.workers).flatMap(([id, worker]) => {
+    const dispatch = dispatchOf(state, id);
+    const started = ['opened', 'asked'].includes(worker.state);
+    if (!dispatch) return [];
+    if (dispatch.returned !== null) return started ? [standingRow(id, worker, where, 'returned')] : [];
+    if (!isOpen(dispatch)) return [];
+    if (started) return [liveRow(id, worker, where, stateOf(state, id, list, now))];
+    return ['opening', 'waiting'].includes(worker.state) ? [standingRow(id, worker, where, worker.state)] : [];
+  });
+}
+
+export const lineOf = ({ dispatch, state, session, next }) => `${dispatch} ${state}${session === undefined ? '' : `, session ${session}`}: ${next}`;

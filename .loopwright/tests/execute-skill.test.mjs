@@ -12,7 +12,8 @@ const section = (n) => read(SKILL).split(/^## /m).find((part) => part.startsWith
 describe('how /execute-issue starts', () => {
   it('asks `onboard status`, then reads `status --rfc`, before it registers or starts anything', () => {
     expect(used.indexOf('onboard status')).toBe(0);
-    expect(used.indexOf('status --rfc')).toBe(1);
+    expect(used.indexOf('worker check')).toBe(1);
+    expect(used.indexOf('status --rfc')).toBe(2);
     expect(used.indexOf('status --rfc')).toBeLessThan(used.indexOf('ledger tasks'));
     expect(text).toMatch(/Resuming, in a fresh session or after a compaction:/);
   });

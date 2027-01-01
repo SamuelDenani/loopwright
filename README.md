@@ -188,7 +188,9 @@ The gate is the enforcement half. The other half is how work reaches it:
 ```
 
 RFCs and tasks are GitHub issues unless you opt into the Agentistics board, which is
-experimental: `docs/loopwright/tracker.md` says how, and what lives where.
+experimental: `docs/loopwright/tracker.md` says how, and what lives where. The
+specialists can open as visible sessions of Agentistics instead of subagents,
+also experimental and off: `docs/loopwright/workers.md`.
 
 Four Claude Code skills (`.claude/skills/`) and the agents they open
 (`.claude/agents/`) drive it. The agents hold method only. What is true of your
@@ -227,6 +229,7 @@ authoritative verdict.
 | Flow overview | `docs/loopwright/loop-harness.md` |
 | Onboarding, every `loop` command, upgrading | `docs/loopwright/onboarding.md` |
 | Where RFCs and tasks live: GitHub issues or the board | `docs/loopwright/tracker.md` |
+| Specialists as subagents or as visible sessions (workers) | `docs/loopwright/workers.md` |
 | Gate design, metric by metric | `docs/loopwright/quality-gate.md` |
 | Gate engine + adapters | `.loopwright/scripts/` |
 | Loop CLI: `node .loopwright/loop/cli.mjs` lists its commands | `.loopwright/loop/` |

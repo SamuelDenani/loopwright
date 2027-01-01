@@ -12,7 +12,7 @@ export function lookup(file, id) {
   const dispatch = dispatchOf(state, id);
   const worker = Object.hasOwn(state.workers, id) ? state.workers[id] : undefined;
   if (!dispatch) return { why: `there is no dispatch ${id} on this ledger` };
-  if (!isOpen(dispatch)) return { why: `${id} is not open: ${notDone(dispatch)}` };
+  if (!isOpen(dispatch)) return { why: `${id} is not open: ${notDone(dispatch) ?? 'it came back done'}` };
   if (!LIVE.includes(worker?.state) || worker.state === 'opening') return { why: `${id} has no session that was opened and is out: ${worker ? `it is ${worker.state}` : 'loop worker open did not open it'}` };
   return { state, dispatch, worker };
 }

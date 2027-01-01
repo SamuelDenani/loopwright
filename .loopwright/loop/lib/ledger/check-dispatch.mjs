@@ -54,19 +54,26 @@ function endedProblems(state, event) {
   return [says(`${names} ended without an answer on this work: it goes to the person. A dispatch of it needs a ruling by the author that names ${last.id} (loop ledger ruling, with "by": "author" and "dispatch": "${last.id}")`)];
 }
 
-/** A reason says that the agent is gone, and a session that is still live is not: it is waited for, or ended first. */
-function liveProblems(state, twin) {
+/**
+ * A reason says that the agent is gone, and a session that is still live is not: an opened one is waited for or ended
+ * first, and one not confirmed as started is opened again, which looks for its session. A dispatch that waits for room
+ * has no session, so a reason is allowed. `rfc`: the number for the commands, when the caller has it.
+ */
+function liveProblems(state, twin, rfc = '<N>') {
   const worker = twin && Object.hasOwn(state.workers, twin.id) ? state.workers[twin.id] : undefined;
   if (!LIVE.includes(worker?.state)) return [];
-  return [says(`worker ${twin.id} is still live (${worker.state}), so its agent is not gone: wait for it, or end it first with loop worker end ${twin.id} --rfc <N>`)];
+  const way = worker.state === 'opening'
+    ? `open it again with loop worker open ${twin.id} --rfc ${rfc} (it looks for its session first)`
+    : `wait for it, or end it first with loop worker end ${twin.id} --rfc ${rfc}`;
+  return [says(`worker ${twin.id} is still live (${worker.state}), so its agent is not gone: ${way}`)];
 }
 
 /** The work, and then whether it is being done or is done already, which only a reason allows. */
-export function checkDispatch(state, event) {
+export function checkDispatch(state, event, rfc) {
   const found = [...checkWork(state, event), ...checkCause(state, event), ...endedProblems(state, event)];
   const twin = twinOf(state, event);
   if (found.length > 0) return found;
-  if (event.reason !== undefined) return liveProblems(state, twin);
+  if (event.reason !== undefined) return liveProblems(state, twin, rfc);
   const task = state.tasks[event.task];
   if (twin !== undefined) return [says(`${twin.id} is the same dispatch and has not come back: if its agent is gone, say so with --reason`)];
   return finished(task, event, keyOf(event, state.dispatches)).map(says);

@@ -7,7 +7,8 @@ execution half. The opinions both halves serve are stated in
 below runs: `docs/loopwright/onboarding.md` says how, and has the reference of
 every `loop` command. RFCs and tasks live in GitHub issues unless you choose
 the Agentistics board: `docs/loopwright/tracker.md` says how, and what lives
-where.
+where. The specialists open as subagents, or, if you turn it on, as visible
+sessions of Agentistics: `docs/loopwright/workers.md`.
 
 ## Flow
 
@@ -171,4 +172,5 @@ of them bear directly on the mechanics above:
 
 The skills reach RFCs and tasks only through `node .loopwright/tracker/cli.mjs`,
 so they work the same on GitHub issues and on the board. Choosing between them
-is in `docs/loopwright/tracker.md`.
+is in `docs/loopwright/tracker.md`. They open each agent through one step, so
+they work the same with subagents and with workers: `docs/loopwright/workers.md`.
