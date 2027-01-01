@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { boardCtx, rfcWithTasks, piece, writes } from './board-ctx.mjs';
 import { repoRoutes } from './fake-repo.mjs';
 import { prOf } from './fake-pulls.mjs';
+import { agentaskAdapter } from '../../tracker/adapters/agentask.mjs';
 
 // The RFC is #1, One is #2, Two is #3 (the mirror makes the issues in the order of the writes).
 const scene = async (body, { base = 'main' } = {}) => {
@@ -146,5 +147,22 @@ describe('finish and the issue (A4)', () => {
     const result = await finish(board, tasks[0]);
     expect(result.code).toBe(0);
     expect(result.out.split('\n').at(-1)).toMatch(/issue is not recorded.*reconcile/);
+  });
+});
+
+describe('finish with the board down (A6)', () => {
+  it('queues, leaves the issue alone, and the replay makes no call to GitHub', async () => {
+    const { board, repo, tasks } = await carrying();
+    const written = writes(board).length;
+    await board.fake.stop();
+    const result = await finish(board, tasks[0]);
+    expect([result.code, result.out.startsWith('queued'), writes(board).length]).toEqual([0, true, written]);
+    await board.fake.restart();
+    const before = board.calls.length;
+    const { report } = await agentaskAdapter(board.ctx).replay();
+    expect(report.length).toBeGreaterThan(0);
+    expect(piece(board, tasks[0]).status).toBe('done');
+    expect(board.calls.length).toBe(before);
+    expect(repo.issues[1].state).toBe('open');
   });
 });
