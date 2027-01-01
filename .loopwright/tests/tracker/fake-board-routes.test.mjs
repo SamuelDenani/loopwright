@@ -71,6 +71,19 @@ describe('fake board pieces and comments', () => {
     expect((await at(one, { title: ' ' })).status).toBe(400);
   });
 
+  it('refuses a status the board does not list until it is listed', async () => {
+    const card = await makeCard('S');
+    const id = (await send(board, 'POST', `/api/tasks/${card.id}/subtasks`, { title: 'x' })).body.id;
+    const set = (status) => send(board, 'POST', `/api/tasks/${card.id}/subtasks`, { id, status });
+    for (const status of ['backlog', 'abandoned']) {
+      const refused = await set(status);
+      expect([refused.status, refused.body.message]).toEqual([400, 'unknown_status']);
+      board.book.statuses.push({ id: status, label: status });
+      expect((await set(status)).body.ok).toBe(true);
+      const read = (await send(board, 'GET', `/api/tasks/${card.id}`)).body.task.subtasks;
+      expect(read.find((p) => p.id === id).status).toBe(status);
+    }
+  });
 });
 
 describe('fake board comments', () => {
