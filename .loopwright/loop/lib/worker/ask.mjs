@@ -1,5 +1,4 @@
 /** `loop worker ask <dispatch> --rfc <N>`: the one message to a worker that finished its turn with no answer. agentop has no command that sends one, so the leader sends it. */
-import { withLock } from '../lock.mjs';
 import { place } from '../ledger/place.mjs';
 import { record } from '../ledger/record.mjs';
 import { refused } from '../refusal.mjs';
@@ -9,6 +8,7 @@ import { sessions, stateOf } from './sessions.mjs';
 import { nextStep } from './state.mjs';
 import { eventOf, lookup, problemOf } from './target.mjs';
 import { ASK_USAGE } from './usage.mjs';
+import { withWorkerLock } from './worker-lock.mjs';
 
 const problem = problemOf('worker-ask');
 
@@ -33,5 +33,5 @@ export async function ask(argv, ctx) {
   if (!args?.id) return { code: 2, out: ASK_USAGE };
   const found = place(ctx, args.rfc);
   if (found.problems) return refused(found.problems);
-  return withLock(`${found.file}.${args.id}.ask.lock`, () => locked(ctx, found, args));
+  return withWorkerLock(found.file, () => locked(ctx, found, args));
 }

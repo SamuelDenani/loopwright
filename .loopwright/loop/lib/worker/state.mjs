@@ -22,11 +22,14 @@ function waiting(openedAt, askedAt, now) {
   return waited < GRACE_MS ? 'working' : 'silent';
 }
 
+const cannotSay = (listRead, row) => !listRead || (row && !KNOWN.has(row.status));
+const isGone = (row) => !row || GONE.has(row.status) || row.activity === 'exited';
+
 /** One of `answered`, `unknown`, `ended`, `lost`, `needs-person`, `working`, `silent`. */
 export function workerState({ answered, row, listRead, openedAt, askedAt, now }) {
   if (answered) return 'answered';
-  if (!listRead || (row && !KNOWN.has(row.status))) return 'unknown';
-  if (!row || GONE.has(row.status) || row.activity === 'exited') return 'ended';
+  if (cannotSay(listRead, row)) return 'unknown';
+  if (isGone(row)) return 'ended';
   if (row.status === 'lost') return 'lost';
   if (row.activity === 'waiting') return waiting(openedAt, askedAt, now);
   return BY_ACTIVITY[row.activity] ?? 'unknown';

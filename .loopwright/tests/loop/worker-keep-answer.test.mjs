@@ -52,7 +52,9 @@ describe('keeping an answer', () => {
     writeFileSync(join(dir, 'blocker'), 'a file where a folder should be');
     expect(() => keepAnswer(join(dir, 'blocker', 'answer.md'), 'x')).toThrow();
   });
+});
 
+describe('keeping an answer that cannot be written', () => {
   it('leaves nothing behind when the write fails half way, as on a full disk', () => {
     const dir = tmp();
     // The shell limits the size of a file to 2 KB (4 blocks of 512 bytes): the write of a longer one fails with EFBIG after the file is made.

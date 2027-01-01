@@ -3,7 +3,6 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { shown as idOf } from '../ledger/ids.mjs';
 import { git } from '../ledger/git.mjs';
-import { withLock } from '../lock.mjs';
 import { place } from '../ledger/place.mjs';
 import { record } from '../ledger/record.mjs';
 import { refused } from '../refusal.mjs';
@@ -16,6 +15,7 @@ import { sessions, stateOf } from './sessions.mjs';
 import { nextStep } from './state.mjs';
 import { eventOf, lookup, problemOf } from './target.mjs';
 import { END_USAGE } from './usage.mjs';
+import { withWorkerLock } from './worker-lock.mjs';
 
 const problem = problemOf('worker-end');
 const TIMEOUT_MS = 20_000;
@@ -76,5 +76,5 @@ export async function end(argv, ctx) {
   if (!args?.id) return { code: 2, out: END_USAGE };
   const found = place(ctx, args.rfc);
   if (found.problems) return refused(found.problems);
-  return withLock(`${found.file}.${args.id}.end.lock`, () => locked(ctx, found, args));
+  return withWorkerLock(found.file, () => locked(ctx, found, args));
 }

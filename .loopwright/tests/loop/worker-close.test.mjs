@@ -1,8 +1,8 @@
 import { beforeAll, describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { RFC, SLOW, dispatchOf, reviewBrief, textOf, warm } from './ledger-support.mjs';
+import { RFC, SLOW, textOf, warm } from './ledger-support.mjs';
 import { fakeAgentop } from '../support/fake-agentop.mjs';
-import { OUTCOMES, SESSION, asLeader, giveBack, openedShop, recordReturn } from './worker-answer-support.mjs';
+import { OUTCOMES, SESSION, asLeader, giveBack, listing, openedShop, recordReturn } from './worker-answer-support.mjs';
 import { END, EXITED, snapshot } from './worker-end-support.mjs';
 import { answerOf } from './worker-answer-support.mjs';
 import { open, settingsOf, workerEvents, workerShop } from './worker-open-support.mjs';
@@ -21,10 +21,10 @@ async function recorded() {
 }
 
 describe('loop worker close (A5)', () => {
-  it('retires the session, takes the settings file out, records closed, and keeps the run folder', async () => {
+  it('asks agentop to retire the session, which stays listed until it has been quiet, takes the settings file out, records closed, and keeps the run folder', async () => {
     const shop = await recorded();
     const { code, out } = await asLeader(shop, CLOSE);
-    expect({ code, out }).toEqual({ code: 0, out: `d1 closed: session ${SESSION} retired, and the settings file is gone. The run folder stays until the worktree goes.` });
+    expect({ code, out }).toEqual({ code: 0, out: `d1 closed: session ${SESSION} asked to retire, and the settings file is gone. The run folder stays until the worktree goes.` });
     expect(retires(shop)).toEqual([['session', 'retire', SESSION, '--json']]);
     expect(existsSync(settingsOf(shop))).toBe(false);
     expect(workerEvents(shop).at(-1)).toMatchObject({ state: 'closed', session: SESSION });
@@ -54,7 +54,7 @@ describe('loop worker close (A5)', () => {
     shop.fake.set({ killExit: 1 });
     const { code, out } = await asLeader(shop, CLOSE);
     expect(code).toBe(1);
-    expect(out).toContain('did not retire');
+    expect(out).toContain('did not accept the request to retire');
     expect(existsSync(settingsOf(shop))).toBe(false);
     expect(workerEvents(shop).at(-1).state).toBe('opened');
     shop.fake.set({ killExit: 0 });
@@ -69,6 +69,18 @@ describe('loop worker close (A5) (2)', () => {
     const empty = fakeAgentop({}, { AGENTOP_MANAGED_ID: 'session-1' });
     expect((await asLeader(shop, CLOSE, { env: empty.env })).code).toBe(0);
     expect(retires({ fake: empty })).toEqual([]);
+    expect(workerEvents(shop).at(-1).state).toBe('closed');
+  });
+
+  it.each([
+    ['exited', { status: 'exited', activity: 'waiting' }],
+    ['closed', { status: 'closed', activity: 'waiting' }],
+    ['exited by its activity', { status: 'running', activity: 'exited' }],
+  ])('counts a session that is listed as %s as gone, and makes no call to retire it', async (_name, row) => {
+    const shop = await recorded();
+    listing(shop, row);
+    expect((await asLeader(shop, CLOSE)).code).toBe(0);
+    expect(retires(shop)).toEqual([]);
     expect(workerEvents(shop).at(-1).state).toBe('closed');
   });
 
@@ -88,17 +100,16 @@ describe('loop worker close, the settings file', () => {
     expect(readFileSync(settingsOf(shop), 'utf8')).toBe('{"theme":"mine"}');
   });
 
-  it('stays while another worker is open in the same worktree, and goes with the last one', async () => {
-    const shop = await workerShop({ reviewer: true });
-    await dispatchOf(shop.root, reviewBrief(['d1'], { scope: 'step' }));
+  it('stays while another worker that is still open is in the same worktree, and goes with the last one', async () => {
+    const shop = await workerShop({ reviewers: 2 });
     await open(shop, 'd2');
     await open(shop, 'd3');
-    for (const id of ['d2', 'd3']) {
-      await giveBack(shop, { outcome: 'blocked', waitsFor: 'The migration.' }, id);
-      await recordReturn(shop, id);
-    }
+    await giveBack(shop, { outcome: 'blocked', waitsFor: 'The migration.' }, 'd2');
+    await recordReturn(shop, 'd2');
     expect((await asLeader(shop, ['close', 'd2', '--rfc', String(RFC)])).code).toBe(0);
     expect(existsSync(settingsOf(shop))).toBe(true);
+    await giveBack(shop, { outcome: 'blocked', waitsFor: 'The migration.' }, 'd3');
+    await recordReturn(shop, 'd3');
     expect((await asLeader(shop, ['close', 'd3', '--rfc', String(RFC)])).code).toBe(0);
     expect(existsSync(settingsOf(shop))).toBe(false);
   });
