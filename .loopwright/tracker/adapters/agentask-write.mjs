@@ -39,7 +39,7 @@ export async function createRfc({ ctx, board, url }, { title, body }) {
 }
 
 // The first paragraph that is not a heading, cut to fit on a card.
-const summaryOf = (text) => {
+export const summaryOf = (text) => {
   const paragraph = text.split(/\n\s*\n/).map((part) => part.trim()).find((part) => part && !part.startsWith('#')) ?? '';
   return paragraph.length > SUMMARY_MAX ? `${paragraph.slice(0, SUMMARY_MAX - 1)}…` : paragraph;
 };
