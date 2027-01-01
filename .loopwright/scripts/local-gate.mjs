@@ -21,6 +21,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isMain } from './lib/is-main.mjs';
 import { CONFIG_PATH, HOST_ROOT, LOOPWRIGHT_DIR, REPORTS_DIR, SCRIPTS_DIR } from './lib/paths.mjs';
+import { repoOf } from './lib/repo.mjs';
 
 export const LOCAL_CONTEXT = 'Quality gate (local)';
 
@@ -87,9 +88,11 @@ function score(head, run) {
 
 function publish(sha, report, remote, run) {
   const { blocking = 0, warning = 0 } = report.counts;
+  const repo = repoOf(run, remote);
+  if (!repo) return `git cannot resolve the remote "${remote}" to a GitHub repository`;
   const post = () =>
     run('gh', [
-      'api', '--method', 'POST', `repos/{owner}/{repo}/statuses/${sha}`,
+      'api', '--method', 'POST', `repos/${repo}/statuses/${sha}`,
       '-f', `state=${report.verdict === 'pass' ? 'success' : 'failure'}`,
       '-f', `context=${LOCAL_CONTEXT}`,
       '-f', `description=${blocking} blocker(s), ${warning} warning(s), scored outside CI`,
