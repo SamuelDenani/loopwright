@@ -95,11 +95,16 @@ node .loopwright/tracker/cli.mjs release <rfc>
 
 ## Sending work upstream
 
-To send work to the original project from a fork, link the upstream issue to a task once; `link` reads that issue and never writes there.
+In a fork, open or find the issue in the original project, then link it to the task once. `link` reads that issue once and never writes there.
 
 ```bash
 node .loopwright/tracker/cli.mjs link <task-1> --issue up/proj#7
+node .loopwright/tracker/cli.mjs trailer <task-1> --base dev --repo up/proj
 ```
+
+- `trailer ... --repo up/proj` prints the short form, `Closes #7`. Put it in the PR body. `trailer` without `--repo` never mentions the issue, so merging in the fork closes nothing upstream.
+- Open the PR by hand, from a branch made from upstream's own, without `.loopwright/` and `docs/rfcs/`.
+- A closing keyword has no effect in a PR whose base is not the default branch, so then the maintainer closes the issue.
 
 ## When the board is down
 
