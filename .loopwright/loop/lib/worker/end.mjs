@@ -23,13 +23,17 @@ const TIMEOUT_MS = 20_000;
 // A worker that is gone is ended as it is. One that may still run is killed first, and ended only when agentop confirms it. Silent after one ask counts as that.
 const KILL_FIRST = new Set(['lost', 'silent']);
 
-/** The state that lets a worker be ended, or the sentence that says why not. */
-function endable(state, id, worker, ctx, rfc) {
-  const now = stateOf(state, id, sessions(ctx), ctx.now.getTime());
+// With the word of the person that it stopped, Agentistics is not asked: a list that was not read says `unknown` unless an answer is there.
+const NOT_READ = { read: false, rows: [] };
+
+/** The state that lets a worker be ended, or the sentence that says why not. `stopped`: what the person said, for a worker that Agentistics cannot be asked about. */
+function endable(state, id, worker, ctx, { rfc, stopped }) {
+  const now = stateOf(state, id, stopped === undefined ? sessions(ctx) : NOT_READ, ctx.now.getTime());
   const asked = worker.state === 'asked';
-  if (now === 'ended' || now === 'lost' || (now === 'silent' && asked)) return { now };
+  if (now === 'ended' || now === 'lost' || (now === 'silent' && asked) || (now === 'unknown' && stopped !== undefined)) return { now };
   const ids = { dispatch: id, rfc, session: shown(worker.session), asked, root: ctx.root, cwd: worker.cwd };
-  return { why: `${id} is ${now}, and only a worker that is ended, lost, or silent after it was asked is ended here: ${nextStep(now, ids)}` };
+  const person = now === 'unknown' ? ' If the person says it stopped, run this again with --stopped "what they said".' : '';
+  return { why: `${id} is ${now}, and only a worker that is ended, lost, or silent after it was asked is ended here: ${nextStep(now, ids)}${person}` };
 }
 
 /** Why the worktree is not the one to put back, or null: HEAD has to be on a branch of the task. A worktree that is gone has none to check. */
@@ -48,10 +52,14 @@ function kill(ctx, session) {
 function readiness(ctx, found, args) {
   const seen = lookup(found.file, args.id);
   if (seen.why) return seen;
-  const chosen = endable(seen.state, args.id, seen.worker, ctx, args.rfc);
+  const chosen = endable(seen.state, args.id, seen.worker, ctx, args);
   return chosen.why ? chosen : { ...seen, ...chosen, why: placeProblem(seen.dispatch, seen.worker.cwd) };
 }
 
+function whyOf(now, stopped) {
+  if (stopped !== undefined) return `stopped, the person said: ${shown(stopped)}`;
+  return now === 'silent' ? 'silent twice' : now;
+}
 const patchOf = (worker, id) => join(worker.cwd, '.loopwright/run', id, 'left.patch');
 
 /** What would stop the end, found before anything is killed: another live worker in the worktree, or a worktree that cannot be put back. */
@@ -85,7 +93,7 @@ async function finish(ctx, found, ready, args) {
     return problem(error.message);
   }
   if (!left.gone && othersIn(state, args.id, worker.cwd).length === 0) takeSettingsOut(worker.cwd);
-  const event = eventOf(ctx, args.id, worker, 'ended', { why: now === 'silent' ? 'silent twice' : now, ...(left.head ? { head: left.head } : {}), ...(left.patch ? { patch: left.patch } : {}) });
+  const event = eventOf(ctx, args.id, worker, 'ended', { why: whyOf(now, args.stopped), ...(left.head ? { head: left.head } : {}), ...(left.patch ? { patch: left.patch } : {}) });
   const result = await record(found.file, (current) => (isOpen(dispatchOf(current, args.id) ?? { returned: true })
     ? { event }
     : { problems: [{ rule: 'worker-end', what: `${args.id} is not open any more (it came back or was replaced while it was being ended), so no line was written. Its session is gone, ${kept(left)}, and the worktree is clean.` }] }));
@@ -103,8 +111,10 @@ async function locked(ctx, found, args) {
 }
 
 export async function end(argv, ctx) {
-  const args = parseWorker(argv);
-  if (!args?.id) return { code: 2, out: END_USAGE };
+  const parsed = parseWorker(argv, { stopped: { type: 'string' } });
+  const stopped = parsed?.values.stopped;
+  if (!parsed?.id || (stopped !== undefined && stopped.trim() === '')) return { code: 2, out: END_USAGE };
+  const args = { id: parsed.id, rfc: parsed.rfc, stopped };
   const found = place(ctx, args.rfc);
   if (found.problems) return refused(found.problems);
   return withWorkerLock(found.file, () => locked(ctx, found, args));

@@ -6,5 +6,5 @@ export const RETURN_USAGE = 'Usage: loop worker return <dispatch> --input <file|
 export const STATUS_USAGE = 'Usage: loop worker status --rfc <N> [--json]';
 export const WAIT_USAGE = 'Usage: loop worker wait --rfc <N> [--timeout <seconds>]';
 export const ASK_USAGE = 'Usage: loop worker ask <dispatch> --rfc <N>';
-export const END_USAGE = 'Usage: loop worker end <dispatch> --rfc <N>';
+export const END_USAGE = 'Usage: loop worker end <dispatch> --rfc <N> [--stopped <said>]';
 export const CLOSE_USAGE = 'Usage: loop worker close <dispatch> --rfc <N>';
