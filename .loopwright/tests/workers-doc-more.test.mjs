@@ -80,3 +80,20 @@ describe('what the page says of the commands as they are built', () => {
     expect(flat).toMatch(/a row still listed after a good `close` is normal/);
   });
 });
+
+describe('the states that Agentistics does not show', () => {
+  const onboarding = readFileSync(join(resolve(import.meta.dirname, '../..'), 'docs/loopwright/onboarding.md'), 'utf8').replace(/\s+/g, ' ');
+
+  it('are in one line of the page: opened again in the worktree, never made again, and a returned one is closed', () => {
+    expect(flat).toMatch(/`status` also lists what Agentistics does not show: `opening` \(its start was not confirmed[^)]*\) and `waiting` \(no room\) say to open the worker again in its worktree, never to make the dispatch again, and `returned` \(it came back and was not closed\) says to close it\. `wait` never waits for these/);
+  });
+
+  it('are in the `status` part of onboarding.md, with `wait` that comes back at once for them', () => {
+    expect(onboarding).toMatch(/`status` lists, besides, three workers that Agentistics may not list: `opening` .*`worker open <d> --rfc <N>` again, in the worktree of the worker, which looks for its session first, and never a new dispatch\), `waiting` \(no room: the same line, later\) and `returned` .*the line is `worker close`\)\. `wait` prints them and never waits for them: when they are all that is left it comes back at once/);
+  });
+
+  it('are in the summary of the command', async () => {
+    const { summary } = await import('../loop/commands/worker.mjs');
+    expect(summary).toContain('status also lists a worker not confirmed as started, one that waits for room, and one that came back and is not closed');
+  });
+});

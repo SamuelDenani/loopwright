@@ -16,10 +16,11 @@ function clockAt(minutes, doing = async () => {}) {
 const total = (clock) => clock.slept.reduce((sum, ms) => sum + ms, 0);
 
 describe('loop worker wait', () => {
-  it('says so when no worker is open, and sleeps for nothing', async () => {
+  it('says so when no worker is open (the one that came back is closed), and sleeps for nothing', async () => {
     const shop = await openedShop();
     await giveBack(shop, OUTCOMES.done);
     await recordReturn(shop);
+    await asLeader(shop, ['close', 'd1', '--rfc', String(RFC)]);
     const clock = clockAt(5);
     expect(await leaderWith(shop, WAIT(), clock.ctx)).toEqual({ code: 0, out: `No worker is open for RFC ${RFC}.` });
     expect(clock.slept).toEqual([]);

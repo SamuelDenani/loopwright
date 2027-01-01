@@ -39,14 +39,13 @@ node .loopwright/loop/cli.mjs onboard status
 - Exit 1: say what `status` lists as missing, and start `/onboard`. Do nothing
   of this skill until it is complete.
 
-Then tell the person the line that says which tracker is in use:
+Then tell the person the lines that say which tracker is in use and who opens the agents:
 
 ```bash
 node .loopwright/tracker/cli.mjs which
-node .loopwright/loop/cli.mjs worker check
+node .loopwright/loop/cli.mjs worker check [--workers <value>]
 ```
 
-Tell the person the line of `worker check` too: it says who opens the agents.
 `--workers <value>` may follow the reference: it is an argument of the skill, and
 goes to `worker check`, `worker open` and `/babysit-pr`. Exit 1: say what it printed
 and stop; never change the opener yourself.
@@ -211,12 +210,12 @@ of `worker check` says: `workers: subagent`, or the other.
   and record it, below.
 - **Worker**: the coordinator plays every lead.
   - Open, in the task's worktree: `node .loopwright/loop/cli.mjs worker open <id> --rfc <RFC>` (`--workers <value>` too, when the person gave one).
-    Exit 1: its `REFUSED` line says why; for no room the dispatch waits: go on with what runs,
-    and open it again after the next answer; with nothing running, tell the person and stop.
-  - Resuming: `node .loopwright/loop/cli.mjs worker status --rfc <RFC>` first. A dispatch whose worker is
-    live is waited for, never made again; `--reason` is refused while it is live, and the line says to wait for it or to `worker end` it.
+    Exit 1: its `REFUSED` line says why, and the person is told at once. Only for no room (`no room for`) the dispatch waits: go on with what runs,
+    and open it again after the next answer; with nothing running, stop.
+  - Resuming: `node .loopwright/loop/cli.mjs worker status --rfc <RFC>` first, and do what each line says. A dispatch that is
+    `opening` or `waiting` is opened again, and one that is live is waited for, never made again (`--reason` is refused while it is live); one that `returned` is closed.
   - Wait, in any worktree: `node .loopwright/loop/cli.mjs worker wait --rfc <RFC>`, with a timeout of 10 minutes for the call,
-    again at its own timeout, until a line is more than `working`. Do what that line says.
+    again at its own timeout, until a line is more than `working`.
   - `answered`: record it with the command that its line ends with (it goes to the task's worktree), and then `node .loopwright/loop/cli.mjs worker close <id> --rfc <RFC>`.
   - `needs-person`: tell the person which window, never answer for them, and `wait` again with `--told <id>`.
   - `silent`: `node .loopwright/loop/cli.mjs worker ask <id> --rfc <RFC>` prints the message to send to its session.

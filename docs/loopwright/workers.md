@@ -39,7 +39,7 @@ In the task's worktree, both kept out of git:
 - `.loopwright/run/<dispatch>/` has the prompt, the answer and, for a worker that ended, the patch of what it had not committed. The run folder stays as long as the worktree does.
 - `.claude/settings.local.json` runs the session as the specialist, denies it the `Agent` tool (and `Edit`, `Write` and `NotebookEdit` for a reviewer) and adds the guard as a hook. A repo that tracks that file is refused.
 
-The worker hands in its answer with `loop worker return`, which checks its shape and keeps it once. It never writes to the ledger or to the tracker: the coordinator verifies it and records it.
+The worker hands in its answer with `loop worker return`, which checks its shape and keeps it once. It never writes to the ledger or to the tracker: the coordinator records it, where the ledger checks it, and then checks the work itself.
 
 The coordinator opens each dispatch with `loop worker open`, then looks with `loop worker wait` and `loop worker status`. For a worker that stopped it runs `loop worker ask` or `loop worker end`, and `loop worker close` once the answer is recorded. Each line of `status` and `wait` says what to do in words, and then gives the command last, as `cd <folder> && node .loopwright/loop/cli.mjs ...`, so that it works copied whole from any folder. `ledger return` prints the line that closes the worker. The hook of the guard is `loop worker guard`. [onboarding.md](onboarding.md) has each command.
 
@@ -51,13 +51,15 @@ The guard refuses what would make a worker start sessions or write outside its a
 
 | State | How it is known | What the leader does |
 |---|---|---|
-| `answered` | A valid answer file, whatever the session does | Verifies it, records it, then closes the worker: the session is asked to retire, and it ends a little later |
+| `answered` | A valid answer file, whatever the session does | Records it (the ledger checks it), then closes the worker: the session is asked to retire, and it ends a little later |
 | `working` | Listed and active, or just opened | Waits |
 | `needs-person` | The session waits for an approval | Tells you which window, then waits again with `--told`, until its state changes |
 | `silent` | The turn is over and there is no answer | Asks once for it. The second time it is `ended` |
 | `ended` | The session exited, or is gone from a list that could be read | Saves uncommitted work as a patch, puts the worktree back on its last commit, opens a new dispatch that says what is there |
 | `lost` | Agentistics lost track of it | The same, after it confirms that the session is not running |
 | `unknown` | The list could not be read | Waits. It is never counted as dead. After two waits that end with it, it tells you and stops waiting on that one |
+
+`status` also lists what Agentistics does not show: `opening` (its start was not confirmed, for example because the leader was lost) and `waiting` (no room) say to open the worker again in its worktree, never to make the dispatch again, and `returned` (it came back and was not closed) says to close it. `wait` never waits for these, and a fresh coordinator follows the line.
 
 `end` checks everything that can refuse before it kills anything, and if an answer arrived in the meantime it refuses and says to record it. A third dispatch after two that ended on the same work is refused until you rule on it. A dispatch is not made again with `--reason` while its worker is live: wait for it, or end it.
 

@@ -9,9 +9,13 @@ const section = (n) => read(EXECUTE).split(/^## /m).find((one) => one.startsWith
 const rule = (n) => read(BABYSIT).split(/^\d\. \*\*/m)[n].replace(/\s+/g, ' ');
 
 describe('resuming with workers', () => {
-  it('looks at `worker status` first: a dispatch whose worker is live is waited for, never made again, and `--reason` is refused for it', () => {
-    expect(part).toMatch(/Resuming: `node \.loopwright\/loop\/cli\.mjs worker status --rfc <RFC>` first\. A dispatch whose worker is live is waited for, never made again/);
-    expect(part).toMatch(/`--reason` is refused while it is live, and the line says to wait for it or to `worker end` it/);
+  it('looks at `worker status` first and does what each line says: opening or waiting is opened again, live is waited for, never made again, returned is closed', () => {
+    expect(part).toMatch(/Resuming: `node \.loopwright\/loop\/cli\.mjs worker status --rfc <RFC>` first, and do what each line says\./);
+    expect(part).toMatch(/A dispatch that is `opening` or `waiting` is opened again, and one that is live is waited for, never made again \(`--reason` is refused while it is live\); one that `returned` is closed/);
+  });
+
+  it('shows the flag of `worker check` in the code block of section 0', () => {
+    expect(read(EXECUTE)).toMatch(/```bash\nnode \.loopwright\/tracker\/cli\.mjs which\nnode \.loopwright\/loop\/cli\.mjs worker check \[--workers <value>\]\n```/);
   });
 
   it('is pointed at by the resuming list and by /babysit-pr, with no word of worker of their own', () => {
@@ -58,8 +62,8 @@ describe('what the leader does with each line of `wait`', () => {
     expect(part).toMatch(/`unknown`, after two waits that end with it: tell the person and stop waiting on that one; once they closed its window, add `--stopped "<said>"` to `worker end`/);
   });
 
-  it('tells the person and stops when there is no room and nothing runs', () => {
-    expect(part).toMatch(/for no room the dispatch waits: go on with what runs, and open it again after the next answer; with nothing running, tell the person and stop/);
+  it('tells the person of any refusal at once, and waits only for no room, and stops when nothing runs', () => {
+    expect(part).toMatch(/Only for no room \(`no room for`\) the dispatch waits: go on with what runs, and open it again after the next answer; with nothing running, stop/);
   });
 
   it('records the answer before it closes the worker, and opens a new dispatch after `end`', () => {

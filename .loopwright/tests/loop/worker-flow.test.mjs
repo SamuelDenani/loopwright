@@ -61,7 +61,7 @@ describe('the wave of an RFC with three tasks on workers (A2)', () => {
 describe('what the leader copies from the line of `wait`', () => {
   it('works as printed: the whole `cd <worktree> && ...` line of an answered worker names its worktree and its RFC, and records the return', () => {
     const wt = flow.shop.trees[61];
-    const line = `d1 answered, session fake-1: verify it, then record it in its worktree: cd ${wt} && node .loopwright/loop/cli.mjs ledger return --dispatch d1 --input ${wt}/.loopwright/run/d1/answer.md --rfc 12`;
+    const line = `d1 answered, session fake-1: record it in its worktree, where the ledger checks it: cd ${wt} && node .loopwright/loop/cli.mjs ledger return --dispatch d1 --input ${wt}/.loopwright/run/d1/answer.md --rfc 12`;
     expect(flow.seen.answered.out.split('\n')[0]).toBe(line);
     expect(flow.seen.copied.command).toBe(line.slice(line.indexOf(': cd ') + 2));
     expect(flow.seen.copied).toMatchObject({ code: 0, out: `recorded return of d1: done\n${closeNote(flow.shop, 61, 'd1')}` });

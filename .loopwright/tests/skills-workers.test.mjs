@@ -15,7 +15,9 @@ function workerLines(file) {
   const said = (lines) => lines.split('\n').filter((line) => /worker/i.test(line.replaceAll('--workers', '')));
   return { all: said(text), outside: said(text).filter((line) => !allowed.includes(line)) };
 }
-const workerCalls = SKILLS.flatMap((file) => callsIn(read(file)).filter(({ command }) => command === 'worker').map(({ words }) => ({ file, words: words.slice(1) })));
+// A flag shown as `[--flag <value>]` is optional: the call is checked without it.
+const withoutOptional = (words) => words.join(' ').replace(/\s*\[--[a-z]+ <[^>]+>\]/g, '').split(' ');
+const workerCalls = SKILLS.flatMap((file) => callsIn(read(file)).filter(({ command }) => command === 'worker').map(({ words }) => ({ file, words: withoutOptional(words.slice(1)) })));
 
 describe('the opening step of the skills (A1)', () => {
   it('is one part of section 4 of /execute-issue, and the only place with the openers', () => {
@@ -56,12 +58,12 @@ describe('the openers of section 4', () => {
 
   it('keep the subagent as it was, and tell the person the line of `worker check` at the start', () => {
     expect(part).toMatch(/\*\*Subagent\*\*: open the generic agent of the role.*never paste the text/);
-    expect(flat(EXECUTE)).toMatch(/Tell the person the line of `worker check` too: it says who opens the agents.*Exit 1: say what it printed and stop; never change the opener yourself/);
+    expect(flat(EXECUTE)).toMatch(/Then tell the person the lines that say which tracker is in use and who opens the agents.*Exit 1: say what it printed and stop; never change the opener yourself/);
   });
 
   it('say what the worker does: the coordinator leads, no room waits, a person is never answered for, and a ruling is told', () => {
     expect(part).toMatch(/the coordinator plays every lead/);
-    expect(part).toMatch(/Exit 1: its `REFUSED` line says why; for no room the dispatch waits: go on with what runs, and open it again after the next answer/);
+    expect(part).toMatch(/Exit 1: its `REFUSED` line says why, and the person is told at once\. Only for no room \(`no room for`\) the dispatch waits: go on with what runs, and open it again after the next answer/);
     expect(part).toMatch(/`needs-person`: tell the person which window, never answer for them/);
     expect(part).toMatch(/`toldByPerson` in an answer is a ruling; a changed criterion is a changed text, approved again/);
   });

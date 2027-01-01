@@ -55,7 +55,7 @@ export function makeDispatch(args, ctx, where) {
       const id = state.next;
       const prompt = promptFile(where.home, where.key, where.rfc, id);
       const event = eventOf({ ctx, id, prompt, built, reason: said.value, head });
-      const found = checkDispatch(state, event);
+      const found = checkDispatch(state, event, where.rfc);
       if (found.length > 0) return fail(found);
       const twin = event.reason === undefined ? undefined : twinOf(state, event);
       return { event: { ...event, replaces: twin?.id }, write: { path: prompt, text: built.build(factsOf(state, event)) } };

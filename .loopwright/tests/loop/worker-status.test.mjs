@@ -60,12 +60,12 @@ describe('loop worker status, one case for each state (A2)', () => {
 });
 
 describe('loop worker status, one case for each state (A2) (2)', () => {
-  it('is answered, whatever the session does, and says to verify and record it', async () => {
+  it('is answered, whatever the session does, and says to record it, where the ledger checks it', async () => {
     const shop = await openedShop();
     await giveBack(shop, OUTCOMES.done);
     listing(shop, row('lost', 'working'));
     const wt = realpathSync(shop.wt);
-    expect(await stateOf(shop)).toContain(`d1 answered, session ${SESSION}: verify it, then record it in its worktree: cd ${wt} ${STEP(`ledger return --dispatch d1 --input ${wt}/.loopwright/run/d1/answer.md --rfc ${RFC}`)}`);
+    expect(await stateOf(shop)).toContain(`d1 answered, session ${SESSION}: record it in its worktree, where the ledger checks it: cd ${wt} ${STEP(`ledger return --dispatch d1 --input ${wt}/.loopwright/run/d1/answer.md --rfc ${RFC}`)}`);
   });
 
   it('is silent twice, and ended in what the leader does, once it was asked and is silent again', async () => {
@@ -77,10 +77,11 @@ describe('loop worker status, one case for each state (A2) (2)', () => {
 });
 
 describe('loop worker status, what it lists and how', () => {
-  it('says so when no worker is open, and for a dispatch that came back', async () => {
+  it('says so when no worker is open, and for a dispatch that came back and was closed', async () => {
     const shop = await openedShop();
     await giveBack(shop, OUTCOMES.done);
     await recordReturn(shop);
+    await asLeader(shop, ['close', 'd1', '--rfc', String(RFC)]);
     expect(await asLeader(shop, STATUS)).toEqual({ code: 0, out: `No worker is open for RFC ${RFC}.` });
   });
 

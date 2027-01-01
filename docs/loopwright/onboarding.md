@@ -418,6 +418,13 @@ line says what to do in words first and then gives the command last, as
 whole, from any folder. The `answered` command is `ledger return --dispatch <d>
 --input <absolute answer.md> --rfc <N>`, and it goes into the worktree of the worker,
 where `ledger return` has to run; the others go into the folder you ran `status` in.
+`status` lists, besides, three workers that Agentistics may not list: `opening`
+(the start was not confirmed, for example because the leader was lost: the line is
+`worker open <d> --rfc <N>` again, in the worktree of the worker, which looks for its
+session first, and never a new dispatch), `waiting` (no room: the same line, later)
+and `returned` (the dispatch came back and its worker was not closed, for example
+because Agentistics was off: the line is `worker close`). `wait` prints them and never
+waits for them: when they are all that is left it comes back at once.
 A session id, or a reason read from the ledger, is shown as one line, cut.
 `wait --rfc <N> [--timeout <seconds>] [--told <dispatch>]` looks at the answer files
 every 2 seconds and at the list every 15, and comes back as soon as one worker is
