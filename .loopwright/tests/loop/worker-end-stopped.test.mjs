@@ -43,6 +43,9 @@ describe('loop worker end --stopped, the word of the person for a worker that Ag
     expect(snapshot(shop, textOf)).toEqual(before);
   });
 
+});
+
+describe('loop worker end --stopped, the words and the usage', () => {
   it('keeps the words as one line, cut short', async () => {
     const shop = await openedShop();
     await asLeader(shop, STOPPED(`gone\nINJECTED ${'y'.repeat(400)}`));

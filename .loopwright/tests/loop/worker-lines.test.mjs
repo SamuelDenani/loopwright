@@ -50,6 +50,9 @@ describe('the command at the end of each line', () => {
     expect({ code, head: out.split(',')[0] }).toEqual({ code: 0, head: 'd1 working' });
   });
 
+});
+
+describe('the command at the end of each line (2)', () => {
   it('works for a worker that answered: it records the return, in the worktree that has the answer', async () => {
     const shop = await openedShop();
     await giveBack(shop, OUTCOMES.done);

@@ -160,13 +160,9 @@ describe('the fake agentop, the list and the verbs', () => {
   it('only files a request to retire a session, as Agentistics 2.275.0 does: the row is still listed, and one that has ended is refused', () => {
     const { fake, agentop } = machine();
     const { id } = JSON.parse(agentop(...CLAUDE).stdout);
-    const { status, stdout } = agentop('session', 'retire', id, '--json');
-    expect(status).toBe(0);
-    expect(JSON.parse(stdout)).toMatchObject({ id, retire: expect.any(Object), serverRunning: true });
-    expect(fake.rows()[0].status).toBe('running');
+    const first = agentop('session', 'retire', id, '--json');
+    expect([first.status, JSON.parse(first.stdout), fake.rows()[0].status]).toMatchObject([0, { id, retire: expect.any(Object), serverRunning: true }, 'running']);
     fake.set({ states: { [id]: { status: 'exited', activity: 'exited' } } });
-    const ended = agentop('session', 'retire', id, '--json');
-    expect(ended).toMatchObject({ status: 1, stdout: '' });
-    expect(ended.stderr).toContain('has already ended');
+    expect(agentop('session', 'retire', id, '--json')).toMatchObject({ status: 1, stdout: '', stderr: expect.stringContaining('has already ended') });
   });
 });
