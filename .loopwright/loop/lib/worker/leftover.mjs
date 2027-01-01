@@ -4,7 +4,7 @@
  * the last commit, it has to give the tree that `git add -A` would commit now. No stash, which every worktree shares.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, parse, relative, resolve } from 'node:path';
 import { keepAnswer } from './keep-answer.mjs';
@@ -93,6 +93,41 @@ function keep(cwd, env, patch, diff) {
   }
 }
 
+/** The sentence for dirty paths that are a repository of their own, or null. */
+function nestedWhy(cwd, env, dirty) {
+  const nested = nestedRepos(cwd, env, dirty);
+  if (nested.length === 0) return null;
+  return `${nested.join(', ')} in ${cwd} ${nested.length > 1 ? 'are repositories' : 'is a repository'} of their own, and a patch of this one cannot hold what is in them. Commit it inside (git -C <folder> add -A, then git -C <folder> commit), or move the folder out of ${cwd}, then run this again. Nothing was touched.`;
+}
+
+/**
+ * Why `saveLeftover` would refuse, or null, and nothing is touched: the checks that can say no, for a caller that has
+ * something to do first (kill the session) and must not do it for a save that is refused. `patch`: where it would go.
+ */
+export function leftoverProblem({ cwd, branch, patch, env = process.env }) {
+  const why = refusal(cwd, env, branch);
+  if (why) return why;
+  const dirty = dirtyPaths(cwd, env);
+  if (dirty.length === 0) return null;
+  const nested = nestedWhy(cwd, env, dirty);
+  if (nested) return nested;
+  try {
+    // The run folder may not be there yet, so the path is taken from the worktree as git names it.
+    checkPlace(cwd, env, join(realpathSync(cwd), relative(resolve(cwd), resolve(patch))));
+  } catch (error) {
+    return error.message;
+  }
+  return null;
+}
+
+/** The patch of an earlier call that is newest in `dir`, or null: `left.patch`, `left.2.patch`... */
+export function newestPatch(dir) {
+  if (!existsSync(dir)) return null;
+  const made = readdirSync(dir).filter((name) => /^left(\.\d+)?\.patch$/.test(name)).map((name) => ({ name, at: statSync(join(dir, name)).mtimeMs }));
+  made.sort((a, b) => b.at - a.at || b.name.localeCompare(a.name, 'en', { numeric: true }));
+  return made.length === 0 ? null : join(dir, made[0].name);
+}
+
 /**
  * `cwd`: a git worktree with `branch` checked out. Saves what is not committed as a patch at `patch`, or at the next
  * free `name.2.ext` when an earlier patch is there, and puts the worktree back on its last commit. `{ patch, head }`:
@@ -105,10 +140,8 @@ export function saveLeftover({ cwd, branch, patch, env = process.env }) {
   const head = must(cwd, env, ['rev-parse', 'HEAD']).toString().trim();
   const dirty = dirtyPaths(cwd, env);
   if (dirty.length === 0) return { patch: null, head };
-  const nested = nestedRepos(cwd, env, dirty);
-  if (nested.length > 0) {
-    throw new Error(`${nested.join(', ')} in ${cwd} ${nested.length > 1 ? 'are repositories' : 'is a repository'} of their own, and a patch of this one cannot hold what is in them. Commit it inside (git -C <folder> add -A, then git -C <folder> commit), or move the folder out of ${cwd}, then run this again. Nothing was touched.`);
-  }
+  const nested = nestedWhy(cwd, env, dirty);
+  if (nested) throw new Error(nested);
   mkdirSync(resolve(patch, '..'), { recursive: true });
   const scratch = mkdtempSync(join(tmpdir(), 'leftover-'));
   let made = null;

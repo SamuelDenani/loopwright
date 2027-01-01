@@ -56,11 +56,14 @@ function rulingsBlock(state, task) {
   return rulings.length === 0 ? [] : [quote('Rulings on this task, so that you can judge what was deferred:', rulings.map((one) => `${one.question} ${one.decision} Decided by the ${one.by}. If wrong: ${one.costIfWrong}`).join('\n\n'))];
 }
 
+/** What one ended worker left, in lines: its commits, and what it had not committed. A worktree that was gone when it ended left nothing to read. */
+const leftOf = ({ head, ended }) => {
+  if (ended.head === undefined) return ['Its worktree was gone when it ended, so what it had not committed is lost. Look at git log for what it did commit.'];
+  return [ended.head === head ? 'It made no commit.' : `Its commits ${head}..${ended.head} are on the branch.`, ended.patch ? `What it had not committed is in ${ended.patch}.` : 'Nothing was left uncommitted.'];
+};
+
 /** Workers of this same work that ended without an answer: what they left on the branch, and what they had not committed. */
-const endedBlocks = (state, event) => endedRun(state, event).map(({ id, head, ended }) => quote(
-  `${id} ended without an answer. What it left is below: read both, and take only what holds.`,
-  [ended.head === head ? 'It made no commit.' : `Its commits ${head}..${ended.head} are on the branch.`, ended.patch ? `What it had not committed is in ${ended.patch}.` : 'Nothing was left uncommitted.'].join('\n'),
-));
+const endedBlocks = (state, event) => endedRun(state, event).map((one) => quote(`${one.id} ended without an answer. What it left is below: read both, and take only what holds.`, leftOf(one).join('\n')));
 
 /**
  * The blocks for the dispatch `event`, which is about to be recorded in `state`: the base branch, always, and by role

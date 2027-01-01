@@ -1,5 +1,5 @@
 import { beforeAll, describe, it, expect } from 'vitest';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, realpathSync } from 'node:fs';
 import { fakeAgentop } from '../support/fake-agentop.mjs';
 import { RFC, SLOW, ledgerFile, warm } from './ledger-support.mjs';
 import { OUTCOMES, SESSION, asLeader, giveBack, later, listing, openedShop, recordReturn } from './worker-answer-support.mjs';
@@ -7,7 +7,7 @@ import { OUTCOMES, SESSION, asLeader, giveBack, later, listing, openedShop, reco
 beforeAll(warm, SLOW);
 
 const STATUS = ['status', '--rfc', String(RFC)];
-const STEP = (command) => `node .loopwright/loop/cli.mjs ${command}`;
+const STEP = (command) => `&& node .loopwright/loop/cli.mjs ${command}`;
 const row = (status, activity) => ({ status, activity });
 
 /** The state that `loop worker status` says for d1, `minutes` after it was opened. */
@@ -64,14 +64,15 @@ describe('loop worker status, one case for each state (A2) (2)', () => {
     const shop = await openedShop();
     await giveBack(shop, OUTCOMES.done);
     listing(shop, row('lost', 'working'));
-    expect(await stateOf(shop)).toContain(`d1 answered, session ${SESSION}: verify it, then record it: ${STEP(`ledger return --dispatch d1 --input .loopwright/run/d1/answer.md`)}`);
+    const wt = realpathSync(shop.wt);
+    expect(await stateOf(shop)).toContain(`d1 answered, session ${SESSION}: verify it, then record it in its worktree: cd ${wt} ${STEP(`ledger return --dispatch d1 --input ${wt}/.loopwright/run/d1/answer.md --rfc ${RFC}`)}`);
   });
 
   it('is silent twice, and ended in what the leader does, once it was asked and is silent again', async () => {
     const shop = await openedShop();
     listing(shop, row('running', 'waiting'));
     await asLeader(shop, ['ask', 'd1', '--rfc', String(RFC)], { now: later(2) });
-    expect(await stateOf(shop, 4)).toContain(`silent twice, so it is ended: ${STEP(`worker end d1 --rfc ${RFC}`)}`);
+    expect(await stateOf(shop, 4)).toContain(`silent twice, so it is ended: cd ${shop.root} ${STEP(`worker end d1 --rfc ${RFC}`)}`);
   });
 });
 
@@ -86,7 +87,7 @@ describe('loop worker status, what it lists and how', () => {
   it('gives the same as JSON', async () => {
     const shop = await openedShop();
     const { out } = await asLeader(shop, [...STATUS, '--json'], { now: later(5) });
-    expect(JSON.parse(out)).toEqual([{ dispatch: 'd1', state: 'working', session: SESSION, next: `wait: ${STEP(`worker wait --rfc ${RFC}`)}` }]);
+    expect(JSON.parse(out)).toEqual([{ dispatch: 'd1', state: 'working', session: SESSION, next: `keep waiting: cd ${shop.root} ${STEP(`worker wait --rfc ${RFC}`)}` }]);
   });
 
   it('shows a session id that is not text as one line, cut short', async () => {

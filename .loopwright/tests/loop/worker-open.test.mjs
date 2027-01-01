@@ -69,7 +69,7 @@ describe('what loop worker open writes and says', () => {
 
 describe('loop worker open, a reviewer (A1)', () => {
   it('has its own model, may not edit, and runs as the reviewer agent', async () => {
-    const shop = await workerShop({ reviewer: true });
+    const shop = await workerShop({ reviewers: 1 });
     expect((await open(shop, 'd2')).code).toBe(0);
     const [args] = starts(shop);
     expect(args[args.indexOf('--model') + 1]).toBe(dispatchEvent(shop, 'd2').model);

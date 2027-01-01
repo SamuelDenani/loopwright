@@ -1,6 +1,6 @@
 // The program behind the fake `agentop`, written from the behaviour of Agentistics 2.275.0 and nothing else of it.
 // State is a JSON file, so that it holds across processes. A flag it does not know exits 2, so that a wrong flag fails a test.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const VALUE_FLAGS = ['--role', '--cwd', '--name', '--model', '--task', '--subtask', '-p'];
@@ -58,11 +58,20 @@ function endSession(state, id, args) {
   return { status: 0, stdout: args.includes('--json') ? json({ id, retired: true }) : `Killed ${id}.\n` };
 }
 
+// Agentistics 2.275.0 only files a request: exit 0 and a JSON, and the session ends later. One that has ended is refused, with nothing on stdout.
+function retireSession(state, id) {
+  const row = state.rows.find((candidate) => candidate.id === id);
+  if (!row || state.config.killExit) return { status: 1, stderr: `Cannot confirm that ${id} was asked to retire.\n` };
+  const now = { ...row, ...state.config.states?.[id] };
+  if (['exited', 'closed'].includes(now.status) || now.activity === 'exited') return { status: 1, stderr: `Session ${id} has already ended.\n` };
+  return { status: 0, stdout: json({ id, retire: { requested: true }, serverRunning: true }) };
+}
+
 function sessionVerb(state, [sub, ...rest], cwd) {
   if (sub === 'claude') return startSession(state, rest, cwd);
   if (sub === 'list' && rest.join(' ') === '--json') return listSessions(state);
   if (sub === 'kill' && rest.length === 1) return endSession(state, rest[0], rest);
-  if (sub === 'retire' && rest.length === 2 && rest[1] === '--json') return endSession(state, rest[0], rest);
+  if (sub === 'retire' && rest.length === 2 && rest[1] === '--json') return retireSession(state, rest[0]);
   return undefined;
 }
 
@@ -80,6 +89,8 @@ export function run(dir, argv, { cwd, env }) {
   const state = JSON.parse(readFileSync(file, 'utf8'));
   state.calls.push({ args: argv, cwd, managed: env.AGENTOP_MANAGED_ID, offline: env.AGENTISTICS_NO_UPDATE_CHECK });
   const result = answer(state, argv, cwd);
-  writeFileSync(file, JSON.stringify(state));
+  // Beside it and renamed onto it, so that a test that reads the state while a call writes it never sees half of it.
+  writeFileSync(`${file}.${process.pid}.tmp`, JSON.stringify(state));
+  renameSync(`${file}.${process.pid}.tmp`, file);
   return result;
 }

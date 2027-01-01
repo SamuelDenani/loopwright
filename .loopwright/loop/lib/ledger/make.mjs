@@ -10,10 +10,11 @@ import { checkEvent, problem } from './checks.mjs';
 import { hashOf } from './approval.mjs';
 import { BODIES, taskOf } from './events.mjs';
 import { defaultBranch, headOf, isBranch } from './git.mjs';
-import { dispatchOf } from './keys.mjs';
+import { LIVE, dispatchOf } from './keys.mjs';
 import { readReturn } from './answer.mjs';
 import { settlesProblems } from './settles.mjs';
 import { shown } from './ids.mjs';
+import { commandIn } from '../worker/state.mjs';
 
 const problemsOf = (rule, errors) => ({ problems: errors.map((what) => problem(rule, what)) });
 const checked = (state, event) => {
@@ -66,6 +67,11 @@ function tasks(args, ctx) {
 // What the worker says a person told it is data from outside: one line, cut.
 const told = (id, text) => `NOTE return: ${id} says the person told it, outside its brief: "${safe(oneLine(text), 200)}". Record it as a ruling. If it changes a criterion, the text of the task changes, and it is approved again.`;
 
+// A dispatch that has a session is closed after it came back: the line to run is the last of the output.
+const closing = (state, args, ctx) => (LIVE.includes(state.workers[args.dispatch]?.state)
+  ? [`NOTE return: ${args.dispatch} still has a session: close it, which takes its settings file out and asks it to retire: ${commandIn(ctx.root, 'worker close <d> --rfc <n>', { dispatch: args.dispatch, rfc: args.rfc })}`]
+  : []);
+
 function giveBack(args, ctx) {
   const message = readInput(args.input, ctx);
   const head = headOf(ctx.root);
@@ -77,7 +83,8 @@ function giveBack(args, ctx) {
       const read = readReturn(message, dispatch.role, dispatch.id);
       if (read.problems.length > 0) return { problems: read.problems };
       const made = checked(state, { ...event, answer: read.value });
-      return made.event && read.value.toldByPerson ? { ...made, notes: [told(args.dispatch, read.value.toldByPerson)] } : made;
+      if (!made.event) return made;
+      return { ...made, notes: [...(read.value.toldByPerson ? [told(args.dispatch, read.value.toldByPerson)] : []), ...closing(state, args, ctx)] };
     },
   };
 }

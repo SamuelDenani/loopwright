@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -123,13 +124,14 @@ describe('the fake agentop, when session claude does not start as it should', ()
     expect(fake.rows()).toEqual([]);
   });
 
-  it('can hang after the row is added', () => {
+  it('can hang after the row is added, and the row is there while it hangs', async () => {
     const { fake, agentop } = machine();
-    fake.set({ claude: 'hang', hangMs: 8000 });
-    const result = spawnSync('agentop', CLAUDE, { env: fake.env, encoding: 'utf8', timeout: 2500 });
-    expect(result.error?.code).toBe('ETIMEDOUT');
-    expect(fake.rows()).toHaveLength(1);
+    fake.set({ claude: 'hang', hangMs: 60_000 });
+    const child = spawn('agentop', CLAUDE, { env: fake.env, stdio: 'ignore' });
+    for (let waited = 0; fake.rows().length === 0 && waited < 20_000; waited += 25) await sleep(25);
+    expect([fake.rows().length, child.exitCode]).toEqual([1, null]);
     expect(agentop('session', 'list', '--json').status).toBe(0);
+    child.kill('SIGKILL');
   });
 });
 
@@ -155,12 +157,12 @@ describe('the fake agentop, the list and the verbs', () => {
     expect(agentop('session', 'kill', id).status).toBe(1);
   });
 
-  it('retires a session, as JSON', () => {
+  it('only files a request to retire a session, as Agentistics 2.275.0 does: the row is still listed, and one that has ended is refused', () => {
     const { fake, agentop } = machine();
     const { id } = JSON.parse(agentop(...CLAUDE).stdout);
-    const { status, stdout } = agentop('session', 'retire', id, '--json');
-    expect(status).toBe(0);
-    expect(JSON.parse(stdout)).toMatchObject({ id, retired: true });
-    expect(fake.rows()[0].status).toBe('closed');
+    const first = agentop('session', 'retire', id, '--json');
+    expect([first.status, JSON.parse(first.stdout), fake.rows()[0].status]).toMatchObject([0, { id, retire: expect.any(Object), serverRunning: true }, 'running']);
+    fake.set({ states: { [id]: { status: 'exited', activity: 'exited' } } });
+    expect(agentop('session', 'retire', id, '--json')).toMatchObject({ status: 1, stdout: '', stderr: expect.stringContaining('has already ended') });
   });
 });

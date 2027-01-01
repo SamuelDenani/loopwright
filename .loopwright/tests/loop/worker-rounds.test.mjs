@@ -1,5 +1,5 @@
 import { beforeAll, describe, it, expect } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { RFC, SLOW, coderBrief, dispatchOf, ledger, textOf, warm } from './ledger-support.mjs';
 import { git } from './support.mjs';
@@ -15,7 +15,7 @@ describe('the round of a worker that answers', () => {
     const clock = { clock: () => AT + 300_000, sleep: async () => { await giveBack(shop, OUTCOMES.done); } };
     const waited = await leaderWith(shop, ['wait', '--rfc', String(RFC), '--timeout', '60'], clock);
     expect(waited.out).toContain('d1 answered');
-    expect(waited.out).toContain('ledger return --dispatch d1 --input .loopwright/run/d1/answer.md');
+    expect(waited.out).toContain(`ledger return --dispatch d1 --input ${realpathSync(shop.wt)}/.loopwright/run/d1/answer.md --rfc ${RFC}`);
     expect((await recordReturn(shop)).out).toContain('recorded return of d1: done');
     expect((await asLeader(shop, ['close', 'd1', '--rfc', String(RFC)])).code).toBe(0);
     expect(workerEvents(shop).map(({ state }) => state)).toEqual(['opening', 'opened', 'closed']);

@@ -33,6 +33,9 @@ export function notDone(dispatch) {
 /** Out, and nobody has taken its place. */
 export const isOpen = (dispatch) => dispatch.returned === null && !dispatch.replacedBy && !dispatch.ended;
 
+/** The states of a worker whose session is there: started, and not ended or closed. */
+export const LIVE = ['opening', 'opened', 'asked'];
+
 /** The dispatches of the same work as `event` that ended without an answer, the last ones: a dispatch of it that is out or came back ends the run. */
 export function endedRun(state, event) {
   const same = (state.tasks[event.task]?.dispatches ?? []).map((id) => state.dispatches[id]).filter((one) => !one.replacedBy && sameWork(one, event, state.dispatches));

@@ -98,7 +98,7 @@ describe('loop worker end, who may be ended (3)', () => {
   it('is a usage error with no dispatch, a dispatch that is not one, or no rfc', async () => {
     const shop = await openedShop();
     for (const argv of [['end', '--rfc', '12'], ['end', 'd1'], ['end', '../d1', '--rfc', '12']]) {
-      expect(await asLeader(shop, argv)).toEqual({ code: 2, out: 'Usage: loop worker end <dispatch> --rfc <N>' });
+      expect(await asLeader(shop, argv)).toEqual({ code: 2, out: 'Usage: loop worker end <dispatch> --rfc <N> [--stopped <said>]' });
     }
   });
 });
