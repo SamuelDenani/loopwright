@@ -58,11 +58,20 @@ function endSession(state, id, args) {
   return { status: 0, stdout: args.includes('--json') ? json({ id, retired: true }) : `Killed ${id}.\n` };
 }
 
+// Agentistics 2.275.0 only files a request: exit 0 and a JSON, and the session ends later. One that has ended is refused, with nothing on stdout.
+function retireSession(state, id) {
+  const row = state.rows.find((candidate) => candidate.id === id);
+  if (!row || state.config.killExit) return { status: 1, stderr: `Cannot confirm that ${id} was asked to retire.\n` };
+  const now = { ...row, ...state.config.states?.[id] };
+  if (['exited', 'closed'].includes(now.status) || now.activity === 'exited') return { status: 1, stderr: `Session ${id} has already ended.\n` };
+  return { status: 0, stdout: json({ id, retire: { requested: true }, serverRunning: true }) };
+}
+
 function sessionVerb(state, [sub, ...rest], cwd) {
   if (sub === 'claude') return startSession(state, rest, cwd);
   if (sub === 'list' && rest.join(' ') === '--json') return listSessions(state);
   if (sub === 'kill' && rest.length === 1) return endSession(state, rest[0], rest);
-  if (sub === 'retire' && rest.length === 2 && rest[1] === '--json') return endSession(state, rest[0], rest);
+  if (sub === 'retire' && rest.length === 2 && rest[1] === '--json') return retireSession(state, rest[0]);
   return undefined;
 }
 

@@ -25,10 +25,14 @@ export function checkOutcome(answer, role) {
   if (!OUTCOMES.includes(answer?.outcome)) {
     return { problems: problemsOf([`outcome must be one of ${OUTCOMES.join(', ')}; the answer is one JSON object that has it`]) };
   }
-  const { errors, value } = answer.outcome === 'done'
-    ? checkDone(answer, role)
-    : objectOf({ outcome: oneOf(answer.outcome), ...OTHERS[answer.outcome][0] }, OTHERS[answer.outcome][1])(answer, 'answer');
-  return errors.length > 0 ? { problems: problemsOf(errors) } : { problems: [], value };
+  // What a person told the worker directly is in any outcome, and is not part of the shape that agents are given.
+  const { toldByPerson, ...rest } = answer;
+  const { errors, value } = rest.outcome === 'done'
+    ? checkDone(rest, role)
+    : objectOf({ outcome: oneOf(rest.outcome), ...OTHERS[rest.outcome][0] }, OTHERS[rest.outcome][1])(rest, 'answer');
+  const told = toldByPerson === undefined ? { errors: [] } : text(toldByPerson, 'answer.toldByPerson');
+  const all = [...errors, ...told.errors];
+  return all.length > 0 ? { problems: problemsOf(all) } : { problems: [], value: told.value === undefined ? value : { ...value, toldByPerson: told.value } };
 }
 
 /** `{ problems, value }` of a message that ends an agent's turn: prose around exactly one json block. */

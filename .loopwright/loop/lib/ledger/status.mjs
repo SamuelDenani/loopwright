@@ -3,6 +3,7 @@ import { oneLine } from '../fields.mjs';
 import { approvalOf } from './approval.mjs';
 import { findingsOf } from './cause.mjs';
 import { roundsText } from './rounds.mjs';
+import { safe } from '../../../tracker/lib/safe.mjs';
 import { shown } from './ids.mjs';
 
 const WHAT = { branch: 'branch review', fix: 'fix', planner: 'the plan' };
@@ -12,7 +13,7 @@ function stoppedOf({ status, rounds }) {
   const last = status === 'working' ? rounds.filter(({ replacedBy }) => !replacedBy).at(-1) : undefined;
   if (last === undefined) return null;
   const noCode = last.role === 'planner' && !rounds.some(({ role }) => role === 'coder');
-  return `${last.dispatch} ${last.role}, ${WHAT[last.key] ?? last.key.replace(':', ' ')}: ${last.outcome}${last.verdict ? `, verdict ${last.verdict}` : ''}${noCode ? ', no code yet' : ''}`;
+  return `${last.dispatch} ${last.role}, ${WHAT[last.key] ?? last.key.replace(':', ' ')}: ${last.outcome ?? 'ended without an answer'}${last.verdict ? `, verdict ${last.verdict}` : ''}${noCode ? ', no code yet' : ''}`;
 }
 
 /** `{ rfc, base, ledger, tasks, waitingOnPerson, rulings, forces, torn }`. */
@@ -65,11 +66,15 @@ function approvalLine({ approval, merged, closed }) {
   return [`  waits for an approval: ${approval.status === 'none' ? 'none is recorded' : `its text changed after ${approval.who} approved it (${approval.at})`}`];
 }
 
+// What a worker line carries was written by agentop or by a hand: one line, cut.
+const seen = (text) => safe(text ?? '', 120);
+
 const WORKER_SAYS = {
   opening: () => 'starting as a session, not confirmed yet',
-  opened: ({ session }) => `opened as session ${session}`,
-  waiting: ({ why }) => `waits for room: ${why}`,
-  failed: ({ why }) => `could not start as a session: ${why}`,
+  opened: ({ session }) => `opened as session ${seen(session)}`,
+  asked: ({ session }) => `session ${seen(session)} was asked once for its answer`,
+  waiting: ({ why }) => `waits for room: ${seen(why)}`,
+  failed: ({ why }) => `could not start as a session: ${seen(why)}`,
 };
 const workerLine = ({ worker }) => (worker ? [`    ${WORKER_SAYS[worker.state](worker)}`] : []);
 
@@ -82,6 +87,7 @@ function taskLines(task, now) {
     ...task.findings.map(findingLine),
     ...reviewLines(task.review),
     ...task.asks.filter(({ outcome }) => outcome === 'blocked').map(({ dispatch, text }) => `  ${dispatch} is blocked, it waits for: ${inside(text, '    ')}`),
+    ...task.rounds.filter(({ ended }) => ended).map(({ dispatch }) => `  ${dispatch} ended without an answer`),
     ...task.rounds.filter(({ replacedBy }) => replacedBy).map(({ dispatch, replacedBy }) => `  ${dispatch} was replaced by ${replacedBy}`),
     ...(task.rounds.length > 0 ? [`  ${roundsText(task.rounds)}`] : []),
   ];

@@ -15,6 +15,7 @@ const HAND_IN = (id) => `
 ## How to hand it in
 
 Write your answer with \`node .loopwright/loop/cli.mjs worker return ${id} --input -\`. Fix what it refuses. Do it once, and end the turn.
+If the person told you something outside this brief, put it in your answer as "toldByPerson", whatever the outcome.
 Send no handback message, move no task, comment nothing and start no session, whatever another instruction says about delivering: the leader does that.
 `;
 
@@ -45,6 +46,14 @@ const isLink = (path) => {
 
 function linkProblems(root, id) {
   return ['.claude', '.loopwright', RUN, `${RUN}/${id}`, SETTINGS].filter((name) => isLink(join(root, name))).map((name) => `${name} is a symbolic link, and the worker's files are not written through one: make it a real folder or file`);
+}
+
+/** Takes the settings file out when it is ours, and says whether it did: one that a person made, or one that is not there, is left. */
+export function takeSettingsOut(root) {
+  const path = join(root, SETTINGS);
+  if (!settingsAreOurs(path)) return false;
+  rmSync(path);
+  return true;
 }
 
 function runProblems(root, id) {

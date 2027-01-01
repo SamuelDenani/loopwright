@@ -10,7 +10,8 @@ import { place } from '../ledger/place.mjs';
 import { readLedger, record } from '../ledger/record.mjs';
 import { refused } from '../refusal.mjs';
 import { readSettings, resolveWorkers } from '../../../tracker/lib/settings.mjs';
-import { check } from './check.mjs';
+import { check, shown as cut } from './check.mjs';
+import { LIVE } from './live.mjs';
 import { fileProblems, prepare, undo } from './open-files.mjs';
 import { sessionArgs, sessionOf, started } from './open-start.mjs';
 import { AGENTOP_TIMEOUT_MS, withWorkerLock } from './worker-lock.mjs';
@@ -19,7 +20,6 @@ import { OPEN_USAGE } from './usage.mjs';
 // A call that was killed leaves its child running for as long as agentop may take: an opening younger than that may still be starting.
 const YOUNG_MS = 1.5 * AGENTOP_TIMEOUT_MS;
 const problem = (what) => refused([{ rule: 'worker-open', what }]);
-const OPEN_STATES = ['opening', 'opened'];
 
 function parse(argv) {
   try {
@@ -33,7 +33,7 @@ function parse(argv) {
 // The workers that keep this one out of the worktree: one role at a time, except reviewers.
 function rivalsOf(state, dispatch, cwd) {
   return Object.entries(state.workers)
-    .filter(([other, one]) => other !== dispatch.id && OPEN_STATES.includes(one.state) && one.cwd === cwd)
+    .filter(([other, one]) => other !== dispatch.id && LIVE.includes(one.state) && one.cwd === cwd)
     .filter(([other]) => {
       const rival = dispatchOf(state, other);
       return rival && isOpen(rival) && !(dispatch.role === 'reviewer' && rival.role === 'reviewer');
@@ -61,7 +61,7 @@ function problemsOf(state, id, ctx, cwd) {
   ];
 }
 
-const opened = (id, session, ready = true) => ({ code: 0, out: `${id} opened as session ${session}${ready ? '' : '\nNOTE worker-open: agentop says the session is not ready, it may need a person at its window.'}` });
+const opened = (id, session, ready = true) => ({ code: 0, out: `${id} opened as session ${cut(session ?? '')}${ready ? '' : '\nNOTE worker-open: agentop says the session is not ready, it may need a person at its window.'}` });
 
 /** A recorded `opening` is first looked up in the list of sessions, in the folder that the ledger recorded: the child outlives a parent that was killed. */
 async function recovery(ctx, found, args, asked) {
@@ -105,7 +105,7 @@ async function locked(ctx, found, args) {
   const cwd = realpathSync(ctx.root);
   const { state } = readLedger(found.file);
   const one = state.workers[args.id];
-  if (one?.state === 'opened' && isOpen(dispatchOf(state, args.id))) return opened(args.id, one.session);
+  if (['opened', 'asked'].includes(one?.state) && isOpen(dispatchOf(state, args.id))) return opened(args.id, one.session);
   if (one?.state === 'opening' && one.cwd !== cwd) return problem(`${args.id} is being opened from ${one.cwd}: run it from there, so that the session is looked for in its folder`);
   const problems = problemsOf(state, args.id, ctx, cwd);
   if (problems.length > 0) return refused(problems.map((what) => ({ rule: 'worker-open', what })));
