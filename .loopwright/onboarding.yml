@@ -1,6 +1,8 @@
 phases:
   survey: 2027-01-01
   interview: 2027-01-01
+  map: 2027-01-01
+  check: 2027-01-01
 answers:
   areas:
     areas:
@@ -73,3 +75,15 @@ answers:
         builder: Freya
         reviewer: Kenji
 written: {}
+contradicts:
+  rest:
+    - "quality-gate.yml also runs two bash smoke tests that the given commands do not list: bash .loopwright/tests/installer.test.sh and bash .loopwright/tests/installer-no-gate.test.sh (quality-gate.yml:124, 128)."
+checked:
+  loopwright-loop-commands: 63db2a4c66d1
+  loopwright-loop-lib: 63db2a4c66d1
+  loopwright-scripts-adapters: 6192d21e6a02
+  loopwright-scripts-lib: 63db2a4c66d1
+  loopwright-tracker-adapters: 6192d21e6a02
+  loopwright-tracker-commands: e1f164ba959b
+  loopwright-tracker-lib: 6192d21e6a02
+  rest: 63db2a4c66d1
