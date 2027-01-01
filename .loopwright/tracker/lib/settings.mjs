@@ -4,6 +4,7 @@ import { parse } from 'yaml';
 import { TrackerError } from './errors.mjs';
 
 export const PROVIDERS = ['github', 'agentask'];
+export const INTEGRATIONS = ['agentistics', 'none'];
 export const WORKERS = ['subagent', 'agentistics'];
 export const DEFAULT_URL = 'http://localhost:47291';
 const USER_FILE = '~/.loopwright/config.yml';
@@ -13,14 +14,16 @@ const isMap = (value) => value !== null && typeof value === 'object' && !Array.i
 
 const oneOf = (words) => (file, key, value) => (words.includes(value) ? [] : [`${file}: "${key}" must be ${words.join(' or ')}, not ${JSON.stringify(value)}`]);
 const checkProvider = oneOf(PROVIDERS);
+const checkIntegration = oneOf(INTEGRATIONS);
+const checkBoolean = (file, key, value) => (typeof value === 'boolean' ? [] : [`${file}: "${key}" must be true or false, not ${JSON.stringify(value)}`]);
 
 const checkUrl = (file, key, value) => (typeof value === 'string' && URL.canParse(value) && /^https?:$/.test(new URL(value).protocol)
   ? []
   : [`${file}: "${key}" must be an http or https URL, not ${JSON.stringify(value)}`]);
 
 // The keys each file accepts: a mapping is a tree to walk, a function checks the value of a key.
-const USER_TREE = { tracker: { provider: checkProvider, agentask: { url: checkUrl } }, workers: { provider: oneOf(WORKERS) } };
-const PROJECT_TREE = { tracker: { provider: checkProvider } };
+const USER_TREE = { tracker: { provider: checkProvider, integration: checkIntegration, issues: checkBoolean, agentask: { url: checkUrl } }, workers: { provider: oneOf(WORKERS) } };
+const PROJECT_TREE = { tracker: { provider: checkProvider, integration: checkIntegration, issues: checkBoolean } };
 
 const accepted = (tree, prefix = '') => Object.entries(tree).flatMap(([key, rule]) => (typeof rule === 'function' ? [`${prefix}${key}`] : accepted(rule, `${prefix}${key}.`)));
 const nested = (parts) => parts.reduceRight((inner, part) => (inner ? `${part}: { ${inner} }` : `${part}: ...`), '');
@@ -57,9 +60,25 @@ function checkProject(project) {
   return check(PROJECT_FILE, Object.fromEntries(mine), PROJECT_TREE, misplaced);
 }
 
+// A file never says the same thing twice (provider and a new key), and never asks for neither tracker.
+function conflicts(file, doc) {
+  const tracker = isMap(doc) && isMap(doc.tracker) ? doc.tracker : null;
+  if (!tracker) return [];
+  const out = [];
+  for (const key of ['integration', 'issues']) {
+    if (Object.hasOwn(tracker, 'provider') && Object.hasOwn(tracker, key)) {
+      out.push(`${file}: "tracker.provider" and "tracker.${key}" are both set. Keep one: write integration: agentistics (and issues: false for the board alone), or drop provider`);
+    }
+  }
+  if (tracker.integration === 'none' && tracker.issues === false) {
+    out.push(`${file}: "tracker.integration: none" with "tracker.issues: false" asks for no tracker at all. Write integration: agentistics, or set issues: true`);
+  }
+  return out;
+}
+
 // Both files are checked in full whichever setting is asked, so a wrong key is an error either way.
 function problemsOf(user, project, flag, option, words) {
-  const problems = [...check(USER_FILE, user, USER_TREE, none), ...checkProject(project)];
+  const problems = [...check(USER_FILE, user, USER_TREE, none), ...conflicts(USER_FILE, user), ...checkProject(project), ...conflicts(PROJECT_FILE, project)];
   if (flag !== undefined && !words.includes(flag)) problems.push(`--${option}: unknown ${option} ${JSON.stringify(flag)} (use ${words.join(' or ')})`);
   if (problems.length) throw new TrackerError(problems.join('\n'));
 }

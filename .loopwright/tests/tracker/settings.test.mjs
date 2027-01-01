@@ -74,9 +74,18 @@ const INVALID = [
   ['unknown empty mapping under tracker', { user: { tracker: { foo: {} } } }, [YML, 'unknown key "tracker.foo"']],
   ['unknown empty mapping under agentask', { user: { tracker: { agentask: { foo: {} } } } }, [YML, 'unknown key "tracker.agentask.foo"']],
   ['unknown empty mapping in the project', { project: { tracker: { foo: {} } } }, [JSN, 'unknown key "tracker.foo"']],
-  ['an unknown key lists the whole user file, with full names', { user: { tracker: { agentask: { foo: 1 } } } }, ['accepted: tracker.provider, tracker.agentask.url, workers.provider)']],
-  ['an unknown key in the project lists its full names', { project: { tracker: { foo: 1 } } }, ['accepted: tracker.provider)']],
+  ['an unknown key lists the whole user file, with full names', { user: { tracker: { agentask: { foo: 1 } } } }, ['accepted: tracker.provider, tracker.integration, tracker.issues, tracker.agentask.url, workers.provider)']],
+  ['an unknown key in the project lists its full names', { project: { tracker: { foo: 1 } } }, ['accepted: tracker.provider, tracker.integration, tracker.issues)']],
   ['url in a list', { user: { tracker: { agentask: { url: ['http://a'] } } } }, [YML, '"tracker.agentask.url"']],
+  ['unknown integration, user', { user: { tracker: { integration: 'jira' } } }, [YML, '"tracker.integration"', 'jira', 'agentistics or none']],
+  ['unknown integration, project', { project: { tracker: { integration: 'jira' } } }, [JSN, '"tracker.integration"', 'jira', 'agentistics or none']],
+  ['issues that is not a boolean', { project: { tracker: { issues: 'yes' } } }, [JSN, '"tracker.issues"', 'true or false']],
+  ['provider next to integration, user', { user: { tracker: { provider: 'agentask', integration: 'none' } } }, [YML, '"tracker.provider"', '"tracker.integration"', 'integration: agentistics', 'issues: false']],
+  ['provider next to integration, project', { project: { tracker: { provider: 'github', integration: 'none' } } }, [JSN, '"tracker.provider"', '"tracker.integration"', 'integration: agentistics', 'issues: false']],
+  ['provider next to issues, user', { user: { tracker: { provider: 'agentask', issues: true } } }, [YML, '"tracker.provider"', '"tracker.issues"', 'integration: agentistics', 'issues: false']],
+  ['provider next to issues, project', { project: { tracker: { provider: 'github', issues: false } } }, [JSN, '"tracker.provider"', '"tracker.issues"', 'integration: agentistics', 'issues: false']],
+  ['integration none with issues false, user', { user: { tracker: { integration: 'none', issues: false } } }, [YML, 'integration: agentistics']],
+  ['integration none with issues false, project', { project: { tracker: { integration: 'none', issues: false } } }, [JSN, 'integration: agentistics']],
 ];
 
 describe('resolveSettings validation', () => {
@@ -89,6 +98,10 @@ describe('resolveSettings validation', () => {
 
   it.each([[{ tracker: {} }], [{ tracker: { agentask: {} } }]])('accepts %j as nothing set', (user) => {
     expect(resolveSettings({ user })).toMatchObject({ provider: 'github', source: 'default' });
+  });
+
+  it('does not refuse provider in one file and integration in the other', () => {
+    expect(() => resolveSettings({ user: prov('agentask'), project: { tracker: { integration: 'agentistics' } } })).not.toThrow();
   });
 
   it('reports every problem at once, and checks both files even when the flag decides', () => {
