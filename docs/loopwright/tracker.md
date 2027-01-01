@@ -10,18 +10,32 @@ You need Agentistics running on this machine, at a version from the list under "
 
 ```yaml
 tracker:
-  provider: agentask
+  integration: agentistics
 ```
 
-The board is expected at http://localhost:47291. If yours is elsewhere, add `agentask:` with a `url:` under `tracker:`. To pin a repo to the board for everyone who clones it, put this in `.loopwright/config.json` instead:
+That keeps the RFCs in the board and mirrors them in GitHub issues too. The two settings below say which of the two you get. The board is expected at http://localhost:47291. If yours is elsewhere, add `agentask:` with a `url:` under `tracker:`. To pin a repo to the board for everyone who clones it, put this in `.loopwright/config.json` instead:
 
 ```json
-{ "tracker": { "provider": "agentask" } }
+{ "tracker": { "integration": "agentistics" } }
 ```
 
-- **Who wins.** The `--tracker` flag, then the project file, then the user file, then `github`. The flag exists on the commands that take no reference: `which`, `check` and `create-rfc`.
+`integration` is `agentistics` or `none` (the default). `issues` is `true` (the default) or `false`. Together they give six cases:
+
+| `integration` | `issues` | What you get |
+|---|---|---|
+| `none` | `true` | issues alone |
+| `none` | not set | issues alone |
+| not set | not set | issues alone |
+| `agentistics` | `true` | the board, mirrored in issues |
+| `agentistics` | not set | the board, mirrored in issues |
+| `agentistics` | `false` | the board alone |
+
+`issues: false` with no board asks for no tracker at all, so it is refused (exit 2), and the message names the file.
+
+- **Who wins.** Each of `integration` and `issues` is settled on its own: the project file, then the user file, then its default. The `--tracker` flag beats both files. `--tracker` never turns mirroring on: `--tracker agentask` is the board, mirrored only if the files say both on, and `--tracker github` is issues alone. The flag exists on the commands that take no reference: `which`, `check` and `create-rfc`.
 - **A reference decides for itself.** `12` or `#12` is a GitHub issue. `t-...` is an RFC and `s-...` is a task on the board. So the setting is only read when an RFC is created.
-- **Keys.** The user file takes `tracker.provider`, `tracker.agentask.url` and `workers.provider`, and refuses any other key by name. The project file takes `tracker.provider` only: any other `tracker` key and any `workers` key is refused, and the rest of that file belongs to the gate. None of these keys can change what the gate demands (P7). `workers.provider` chooses where the loop's specialists run. Its page is [workers.md](workers.md).
+- **Keys.** The user file takes `tracker.provider`, `tracker.agentask.url` and `workers.provider`, and also `tracker.integration` and `tracker.issues`, and refuses any other key by name. The project file takes `tracker.provider`, `tracker.integration` and `tracker.issues`: any other `tracker` key and any `workers` key is refused, and the rest of that file belongs to the gate. None of these keys can change what the gate demands (P7). `workers.provider` chooses where the loop's specialists run. Its page is [workers.md](workers.md).
+- **The old key.** `provider` is the old key, read as both new ones: `agentask` is `integration: agentistics` and `issues: false`, and `github` is `integration: none` and `issues: true`. A closer file's `provider` therefore wins both keys. It cannot sit next to `integration` or `issues` in one file, which is refused with the keys named. Two files may differ: `provider` in the user file and `integration` in the project file is fine.
 - **Check it.** `which` says what is in use and which setting decided, and on a second line which repository every GitHub call goes to (`repository: <owner>/<repo>`). `check` asks the tracker, and for the board it also checks the version and the statuses the loop uses.
 
 ```bash
@@ -31,7 +45,7 @@ node .loopwright/tracker/cli.mjs check
 
 `which` prints that second line whatever the tracker is, and reads only git, with no network. Every call the loop makes to GitHub names that repository, which is `origin`, so in a fork the loop works on the fork and not on upstream. If a bare `gh` here would not mean `origin`, `which` exits 1 and prints the line that fixes it: `gh repo set-default <owner>/<repo>`, or `unset GH_REPO` when that variable points elsewhere. Without a usable `origin` it exits 3 and says how to add one.
 
-When nothing is set anywhere and Agentistics is on the machine, `which` adds a note on how to turn the board on. It shows once per machine and then stops. Setting `provider` anywhere, `github` included, also stops it.
+When nothing is set anywhere and Agentistics is on the machine, `which` adds a note on how to turn the board on. It shows once per machine and then stops. Setting `integration` or `provider` anywhere, `none` and `github` included, also stops it. Setting only `issues` does not.
 
 ## What lives where
 

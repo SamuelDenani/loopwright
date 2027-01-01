@@ -97,6 +97,7 @@ describe('the facts of tracker.md that the code holds', () => {
 
   it('says that the project file refuses any other tracker or workers key', () => {
     expect(page).toMatch(/any other `tracker` key and any `workers` key is refused/);
+    expect(page).toMatch(/project file takes `tracker\.provider`, `tracker\.integration` and `tracker\.issues`/);
     expect(() => resolveSettings({ project: { tracker: { other: 1 } } })).toThrow(/tracker\.other/);
     expect(() => resolveSettings({ project: { workers: { provider: 'subagent' } } })).toThrow(/workers/);
   });
@@ -117,12 +118,40 @@ describe('the settings of tracker.md', () => {
     const json = blocks('json').map((block) => JSON.parse(block));
     expect(yaml.length + json.length).toBeGreaterThan(1);
     yaml.forEach((user) => expect(resolveSettings({ user }).provider).toMatch(/^(github|agentask)$/));
+    expect(yaml.some((user) => user?.tracker?.integration === 'agentistics' && resolveSettings({ user }).mirrored)).toBe(true);
     json.forEach((project) => expect(resolveSettings({ project }).provider).toBe('agentask'));
   });
 
   it('name each key that the user file takes, and the supported versions as the code states them', () => {
-    ['tracker.provider', 'tracker.agentask.url', 'workers.provider'].forEach((key) => expect(page).toContain(`\`${key}\``));
+    ['tracker.provider', 'tracker.integration', 'tracker.issues', 'tracker.agentask.url', 'workers.provider'].forEach((key) => expect(page).toContain(`\`${key}\``));
     expect(page).toContain(RANGE);
+  });
+});
+
+describe('the table of integration and issues in tracker.md', () => {
+  const ROWS = [
+    ['`none`', '`true`', { tracker: { integration: 'none', issues: true } }, 'issues alone'],
+    ['`none`', 'not set', { tracker: { integration: 'none' } }, 'issues alone'],
+    ['not set', 'not set', undefined, 'issues alone'],
+    ['`agentistics`', '`true`', { tracker: { integration: 'agentistics', issues: true } }, 'the board, mirrored in issues'],
+    ['`agentistics`', 'not set', { tracker: { integration: 'agentistics' } }, 'the board, mirrored in issues'],
+    ['`agentistics`', '`false`', { tracker: { integration: 'agentistics', issues: false } }, 'the board alone'],
+  ];
+  const cells = page.split('\n').filter((line) => line.startsWith('|')).map((line) => line.split('|').slice(1, -1).map((cell) => cell.trim()));
+
+  it.each(ROWS)('has the row %s, %s, and what it gets matches the code', (integration, issues, user, gets) => {
+    expect(cells).toContainEqual([integration, issues, gets]);
+    const { board, issues: on, mirrored } = resolveSettings({ user });
+    expect(gets).toBe(mirrored ? 'the board, mirrored in issues' : board ? 'the board alone' : 'issues alone');
+    expect(on).toBe(gets !== 'the board alone');
+  });
+
+  it('says that provider is the old key, read as both new ones, and that --tracker never mirrors', () => {
+    expect(page).toMatch(/`provider` is the old key/);
+    expect(page).toContain('`agentask` is `integration: agentistics` and `issues: false`');
+    expect(page).toContain('`github` is `integration: none` and `issues: true`');
+    expect(page).toMatch(/cannot sit next to `integration` or `issues` in one file/);
+    expect(page).toMatch(/`--tracker` never turns mirroring on/);
   });
 });
 
