@@ -9,12 +9,14 @@ import { reconcile } from './agentask-reconcile.mjs';
 import { release, renew, start } from './agentask-lease.mjs';
 import { block, pr, resolveBlock, resolvePr } from './agentask-pr.mjs';
 import { showCard, showPiece } from './agentask-read.mjs';
+import { ready } from './mirror.mjs';
 import { addTask } from './agentask-tasks.mjs';
 import { comment, createRfc, resolveComment, write } from './agentask-write.mjs';
 
 const NEEDED = ['todo', 'in_progress', 'in_review', 'blocked', 'done'];
 
-async function check({ board, url }) {
+async function check(env) {
+  const { board, url, mirrored } = env;
   let version;
   let have;
   try {
@@ -27,6 +29,7 @@ async function check({ board, url }) {
   }
   const gone = NEEDED.find((id) => !have.includes(id));
   if (gone) throw new TrackerError(`The board at ${url} has no status "${gone}", which Loopwright uses. Add it on the board (Settings), or use --tracker github.`);
+  if (mirrored) await ready(env);
   return `agentask: ${url} answers, Agentistics ${version}`;
 }
 
@@ -47,8 +50,8 @@ const told = (url, run, merged = () => false) => async (...args) => {
 const QUEUED = { comment: [resolveComment, comment], pr: [resolvePr, pr], block: [resolveBlock, block], finish: [resolveFinish, finish] };
 
 export function agentaskAdapter(ctx) {
-  const { url } = resolveSettings(readSettings(ctx));
-  const env = { ctx, url, board: createBoard({ url, fetch: ctx.fetch }) };
+  const { url, mirrored } = resolveSettings(readSettings(ctx));
+  const env = { ctx, url, mirrored, board: createBoard({ url, fetch: ctx.fetch }) };
   const resolve = async (command, ref, input) => ({ at: ctx.now().toISOString(), command, ref, ...(await QUEUED[command][0](env, ref, input)) });
   const apply = (entry, options) => QUEUED[entry.command][1](env, entry, options);
   const methods = {
