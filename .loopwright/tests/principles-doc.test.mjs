@@ -106,6 +106,12 @@ describe('T10, where work is tracked', () => {
     expect(rows[9].standard).toMatch(/`github` \(issues\).*T8 is how work enters/);
   });
 
+  it('says that issues are required when there is no integration, and that an integration can hold the work instead or together with mirroring issues', () => {
+    expect(rows[9].standard).toMatch(/`github` \(issues\).*T8 is how work enters/);
+    expect(rows[9].standard).toContain('required when there is no integration');
+    expect(rows[9].standard).toContain('an integration can hold the work instead, or together with issues that mirror it');
+  });
+
   it('keeps T3 in place, and its default names the opener: a local session with subagents, and workers.provider for visible sessions (A4)', () => {
     expect(rows[2]).toMatchObject({ name: 'Where and how agents execute', seam: '`runtime`' });
     expect(rows[2].standard).toBe('local session, each agent opened as a subagent; in a session that Agentistics opened, visible sessions (`workers.provider` decides otherwise): `docs/loopwright/workers.md`');
@@ -136,5 +142,14 @@ describe('the amendments', () => {
     expect(amendments.indexOf('RFC #32')).toBeLessThan(amendments.indexOf('task #134'));
     const entry = amendments.slice(amendments.indexOf('task #134')).replace(/\s+/g, ' ');
     expect(entry).toMatch(/T3's default now depends on who opened the session.*No id or name changed\./);
+  });
+
+  it('has an entry of task #123, after the one of task #134, that says that T10 changed and no id or name did', () => {
+    expect(amendments).toMatch(/^- 2027-01-01, RFC #116, task #123: /m);
+    expect(amendments.indexOf('task #134')).toBeLessThan(amendments.indexOf('task #123'));
+    const entry = amendments.slice(amendments.indexOf('task #123')).replace(/\s+/g, ' ');
+    expect(entry).toMatch(/T10/);
+    expect(entry).toContain('No id or name changed.');
+    expect(entry).not.toMatch(/P1|P7/);
   });
 });
