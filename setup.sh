@@ -7,17 +7,27 @@
 set -euo pipefail
 
 gh auth status >/dev/null || { echo "gh is not authenticated. Run: gh auth login"; exit 1; }
-REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
+REPO=$(node --input-type=module -e "
+import { spawnSync } from 'node:child_process';
+import { repoOf } from './.loopwright/scripts/lib/repo.mjs';
+const exec = (file, args) => spawnSync(file, args, { encoding: 'utf8' });
+process.stdout.write(repoOf(exec, 'origin') ?? '');
+" 2>/dev/null || true)
+if [ -z "$REPO" ]; then
+  echo "This clone has no usable 'origin' remote, so there is no repository to set up."
+  echo "Add one: git remote add origin git@github.com:<owner>/<repo>.git"
+  exit 1
+fi
 echo "Setting up ${REPO}"
 
 # --- labels ------------------------------------------------------------------
 ensure_label() {
   local name=$1 color=$2 desc=$3
-  if gh label list --json name -q '.[].name' | grep -qx "$name"; then
-    gh label edit "$name" --color "$color" --description "$desc" >/dev/null
+  if gh label list --repo "$REPO" --json name -q '.[].name' | grep -qx "$name"; then
+    gh label edit "$name" --repo "$REPO" --color "$color" --description "$desc" >/dev/null
     echo "label ok:       $name"
   else
-    gh label create "$name" --color "$color" --description "$desc" >/dev/null
+    gh label create "$name" --repo "$REPO" --color "$color" --description "$desc" >/dev/null
     echo "label created:  $name"
   fi
 }
@@ -39,28 +49,28 @@ ensure_label run-gate fbca04 "Ask CI for a Quality gate verdict on this PR"
 
 # --- Claude review in CI -----------------------------------------------------
 review_workflow=.github/workflows/claude-code-review.yml
-review=$(gh variable list --json name,value -q '.[] | select(.name == "CLAUDE_REVIEW") | .value') || review=unknown
+review=$(gh variable list --repo "$REPO" --json name,value -q '.[] | select(.name == "CLAUDE_REVIEW") | .value') || review=unknown
 # A workflow from before the switch existed reviews whatever the variable says.
 if [ -f "$review_workflow" ] && ! grep -q 'vars.CLAUDE_REVIEW' "$review_workflow"; then review=on; fi
 case "$review" in
   [oO][nN])
     echo "review on:      Claude reviews every push to a PR that is not a draft"
-    if ! gh secret list --json name -q '.[].name' | grep -qx CLAUDE_CODE_OAUTH_TOKEN; then
+    if ! gh secret list --repo "$REPO" --json name -q '.[].name' | grep -qx CLAUDE_CODE_OAUTH_TOKEN; then
       echo "secret MISSING: CLAUDE_CODE_OAUTH_TOKEN — the Claude review is on and needs it."
-      echo "                Set it with: gh secret set CLAUDE_CODE_OAUTH_TOKEN"
+      echo "                Set it with: gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo ${REPO}"
     fi ;;
   unknown)
     echo "review unknown: could not read the CLAUDE_REVIEW variable (reason above)" ;;
   *)
     echo "review off:     Claude does not review PRs in CI. To turn it on:"
-    echo "                gh variable set CLAUDE_REVIEW --body on"
-    echo "                gh secret set CLAUDE_CODE_OAUTH_TOKEN" ;;
+    echo "                gh variable set CLAUDE_REVIEW --repo ${REPO} --body on"
+    echo "                gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo ${REPO}" ;;
 esac
 
 # --- branch protection -------------------------------------------------------
 # A verdict must be green before anything merges into the default branch: the
 # CI one, unless `verdict.ci` says the default branch does without it.
-BRANCH=$(gh repo view --json defaultBranchRef -q .defaultBranchRef.name)
+BRANCH=$(gh repo view "$REPO" --json defaultBranchRef -q .defaultBranchRef.name)
 CI_POLICY=$(node -p "JSON.parse(require('fs').readFileSync('.loopwright/config.json', 'utf8')).verdict?.ci ?? ''" 2>/dev/null || true)
 CHECK="Quality gate"
 [ "$CI_POLICY" != "on-request" ] || CHECK="Quality gate (local)"
