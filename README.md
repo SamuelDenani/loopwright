@@ -189,8 +189,8 @@ The gate is the enforcement half. The other half is how work reaches it:
 
 RFCs and tasks are GitHub issues unless you opt into the Agentistics board, which is
 experimental: `docs/loopwright/tracker.md` says how, and what lives where. The
-specialists can open as visible sessions of Agentistics instead of subagents,
-also experimental and off: `docs/loopwright/workers.md`.
+specialists open as visible sessions of Agentistics when Agentistics opened the
+session, and as subagents otherwise; also experimental: `docs/loopwright/workers.md`.
 
 Four Claude Code skills (`.claude/skills/`) and the agents they open
 (`.claude/agents/`) drive it. The agents hold method only. What is true of your

@@ -172,7 +172,7 @@ language, which has no swap route.
 |---|---|---|---|
 | T1 | Host language/ecosystem and the tools that measure it | `connector` | `js` |
 | T2 | Stack detection and toolchain installation | `toolchain provider` | `mise`, never required |
-| T3 | Where and how agents execute | `runtime` | local session, each agent opened as a subagent. `workers.provider` opens visible sessions instead: `docs/loopwright/workers.md` |
+| T3 | Where and how agents execute | `runtime` | local session, each agent opened as a subagent; in a session that Agentistics opened, visible sessions (`workers.provider` decides otherwise): `docs/loopwright/workers.md` |
 | T4 | Thresholds and tolerances | — | already config-driven |
 | T5 | Agent host | `agent-host` | Claude Code |
 | T6 | Engine implementation language | — | Node |
@@ -236,3 +236,6 @@ place, and keeps its id, in the form `P4 (withdrawn, RFC #N)`.
   Context say a task and an RFC where they said an issue. T3's default names
   the opener: a local session, with each agent opened as a subagent, and
   `workers.provider` opens visible sessions instead. No id or name changed.
+- 2027-01-01, RFC #116, task #134: T3's default now depends on who opened the
+  session: a session that Agentistics opened opens visible sessions, any other
+  opens subagents, and `workers.provider` decides otherwise. No id or name changed.

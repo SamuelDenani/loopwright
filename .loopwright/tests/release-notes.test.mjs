@@ -97,3 +97,15 @@ describe('what this repo has written', () => {
     expect(() => plannedRelease({ version, changelog: changelogText })).not.toThrow();
   });
 });
+
+describe('the note of workers by themselves', () => {
+  const text = readFileSync(join(repo, '.changeset/workers-by-itself.md'), 'utf8').replace(/^---\n[\s\S]*?\n---\n/, '');
+
+  it('is in the format, a feat, with a breaking line that says the default changed and how to turn it off', () => {
+    const lines = checkNote(text);
+    expect(lines[0]).toMatch(/^feat: /);
+    const breaking = lines.find((line) => line.startsWith('breaking: '));
+    expect(breaking).toMatch(/Agentistics/);
+    expect(breaking).toContain('workers.provider: subagent');
+  });
+});

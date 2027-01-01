@@ -55,8 +55,9 @@ describe('the table of states of workers.md', () => {
 describe('the settings of workers.md', () => {
   it('are accepted: the yaml block as the user file, and the flag, and the range of versions as the code states it', () => {
     const [user] = [...page.matchAll(/^```yaml\n([\s\S]*?)^```/gm)].map(([, body]) => parse(body));
-    expect(resolveWorkers({ user })).toMatchObject({ provider: 'agentistics', source: 'user' });
-    expect(resolveWorkers({ user, flag: 'subagent' }).provider).toBe('subagent');
+    expect(resolveWorkers({ user })).toMatchObject({ provider: 'subagent', source: 'user' });
+    expect(resolveWorkers({ user, managed: 'x' }).provider).toBe('subagent');
+    expect(resolveWorkers({ user: { workers: { provider: 'agentistics' } }, flag: 'subagent' }).provider).toBe('subagent');
     expect(page).toContain(RANGE);
     expect(page).toContain('`~/.loopwright/config.yml`');
   });
@@ -79,10 +80,32 @@ describe('the page', () => {
     expect(links.filter((target) => !existsSync(join(dirname(PAGE), target)))).toEqual([]);
   });
 
-  it('says plainly that it is off and experimental, and that it was not yet run on a real machine, nor announced', () => {
-    expect(page).toMatch(/It is off, experimental and Claude Code only/);
+  it('says that it is experimental and Claude Code only, is not off by default, and was not yet run on a real machine, nor announced', () => {
+    expect(page).toMatch(/experimental and Claude Code only/);
+    expect(page).not.toMatch(/It is off/);
+    expect(page).not.toMatch(/Turn it on/);
     expect(page).toMatch(/not yet (been )?(run|tried|proven)[^.]*real/i);
     expect(page).toMatch(/the mode is not announced/);
+  });
+
+  it('says the order in one sentence, as the code has it, the standing yes, and how to turn it off', () => {
+    expect(page).toContain('The flag wins, then the user file, then a session that Agentistics opened, then subagent.');
+    expect(resolveWorkers({ managed: 'x' })).toEqual({ provider: 'agentistics', source: 'session' });
+    expect(page).toContain('Opening the session from Agentistics is your standing yes to open workers for tasks you approved');
+    expect(page).toContain('`workers.provider: subagent`');
+    expect(page).toContain('`--workers subagent`');
+  });
+
+  it('no longer tells to set or unset the user file in the real install steps, and keeps the hand of what was never seen', () => {
+    const steps = page.slice(page.indexOf('## Try it on a real install'), page.indexOf('## What was never run'));
+    expect(steps).not.toMatch(/Set the user file|taking `workers` out/);
+    expect(page).toMatch(/`AGENTOP_MANAGED_ID` in a real session, was not seen/);
+  });
+
+  it('is said in README.md and loop-harness.md as on for a session that Agentistics opened, not as off', () => {
+    for (const file of ['README.md', 'docs/loopwright/loop-harness.md']) {
+      expect(doc(file).replace(/\s+/g, ' ')).not.toMatch(/experimental and off|if you turn it on/);
+    }
   });
 
   it('says what the guard refuses as the code has it: `heavy` beside `run`, and the writing commands of gh', () => {

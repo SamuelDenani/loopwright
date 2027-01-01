@@ -108,7 +108,7 @@ describe('T10, where work is tracked', () => {
 
   it('keeps T3 in place, and its default names the opener: a local session with subagents, and workers.provider for visible sessions (A4)', () => {
     expect(rows[2]).toMatchObject({ name: 'Where and how agents execute', seam: '`runtime`' });
-    expect(rows[2].standard).toMatch(/^local session, each agent opened as a subagent\. `workers\.provider` opens visible sessions instead: `docs\/loopwright\/workers\.md`$/);
+    expect(rows[2].standard).toBe('local session, each agent opened as a subagent; in a session that Agentistics opened, visible sessions (`workers.provider` decides otherwise): `docs/loopwright/workers.md`');
   });
 });
 
@@ -129,5 +129,12 @@ describe('the amendments', () => {
   it('says in the entry of RFC #32 that T3\'s default names the opener, and that no id or name changed (A4)', () => {
     const entry = amendments.slice(amendments.indexOf('RFC #32')).replace(/\s+/g, ' ');
     expect(entry).toMatch(/T3's default names the opener: a local session, with each agent opened as a subagent, and `workers\.provider` opens visible sessions instead\. No id or name changed\./);
+  });
+
+  it('has an entry of task #134, after the one of RFC #32, that says that T3\'s default depends on who opened the session', () => {
+    expect(amendments).toMatch(/^- 2027-01-01, RFC #116, task #134: /m);
+    expect(amendments.indexOf('RFC #32')).toBeLessThan(amendments.indexOf('task #134'));
+    const entry = amendments.slice(amendments.indexOf('task #134')).replace(/\s+/g, ' ');
+    expect(entry).toMatch(/T3's default now depends on who opened the session.*No id or name changed\./);
   });
 });

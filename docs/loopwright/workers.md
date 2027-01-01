@@ -2,20 +2,22 @@
 
 Today the coordinator opens each specialist (planner, coder, reviewer, investigator) as a subagent, inside its own session. In worker mode it opens an Agentistics session instead: a window of its own that you can watch, read and talk to. The persona, the brief, the method, the gate and the merge rule are the same either way.
 
-It is off, experimental and Claude Code only. The opinion behind it is T3 in [principles.md](principles.md), and the flow it serves is in [loop-harness.md](loop-harness.md). It was tested on a fake Agentistics, with a real Claude Code as the worker, and never on a real Agentistics: see "What was never run on a real one".
+It is experimental and Claude Code only. The opinion behind it is T3 in [principles.md](principles.md), and the flow it serves is in [loop-harness.md](loop-harness.md). It was tested on a fake Agentistics, with a real Claude Code as the worker, and never on a real Agentistics: see "What was never run on a real one".
 
-## Turn it on
+## When it is on
 
-Put this in `~/.loopwright/config.yml`:
+A session that Agentistics opened uses workers by itself: it sets `AGENTOP_MANAGED_ID`, and the loop reads that. The flag wins, then the user file, then a session that Agentistics opened, then subagent. A plain Claude Code session stays on subagents. A project file may not set it, because a cloned repo must not decide to open sessions on somebody's machine. It is independent of the tracker: issues with workers and the board with subagents are both fine.
+
+Opening the session from Agentistics is your standing yes to open workers for tasks you approved. The loop does not ask again for each session.
+
+To turn it off for good, put this in `~/.loopwright/config.yml`:
 
 ```yaml
 workers:
-  provider: agentistics
+  provider: subagent
 ```
 
-Or pass `--workers agentistics` to the skill: it is an argument of `/execute-issue` and of `/babysit-pr`, and it is for that one call, so the next one starts from the setting again. The flag wins, then the user file, then `subagent`. A project file may not set it, because a cloned repo must not decide to open sessions on somebody's machine. It is independent of the tracker: issues with workers and the board with subagents are both fine.
-
-Turning it on is your standing yes to open workers for tasks you approved. The loop does not ask again for each session. It needs:
+The flag is for one call: it is an argument of `/execute-issue` and of `/babysit-pr`, and it is for that one call, so the next one starts from the setting again: `--workers subagent` turns it off for one call, and `--workers agentistics` turns it on in a session that Agentistics did not open. It needs:
 
 - `agentop` on the PATH, at an Agentistics version in the range the code states: from 2.269.0 up to, not including, 3.0.0. Below 2.275.0 the code was read and compared, not run.
 - A Claude Code session that Agentistics opened, so that it can file the workers under it. That session is the leader.
@@ -78,11 +80,11 @@ node .loopwright/loop/cli.mjs worker check --workers agentistics
 node .loopwright/loop/cli.mjs worker status --rfc <rfc>
 ```
 
-1. Set the user file as above, then run `check`. It prints the version it found. If it refuses, its message says what to fix.
+1. Run `check` with no flag. It prints the version it found. If it refuses, its message says what to fix.
 2. Run `/execute-issue <task>` on a task with a small plan. Watch for a window per dispatch, with the name above.
 3. During a dispatch, run `status`. Talk to a window and see that the answer carries what you said.
 4. At the end you should have a draft PR whose body shows who approved the task and who accepted the plan.
-5. Undo it by taking `workers` out of the user file. The worktree and the run folder go with the task.
+5. Undo it with `--workers subagent`, or `workers.provider: subagent` in the user file. The worktree and the run folder go with the task.
 
 If anything differs from this page, please open an issue and say what Agentistics answered.
 
@@ -93,7 +95,7 @@ The real Agentistics was never run. All of it was tested on a fake `agentop`, bu
 - The guard, twice. The first time, of 13 calls the 8 that it should refuse were refused with their reason shown to the model, and the 5 that it should allow passed. On the final guard, 9 of 9 were refused and 5 of 5 passed. With a guard that cannot start, all 13 were blocked.
 - One whole dispatch with one worker: `open`, a real session in the worktree that was given the prompt, its answer handed in with `worker return`, then `wait`, `ledger return` and `close`. Nothing of ours ended up in its commit, and `git status` was clean.
 
-One task from plan to draft PR has not yet been run on a real machine with Agentistics, and until it is, the mode is not announced. Five things only a real run can settle:
+Detection itself, `AGENTOP_MANAGED_ID` in a real session, was not seen either. One task from plan to draft PR has not yet been run on a real machine with Agentistics, and until it is, the mode is not announced. Five things only a real run can settle:
 
 - That a session that Agentistics opened honours the specialist in its local settings. A plain Claude Code session did: it ran as the coder, and the `Agent` tool was not offered. One that Agentistics opened was not seen. If it does not, the specialist's text goes at the top of the prompt, and the deny list alone keeps a reviewer from writing.
 - That the deny list and the guard hold when the leader runs with no permission prompts.

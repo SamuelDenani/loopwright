@@ -16,10 +16,10 @@ tracker:
 
 That mirrors the issues in the board too. To keep the board alone, add issues: false under tracker.
 
-To have the loop open its specialists as Agentistics sessions, add:
+Sessions that Agentistics opens use workers by themselves. To stop that, add:
 
 workers:
-  provider: agentistics
+  provider: subagent
 
 This note is shown once.`;
 
