@@ -15,8 +15,8 @@ describe('board methods against the fake', () => {
   it('reads the version and the statuses as { id, label }', async () => {
     expect(await board.version()).toBe('2.275.0');
     const statuses = await board.statuses();
-    expect(statuses[0]).toEqual({ id: 'backlog', label: 'backlog' });
-    expect(statuses).toHaveLength(7);
+    expect(statuses[0]).toEqual({ id: 'todo', label: 'todo' });
+    expect(statuses).toHaveLength(5);
   });
 
   it('creates a card, edits it and reads it back in the nested shape', async () => {

@@ -12,7 +12,7 @@ const makeCard = async (title) => (await send(board, 'POST', '/api/tasks', { tit
 describe('fake board cards', () => {
   it('lists the default statuses', async () => {
     const { body } = await send(board, 'GET', '/api/tasks/statuses');
-    expect(body.statuses.map((s) => s.id)).toEqual(['backlog', 'todo', 'in_progress', 'blocked', 'in_review', 'done', 'abandoned']);
+    expect(body.statuses.map((s) => s.id)).toEqual(['todo', 'in_progress', 'blocked', 'in_review', 'done']);
   });
 
   it('creates a todo card, and answers the old one for an existing title', async () => {
@@ -59,6 +59,15 @@ describe('fake board pieces and comments', () => {
     expect(board.book.cards[0].pieces[1]).toMatchObject({ notes: 'n', blockedBy: [a], status: 'blocked' });
   });
 
+  it('gives a piece no notes key until notes are written', async () => {
+    const card = await makeCard('N');
+    const id = (await send(board, 'POST', `/api/tasks/${card.id}/subtasks`, { title: 'x' })).body.id;
+    const read = async () => (await send(board, 'GET', `/api/tasks/${card.id}`)).body.task.subtasks[0];
+    expect('notes' in (await read())).toBe(false);
+    await send(board, 'POST', `/api/tasks/${card.id}/subtasks`, { id, notes: 'file.md' });
+    expect((await read()).notes).toBe('file.md');
+  });
+
   it('refuses a piece edit that is wrong', async () => {
     const [one, two] = [await makeCard('One'), await makeCard('Two')];
     const id = (await send(board, 'POST', `/api/tasks/${one.id}/subtasks`, { title: 'x' })).body.id;
@@ -71,6 +80,19 @@ describe('fake board pieces and comments', () => {
     expect((await at(one, { title: ' ' })).status).toBe(400);
   });
 
+  it('refuses a status the board does not list until it is listed', async () => {
+    const card = await makeCard('S');
+    const id = (await send(board, 'POST', `/api/tasks/${card.id}/subtasks`, { title: 'x' })).body.id;
+    const set = (status) => send(board, 'POST', `/api/tasks/${card.id}/subtasks`, { id, status });
+    for (const status of ['backlog', 'abandoned']) {
+      const refused = await set(status);
+      expect([refused.status, refused.body.message]).toEqual([400, 'unknown_status']);
+      board.book.statuses.push({ id: status, label: status });
+      expect((await set(status)).body.ok).toBe(true);
+      const read = (await send(board, 'GET', `/api/tasks/${card.id}`)).body.task.subtasks;
+      expect(read.find((p) => p.id === id).status).toBe(status);
+    }
+  });
 });
 
 describe('fake board comments', () => {

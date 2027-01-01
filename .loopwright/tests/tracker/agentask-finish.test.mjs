@@ -112,6 +112,7 @@ describe('finish and the status a person gave the piece', () => {
     const { tasks } = await rfcWithTasks(board, 'One');
     board.fake.addSession('sess-1');
     board.ctx.env.AGENTOP_MANAGED_ID = 'sess-1';
+    board.fake.book.statuses.push({ id: 'abandoned', label: 'abandoned' });
     piece(board, tasks[0]).status = status;
     return { board, task: tasks[0] };
   };

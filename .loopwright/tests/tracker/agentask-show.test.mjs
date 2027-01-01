@@ -55,6 +55,7 @@ describe('show on the board, other states', () => {
     const board = await boardCtx();
     const rfc = await makeRfc(board);
     expect((await show(board, rfc)).tasks).toEqual([]);
+    board.fake.book.statuses.push({ id: 'backlog', label: 'backlog' }, { id: 'abandoned', label: 'abandoned' });
     for (const status of ['backlog', 'blocked', 'abandoned', 'done']) {
       board.fake.book.cards[0].card.status = status;
       expect((await show(board, rfc)).state).toBe(status === 'backlog' ? 'open' : status);
