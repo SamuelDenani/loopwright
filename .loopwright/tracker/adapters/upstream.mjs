@@ -1,0 +1,29 @@
+import { TrackerError } from '../lib/errors.mjs';
+
+export const UPSTREAM = /^([\w.-]+\/[\w.-]+)#([1-9]\d*)$/;
+
+const firstLine = (text) => (text ?? '').trim().split('\n')[0];
+
+// One read of an issue in another repository; nothing is ever written there.
+export async function readUpstream(ctx, spec) {
+  const [, repo, number] = UPSTREAM.exec(spec);
+  const path = `repos/${repo}/issues/${number}`;
+  const result = await ctx.exec('gh', ['api', path], { cwd: ctx.root });
+  if (result.error) throw new TrackerError(`gh could not run (${result.error.message}). Check the GitHub CLI install, then try again. Nothing was recorded.`, 3);
+  if (result.status !== 0) {
+    const http = Number(/HTTP (\d{3})/.exec(result.stderr ?? '')?.[1]);
+    if (http === 404 || http === 410) throw new TrackerError(`${spec} does not exist, or this login cannot see it: check the reference, and run \`gh auth status\`. Nothing was recorded.`, 1);
+    throw new TrackerError(`GitHub did not answer for ${spec} (${firstLine(result.stderr)}). Check \`gh auth status\` and the connection, then try again. Nothing was recorded.`, 3);
+  }
+  let body;
+  try {
+    body = JSON.parse(result.stdout);
+  } catch {
+    body = null;
+  }
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    throw new TrackerError(`GitHub answered ${spec} with something that is not an issue. Try again; if it keeps happening, update the GitHub CLI. Nothing was recorded.`, 3);
+  }
+  if (body.pull_request) throw new TrackerError(`${spec} is a pull request, not an issue. Link the issue it closes instead. Nothing was recorded.`, 1);
+  return { title: body.title };
+}
