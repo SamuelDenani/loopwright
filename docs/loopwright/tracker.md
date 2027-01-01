@@ -128,15 +128,16 @@ node .loopwright/tracker/cli.mjs trailer <task-1> --base dev --repo up/proj
 
 ## Try it on a real install
 
-It needs three things. Run it from the root of a repo with `gh auth status` green and an `origin` on GitHub, since the board path asks GitHub for the default branch and for PRs. Use a throwaway branch, because `write` and `add-task` put `docs/rfcs/loopwright-trial/` in the checkout. If the project file pins `github`, add `--tracker agentask` to the `create-rfc` line.
+All of this has run on a fake board and a fake `gh`, and not yet been run on a real fork or a real board. That includes the issue routes: sub-issues, blocked-by and the mirror. The parts most likely to differ are the shapes of the board's answers, filing a session on `finish`, and the lease when two machines meet.
 
-1. Set the user file as above, then run `which` and `check`. `check` prints the version it found. If it refuses, its message says what to fix.
-2. Follow the path above. Put the title `Loopwright trial` in the `create-rfc` line. Skip the `pr` and `finish` lines unless you have a real PR that is merged.
-3. Look at the board. You should see a card `<owner>/<repo>: Loopwright trial` with the label `rfc`, one piece for each task, and the piece `Land on <default branch>`.
-4. Undo it. Abandon the card by hand on the board, since Loopwright never deletes one. Delete `docs/rfcs/loopwright-trial/`, then leave the branch and delete it.
+Use a fork of your own, on a throwaway branch, with `gh auth status` green and the user file set as above. `write` and `add-task` put `docs/rfcs/loopwright-trial/` in the checkout.
+
+1. Turn issues on in the fork, since new forks have them off: `gh repo edit <owner>/<fork> --enable-issues`. Or open `https://github.com/<owner>/<fork>/settings` and tick Features, Issues.
+2. Run `node .loopwright/tracker/cli.mjs which`, then `node .loopwright/tracker/cli.mjs check`. `check` prints the board's version. If it refuses, its message says what to fix.
+3. Run `node .loopwright/tracker/cli.mjs create-rfc --title "Loopwright trial" --body-file deliberation.md`, then the other lines of "One RFC" above. Skip the `pr` and `finish` lines unless you have a real PR that is merged.
+4. Look at the issues of the fork: the issue of the RFC and one for each task, with the labels `rfc` and `task`, and the line `Mirror of agentask:` in each body.
+5. Look at the PR body: it has `Part of #N` or `Closes #N`, and the `Loopwright-Task` line.
+6. Look at the board: the card `<owner>/<repo>: Loopwright trial` with the label `rfc`, one piece for each task, and the piece `Land on <default branch>`.
+7. Undo it by hand, because the code never deletes an issue or a card: close the issues by hand as not planned, abandon the card, delete `docs/rfcs/loopwright-trial/`, then leave the branch and delete the branch.
 
 If anything differs from this page, please open an issue and say what the board answered.
-
-## What was never run on a real board
-
-All of this was proven on a fake board built from the public source of Agentistics 2.275.0, and with a fake `gh` for GitHub. It has not yet been run against a real board, or against real GitHub sub-issue and blocked-by routes. The parts most likely to differ are the shapes of the board's answers, filing a session on `finish`, and how the lease behaves when two machines meet.

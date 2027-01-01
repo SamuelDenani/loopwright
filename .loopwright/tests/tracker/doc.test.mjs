@@ -303,3 +303,44 @@ describe('When one side is missing (A3): each case of the page is what the code 
     expect([wrote, repo.issues.length]).toEqual([0, 3]);
   });
 });
+
+describe('Try it on a real install (A5)', () => {
+  const section = page.split(/^## /m).find((part) => part.startsWith('Try it on a real install\n')) ?? '';
+  const steps = section.split('\n').filter((line) => /^\d+\. /.test(line)).map((line) => line.replace(/^\d+\. /, ''));
+  const doing = (step) => /^(Look at|Check|Confirm)\b/.test(step) || /`(gh|node \.loopwright\/tracker\/cli\.mjs) [^`]+`/.test(step);
+
+  it('has numbered steps, each a command or a look, and no em dash', () => {
+    expect(steps.length).toBeGreaterThanOrEqual(5);
+    expect(steps.filter((step) => !doing(step))).toEqual([]);
+    expect(section).not.toContain('\u2014');
+  });
+
+  it('starts with a fork that has issues turned on, and keeps the gh line out of the bash blocks', () => {
+    expect(steps[0]).toMatch(/`gh repo edit <owner>\/<fork> --enable-issues`/);
+    expect(section).toContain('https://github.com/<owner>/<fork>/settings');
+    expect(section).toContain('Features, Issues');
+    expect(blocks('bash').join('\n')).not.toMatch(/\bgh /);
+  });
+
+  it('says what to look at in the fork', () => {
+    ['Part of #N', 'Closes #N', '`rfc`', '`task`', 'Mirror of agentask:', 'Loopwright trial'].forEach((word) => expect(section).toContain(word));
+    expect(section).toMatch(/issue of the RFC and one for each task/);
+  });
+
+  it('says how to undo it by hand, and does not claim that the code deletes anything', () => {
+    expect(section).toMatch(/close the issues by hand as not planned/i);
+    expect(section).toMatch(/abandon the card/i);
+    expect(section).toContain('docs/rfcs/loopwright-trial/');
+    expect(section).toMatch(/delete the branch/i);
+    expect(section).toMatch(/never deletes an issue or a card/);
+    expect(section).not.toMatch(/(?<!never )deletes (the|an) (issue|card)/i);
+  });
+
+  it('says plainly that the board and the issue routes have only run on fakes', () => {
+    expect(section).toMatch(/fake board and a fake `gh`/);
+    expect(section).toMatch(/not yet (been )?run[^.]*real fork/i);
+    expect(section).toMatch(/sub-issues/);
+    expect(section).toMatch(/the mirror/);
+    expect(page).not.toContain('## What was never run on a real board');
+  });
+});
