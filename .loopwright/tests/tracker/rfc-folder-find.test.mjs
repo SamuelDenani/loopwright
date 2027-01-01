@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { findByCard, findByPiece, writeRfc, addTask, setLanding, readText } from '../../tracker/lib/rfc-folder.mjs';
+import { findByCard, findByPiece, findByIssue, writeRfc, addTask, setLanding, setMirror, readText } from '../../tracker/lib/rfc-folder.mjs';
 
 let root;
 beforeEach(() => {
@@ -98,5 +98,31 @@ describe('readText', () => {
   it('says the same when the folder is there and the text file is not', () => {
     rmSync(rfcs('one', 'tasks', '01-step.md'));
     expect(failure(() => readText(root, 's-1')).message).toContain('branch');
+  });
+});
+
+describe('finding an issue number', () => {
+  it('finds a task, the RFC, and says null for an unknown number or no folder', () => {
+    setMirror(root, 'one', 's-1', { issue: '42', issues: 'o/r' });
+    setMirror(root, 'two', null, { issue: '7', issues: 'o/r' });
+    expect(findByIssue(root, '42', 'o/r')).toMatchObject({ ref: 's-1', slug: 'one', issues: 'o/r' });
+    expect(findByIssue(root, '7', 'o/r')).toMatchObject({ ref: 't-2', slug: 'two' });
+    expect([findByIssue(root, '9', 'o/r'), findByIssue(join(root, 'empty'), '42', 'o/r')]).toEqual([null, null]);
+  });
+
+  it('prefers the folder of this repository, and falls back to another one', () => {
+    setMirror(root, 'one', null, { issue: '42', issues: 'other/x' });
+    setMirror(root, 'two', null, { issue: '42', issues: 'o/r' });
+    expect(findByIssue(root, '42', 'o/r')).toMatchObject({ slug: 'two', issues: 'o/r' });
+    setMirror(root, 'two', null, { issue: '43' });
+    expect(findByIssue(root, '42', 'o/r')).toMatchObject({ slug: 'one', ref: 't-1', issues: 'other/x' });
+  });
+
+  it('counts a folder with an issue and no issues as this repository, and lets a task own its issues', () => {
+    setMirror(root, 'one', null, { issue: '42' });
+    expect(findByIssue(root, '42', 'o/r')).toMatchObject({ ref: 't-1', issues: null });
+    setMirror(root, 'one', null, { issues: 'o/r' });
+    setMirror(root, 'one', 's-1', { issue: '50', issues: 'other/x' });
+    expect(findByIssue(root, '50', 'o/r')).toMatchObject({ ref: 's-1', issues: 'other/x' });
   });
 });

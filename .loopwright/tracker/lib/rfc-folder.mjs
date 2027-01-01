@@ -74,6 +74,16 @@ export const findByPiece = (root, ref) =>
     return task ? { task } : index.landing === ref && { task: null };
   });
 
+/** Looks up an issue number: a folder that records `repo` (or no repo) wins over one that records another. */
+export function findByIssue(root, number, repo) {
+  const holds = (fits) => (index) => {
+    const hit = (ref, issues) => fits(issues ?? repo) && { ref, issues: issues ?? null };
+    for (const t of index.tasks) if (t.issue === number) return hit(t.ref, t.issues ?? index.issues);
+    return index.issue === number && hit(index.card, index.issues);
+  };
+  return scan(root, holds((issues) => issues === repo)) ?? scan(root, holds(() => true));
+}
+
 const mirrorOf = (o) => Object.fromEntries(Object.keys(FIELDS).filter((key) => o[key] !== undefined).map((key) => [key, o[key]]));
 
 function save(root, slug, index) {
