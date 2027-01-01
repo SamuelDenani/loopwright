@@ -65,7 +65,7 @@ function tasks(args, ctx) {
 }
 
 // What the worker says a person told it is data from outside: one line, cut.
-const told = (id, text) => `NOTE return: ${id} says the person told it, outside its brief: "${safe(oneLine(text), 200)}". Record it as a ruling. If it changes a criterion, the text of the task changes, and it is approved again.`;
+const told = (id, text) => `NOTE return: ${id} says the person told it, outside its brief: "${safe(oneLine(text), 200)}". Record it as a ruling. If it changes a criterion, register the task again and record that ruling as its approval.`;
 
 // A dispatch that has a session is closed after it came back: the line to run is the last of the output.
 const closing = (state, args, ctx) => (LIVE.includes(state.workers[args.dispatch]?.state)

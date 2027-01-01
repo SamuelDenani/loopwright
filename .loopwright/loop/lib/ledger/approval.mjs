@@ -16,7 +16,7 @@ export function approvalOf(task) {
   return { ...said, status: hash === hashOf(task) ? 'ok' : 'changed' };
 }
 
-const HOW = 'ask the person to approve it as it is now, and record the answer with loop ledger approval';
+const HOW = 'a person approves it as it is now by typing /execute-issue on it. Record that, or the words of whoever decided the change, with loop ledger approval. With neither, it waits for the person';
 
 /** Why nothing is dispatched on the task: it has no approval, or its text is not the one that was approved. Empty when it may be. */
 export function approvalProblems(task) {

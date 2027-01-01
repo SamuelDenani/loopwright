@@ -20,7 +20,7 @@ Turning it on is your standing yes to open workers for tasks you approved. The l
 - `agentop` on the PATH, at an Agentistics version in the range the code states: from 2.269.0 up to, not including, 3.0.0. Below 2.275.0 the code was read and compared, not run.
 - A Claude Code session that Agentistics opened, so that it can file the workers under it. That session is the leader.
 - A linked worktree for each task, on the task's branch, with `npm ci --prefix .loopwright` done in it. Agentistics refuses a worker in the main checkout.
-- A task whose text a person approved. Both openers refuse one without it.
+- A task whose text a person approved, which typing `/execute-issue` on it does. Both openers refuse one without it.
 
 `node .loopwright/loop/cli.mjs worker check` says which opener is set, and why, and whether this machine can use it. Chosen and not possible stops before anything opens, says which of the four reasons it is, and names `--workers subagent`. The loop never changes opener by itself.
 
@@ -28,7 +28,7 @@ Turning it on is your standing yes to open workers for tasks you approved. The l
 
 One window per dispatch, named after the specialist, the task, the step and the dispatch, such as `Vera · coder · #61 step 2 · d14`. A planner, a coder for step 2 and the reviewer of step 2 are three windows, one after the other. A fix is a new one.
 
-You can talk to a window while it works. What you ask outside the brief goes in its answer as `toldByPerson`, and the coordinator records it as a ruling. If it changes a criterion, the task's text changes and you approve it again before the next dispatch. After it has handed its answer in, a word said in its window is lost.
+You can talk to a window while it works. What you ask outside the brief goes in its answer as `toldByPerson`, and the coordinator records it as a ruling. If it changes a criterion, the task's text changes, and that ruling approves it: you are not asked again. After it has handed its answer in, a word said in its window is lost.
 
 A window that waits for an approval is for you: the coordinator tells you which one, and never answers for you. The worker runs with the permission mode of the leader. The loop never raises it.
 

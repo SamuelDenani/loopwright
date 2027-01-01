@@ -65,7 +65,7 @@ describe('the openers of section 4', () => {
     expect(part).toMatch(/the coordinator plays every lead/);
     expect(part).toMatch(/Exit 1: its `REFUSED` line says why, and the person is told at once\. Only for no room \(`no room for`\) the dispatch waits: go on with what runs, and open it again after the next answer/);
     expect(part).toMatch(/`needs-person`: tell the person which window, never answer for them/);
-    expect(part).toMatch(/`toldByPerson` in an answer is a ruling; a changed criterion is a changed text, approved again/);
+    expect(part).toMatch(/`toldByPerson` in an answer is a ruling; one that changes a criterion goes on as section 2 says of a ruling/);
   });
 
   it('records the answer with `ledger return` in the task\'s worktree, for both', () => {

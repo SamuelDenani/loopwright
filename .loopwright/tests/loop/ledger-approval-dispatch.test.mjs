@@ -8,7 +8,7 @@ import { A1, RFC, SLOW, approve, reply, reviewDone, coderBrief, dispatchOf, even
 
 beforeAll(warm, SLOW);
 
-const NOTE = 'ask the person to approve it as it is now, and record the answer with loop ledger approval';
+const NOTE = 'a person approves it as it is now by typing /execute-issue on it. Record that, or the words of whoever decided the change, with loop ledger approval. With neither, it waits for the person';
 const NONE = `REFUSED dispatch: task #61 has no approval on this ledger: ${NOTE}`;
 const CHANGED = `REFUSED dispatch: the text of task #61 changed after it was approved by octocat (2026-01-02T03:04:05.000Z): ${NOTE}`;
 const prompts = (root) => join(dirname(ledgerFile(root)), 'rfc-12');
@@ -65,6 +65,17 @@ describe('a dispatch of a task that changed after it was approved', () => {
     expect((await dispatchOf(root, coderBrief(2))).out).toBe(CHANGED);
     await approve(root, 61, { who: 'hubot' });
     expect((await dispatchOf(root, coderBrief(2))).code).toBe(0);
+  });
+
+  it('is let through by the command that the person typed, with no other words, and only for the text that it covered', async () => {
+    const root = await shop(true);
+    const typed = { where: '/execute-issue 61' };
+    await register(root, taskOf(61, { text: 'Goal, changed.' }));
+    expect((await approve(root, 61, typed)).code).toBe(0);
+    expect((await dispatchOf(root, coderBrief())).code).toBe(0);
+    expect(eventsOf(root).findLast(({ type }) => type === 'approval')).toMatchObject({ by: 'person', who: 'octocat', where: '/execute-issue 61' });
+    await register(root, taskOf(61, { text: 'Goal, changed again.' }));
+    expect((await dispatchOf(root, coderBrief(2))).out).toContain(`approved by octocat`);
   });
 
   it('says who approved the last text, since only the last approval counts', async () => {
