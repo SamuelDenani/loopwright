@@ -152,7 +152,7 @@ describe('finish and the issue (A4)', () => {
 
 describe('finish with the board down (A6)', () => {
   it('queues, leaves the issue alone, and the replay makes no call to GitHub', async () => {
-    const { board, repo, tasks } = await carrying();
+    const { board, repo, rfc, tasks } = await carrying();
     const written = writes(board).length;
     await board.fake.stop();
     const result = await finish(board, tasks[0]);
@@ -164,5 +164,8 @@ describe('finish with the board down (A6)', () => {
     expect(piece(board, tasks[0]).status).toBe('done');
     expect(board.calls.length).toBe(before);
     expect(repo.issues[1].state).toBe('open');
+    const reconciled = await board.run('reconcile', rfc);
+    expect([reconciled.code, repo.issues[1].state, repo.issues[1].state_reason]).toEqual([0, 'closed', 'completed']);
+    expect(reconciled.out).toContain('#2');
   });
 });

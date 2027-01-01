@@ -7,11 +7,13 @@ import { reconcileTasks } from '../lib/reconcile.mjs';
 import { findByCard, findByIssue } from '../lib/rfc-folder.mjs';
 import { repoName } from '../lib/repo.mjs';
 import { carriedBy } from '../lib/trailers.mjs';
+import { syncIssues } from './mirror.mjs';
 import { OPEN } from './agentask-where.mjs';
 
 // What is asked, in this order, so that a failure changes nothing: the card and GitHub, then the queue, then the card again.
 // `replay` and `finish` are the adapter's own, so a PR is finished by the same code as `tracker finish`.
-export async function reconcile({ ctx, board }, rfc, { replay, finish }) {
+export async function reconcile(env, rfc, { replay, finish }) {
+  const { ctx, board } = env;
   const folder = findByCard(ctx.root, rfc);
   if (!folder) throw new TrackerError(`No RFC folder holds ${rfc} in this checkout, so its tasks are not known. Check out the branch that carries the RFC, then run reconcile again.`, 1);
   const since = Date.parse((await board.card(rfc)).card.createdAt) || 0;
@@ -30,6 +32,7 @@ export async function reconcile({ ctx, board }, rfc, { replay, finish }) {
     return reconcileTasks({
       rfc, tasks, pulls, branch, names: (pull) => carriedBy(pull.body, (n) => findByIssue(ctx.root, n, repoName(ctx))?.ref),
       finish: (task, pull) => finish(task.landing ? rfc : task.ref, pull.number),
+      also: async () => (env.mirrored || folder.index.issue ? syncIssues(env, folder, rfc, await board.card(rfc)) : []),
     });
   });
 }
