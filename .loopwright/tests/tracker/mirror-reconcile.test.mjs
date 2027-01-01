@@ -43,16 +43,16 @@ const editIndex = (board, edit) => {
 };
 const state = (repo, n) => repo.issues[n - 1];
 
-describe('each row of the table (A5)', () => {
-  const run = async (prep, wrap) => {
-    const made = await scene([], wrap);
-    const { repo } = made;
-    prep?.(made);
-    const before = writes(made.board).length;
-    const result = await made.board.run('reconcile', made.rfc);
-    return { ...made, repo, result, wrote: writes(made.board).length - before };
-  };
+const run = async (prep, wrap) => {
+  const made = await scene([], wrap);
+  const { repo } = made;
+  prep?.(made);
+  const before = writes(made.board).length;
+  const result = await made.board.run('reconcile', made.rfc);
+  return { ...made, repo, result, wrote: writes(made.board).length - before };
+};
 
+describe('each row of the table (A5): the status against the issue', () => {
   it('done / open: closes the issue as completed, with no comment', async () => {
     const { board, repo, result, wrote } = await run(({ board: b, tasks }) => { piece(b, tasks[0]).status = 'done'; });
     expect(result.code).toBe(0);
@@ -90,6 +90,9 @@ describe('each row of the table (A5)', () => {
     }
   });
 
+});
+
+describe('each row of the table (A5): the number and the rest', () => {
   it('no number, found by its marker: takes it, and records the number', async () => {
     const { board, repo, result, wrote } = await run(({ board: b, tasks }) => editIndex(b, (i) => { delete i.tasks.find((t) => t.ref === tasks[0]).issue; }));
     expect(result.out).toContain('taken');
