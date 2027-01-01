@@ -104,8 +104,8 @@ describe('text that must arrive unchanged (A7)', () => {
     const spaces = ghCtx({ 'POST issues': ok(issue(71)) });
     await run(spaces.ctx, 'create-rfc', '--title', '  padded title  ', '--body-file', bodyFile(spaces.ctx, padded));
     expect(spaces.calls[0].body).toEqual({ title: '  padded title  ', body: padded, labels: ['rfc'] });
-    const comment = ghCtx({ 'POST issues/7/comments': ok({ id: 1, html_url: 'u' }) });
+    const comment = ghCtx({ 'GET issues/7': ok(issue(7)), 'POST issues/7/comments': ok({ id: 1, html_url: 'u' }) });
     await run(comment.ctx, 'comment', '7', '--body-file', bodyFile(comment.ctx, nasty));
-    expect(comment.calls[0].body).toEqual({ body: nasty });
+    expect(comment.calls[1].body).toEqual({ body: nasty });
   });
 });

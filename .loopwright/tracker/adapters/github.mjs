@@ -41,9 +41,9 @@ async function addTask(gh, ref, { title, body, blockedBy, labels }) {
 }
 
 async function finish(gh, ctx, ref, { pr }) {
+  const issue = await getIssue(gh, ref);
   const pull = await readPull(ctx, pr);
   if (!pull.merged) throw new TrackerError(`PR #${pr} is not merged (${pull.url}). Merge it first, then run finish again.`, 1);
-  const issue = await getIssue(gh, ref);
   if (issue.state === 'closed') return `#${issue.number} is already closed, nothing to do`;
   const done = `done in #${pr}, merged into ${pull.base}`;
   await gh.send('POST', `issues/${issue.number}/comments`, { body: done });
@@ -74,6 +74,11 @@ async function comment(gh, ref, { body, replace }) {
 export function githubAdapter(ctx) {
   const gh = ghClient(ctx);
   const nothing = async () => NOTHING;
+  // Reads the issue first, so a mirror is refused before anything is written.
+  const read = (fn) => async (ref, ...rest) => {
+    await getIssue(gh, ref);
+    return fn(ref, ...rest);
+  };
   return {
     check: async () => `github: ${need((await gh.get('')).full_name, 'the repository name')} answers`,
     show: (ref) => showIssue(gh, ref),
@@ -81,11 +86,11 @@ export function githubAdapter(ctx) {
     createRfc: async ({ title, body }) => created(await gh.send('POST', 'issues', { title, body, labels: ['rfc'] })),
     write: (ref, options) => write(gh, ref, options),
     addTask: (ref, options) => addTask(gh, ref, options),
-    comment: (ref, options) => comment(gh, ref, options),
-    block: (ref, { reason }) => comment(gh, ref, { body: `Blocked: ${reason}` }),
-    trailer: async (ref, { base }) => `${base === await defaultBranch(ctx) ? 'Closes' : 'Part of'} #${ref}`,
+    comment: read((ref, options) => comment(gh, ref, options)),
+    block: read((ref, { reason }) => comment(gh, ref, { body: `Blocked: ${reason}` })),
+    trailer: read(async (ref, { base }) => `${base === await defaultBranch(ctx) ? 'Closes' : 'Part of'} #${ref}`),
     finish: (ref, options) => finish(gh, ctx, ref, options),
     reconcile: (ref) => reconcile(gh, ctx, ref, (task, options) => finish(gh, ctx, task, options)),
-    start: nothing, renew: nothing, release: nothing, pr: nothing,
+    start: read(nothing), renew: read(nothing), release: read(nothing), pr: read(nothing),
   };
 }

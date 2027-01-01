@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { main } from '../../tracker/cli.mjs';
 import { writeRfc, addTask, setMirror } from '../../tracker/lib/rfc-folder.mjs';
 import { cleanup } from './ctx.mjs';
-import { ghCtx, bodyFile } from './fake-gh.mjs';
+import { ghCtx, bodyFile, ok, issue } from './fake-gh.mjs';
 import { markerLine, markerOf, mirrorRefusal } from '../../tracker/lib/marker.mjs';
 import { TrackerError } from '../../tracker/lib/errors.mjs';
 
@@ -121,5 +121,30 @@ describe('a mirror is not a reference', () => {
     expect(out).toContain('o/r');
     expect(out).toContain('s-3c4d');
     expect(calls).toEqual([]);
+  });
+});
+
+describe('a mirror is not a reference, by its marker', () => {
+  const marked = (author_association) => ({ 'GET issues/42': ok(issue(42, { body: `text\n\n${markerLine('s-3c4d')}`, author_association })) });
+  const BY_MARKER = ['show', 'text', 'write', 'comment', 'block', 'add-task', 'finish', 'trailer', 'pr', 'reconcile', 'start', 'renew', 'release'];
+
+  it.each(['OWNER', 'MEMBER', 'COLLABORATOR'])('refuses every command for an issue marked by %s, with nothing written', async (who) => {
+    for (const name of BY_MARKER) {
+      const { ctx, writes } = ghCtx(marked(who));
+      expect(await main(COMMANDS(ctx)[name], ctx), name).toEqual({ code: 1, out: '#42 mirrors s-3c4d. Use s-3c4d.' });
+      expect(writes(), name).toEqual([]);
+    }
+  });
+
+  it.each(['comment', 'block'])('%s reads the issue once and only that', async (name) => {
+    const { ctx, calls } = ghCtx(marked('OWNER'));
+    await main(COMMANDS(ctx)[name], ctx);
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET issues/42']);
+  });
+
+  it.each(['NONE', 'CONTRIBUTOR'])('treats a marker from %s as an ordinary issue', async (who) => {
+    const { ctx, writes } = ghCtx({ ...marked(who), 'POST issues/42/comments': ok({ id: 9, html_url: 'u' }) });
+    expect((await main(COMMANDS(ctx).comment, ctx)).code).toBe(0);
+    expect(writes().map((c) => c.path)).toEqual(['issues/42/comments']);
   });
 });

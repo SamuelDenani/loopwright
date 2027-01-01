@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { trailersOf } from '../../tracker/lib/trailers.mjs';
 import { main } from '../../tracker/cli.mjs';
 import { cleanup } from './ctx.mjs';
-import { ghCtx, ok } from './fake-gh.mjs';
+import { ghCtx, ok, issue } from './fake-gh.mjs';
 
 afterEach(cleanup);
 
@@ -63,7 +63,7 @@ describe('trailers inside a fenced code block', () => {
 
 describe('what the tracker writes is what it reads', () => {
   const trailer = async (ref, base, gh) => {
-    const { ctx } = ghCtx({ 'GET repo': ok({ default_branch: 'main' }), ...gh });
+    const { ctx } = ghCtx({ 'GET issues/12': ok(issue(12)), 'GET repo': ok({ default_branch: 'main' }), ...gh });
     return (await main(['trailer', ref, '--base', base], ctx)).out;
   };
 

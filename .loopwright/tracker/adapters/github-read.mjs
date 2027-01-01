@@ -1,5 +1,6 @@
 // Reading issues: the part of the GitHub adapter that never writes.
 import { TrackerError } from '../lib/errors.mjs';
+import { markerOf, mirrorRefusal } from '../lib/marker.mjs';
 
 const namesOf = (issue) => (issue.labels ?? []).map((label) => label.name);
 
@@ -18,6 +19,8 @@ function refOf(issue, home) {
 export async function getIssue(gh, ref) {
   const issue = await gh.get(`issues/${ref}`);
   if (issue.pull_request) throw new TrackerError(`#${ref} is a pull request, not an issue. Use the number of the issue it belongs to.`, 1);
+  const mirrored = markerOf(issue);
+  if (mirrored) throw mirrorRefusal(String(issue.number), mirrored);
   return issue;
 }
 

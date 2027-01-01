@@ -11,7 +11,7 @@ import { LEASE_MS } from '../../tracker/adapters/agentask-lease.mjs';
 import { RANGE } from '../../tracker/lib/agentistics-version.mjs';
 import { DEFAULT_URL, resolveSettings } from '../../tracker/lib/settings.mjs';
 import { boardCtx } from './board-ctx.mjs';
-import { ok } from './fake-gh.mjs';
+import { ok, issue } from './fake-gh.mjs';
 import { LIST, prOf } from './fake-pulls.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
@@ -84,7 +84,7 @@ describe('the facts of tracker.md that the code holds', () => {
 
   it('says the exit codes as the tracker gives them', async () => {
     expect(page).toContain('`0` fine, `1` refused, `2` could not run, `3` the tracker could not be asked');
-    const board = await boardCtx({ gh: { 'GET pulls/9': unmerged } });
+    const board = await boardCtx({ gh: { 'GET issues/12': ok(issue(12)), 'GET pulls/9': unmerged } });
     const codes = [(await board.run('which')).code, (await board.run('finish', '12', '--pr', '9')).code, (await board.run('nope')).code];
     board.ctx.fetch = async () => { throw new Error('no board here'); };
     expect([...codes, (await board.run('check')).code]).toEqual([0, 1, 2, 3]);

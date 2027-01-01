@@ -41,25 +41,26 @@ describe('trailer, block, check and the commands with nothing to do on GitHub', 
     ['the default branch', 'main', 'Closes #7'],
     ['another branch', 'feat/rfc-32', 'Part of #7'],
   ])('A6: the trailer against %s is "%s"', async (_name, base, trailer) => {
-    const { ctx } = ghCtx({ 'GET repo': ok({ full_name: 'o/r', default_branch: 'main' }) });
+    const { ctx } = ghCtx({ 'GET issues/7': ok(issue(7)), 'GET repo': ok({ full_name: 'o/r', default_branch: 'main' }) });
     expect(await main(['trailer', '7', '--base', base], ctx)).toEqual({ code: 0, out: trailer });
   });
 
   it('block leaves a comment with the reason, and check says which repository answers', async () => {
-    const { ctx, calls } = ghCtx({ 'POST issues/7/comments': ok({ id: 1, html_url: 'u' }), 'GET repo': ok({ full_name: 'o/r' }) });
+    const { ctx, calls } = ghCtx({ 'GET issues/7': ok(issue(7)), 'POST issues/7/comments': ok({ id: 1, html_url: 'u' }), 'GET repo': ok({ full_name: 'o/r' }) });
     expect((await main(['block', '7', '--reason', 'waiting for "X"'], ctx)).code).toBe(0);
     expect(sent(calls)[0].body).toEqual({ body: 'Blocked: waiting for "X"' });
     expect(await main(['check'], ctx)).toEqual({ code: 0, out: 'github: o/r answers' });
   });
 
   it.each([['start', ['7']], ['renew', ['7']], ['release', ['7']], ['pr', ['7', '--url', 'https://github.com/o/r/pull/9', '--state', 'ready']]])(
-    '%s says there is nothing to do and makes no call',
+    '%s says there is nothing to do and only reads the issue',
     async (name, args) => {
-      const { ctx, calls } = ghCtx({});
+      const { ctx, calls, writes } = ghCtx({ 'GET issues/7': ok(issue(7)) });
       const result = await main([name, ...args], ctx);
       expect(result.code).toBe(0);
       expect(result.out).toMatch(/nothing to do/i);
-      expect(calls).toEqual([]);
+      expect(calls.map((call) => call.path)).toEqual(['issues/7']);
+      expect(writes()).toEqual([]);
     },
   );
 
