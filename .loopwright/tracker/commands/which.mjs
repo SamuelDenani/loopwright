@@ -12,7 +12,9 @@ export const spec = { positionals: [], options: { tracker: {} } };
 const HINT = `The Agentistics board is available on this machine. To track RFCs there, put this in ~/.loopwright/config.yml:
 
 tracker:
-  provider: agentask
+  integration: agentistics
+
+That mirrors the issues in the board too. To keep the board alone, add issues: false under tracker.
 
 To have the loop open its specialists as Agentistics sessions, add:
 
@@ -57,9 +59,10 @@ function repositoryLines(ctx) {
 }
 
 export function run(argv, ctx) {
-  const { provider, source } = resolveSettings({ ...readSettings(ctx), flag: parseFlag(argv) });
+  const { provider, source, mirrored } = resolveSettings({ ...readSettings(ctx), flag: parseFlag(argv) });
   const { lines, refused } = repositoryLines(ctx);
-  const line = [`tracker: ${provider} (${sourceLabel(source, 'tracker')})`, ...lines].join('\n');
+  const name = mirrored ? 'agentistics board, mirrored in issues' : provider;
+  const line = [`tracker: ${name} (${sourceLabel(source, 'tracker')})`, ...lines].join('\n');
   if (refused) return { code: 1, out: line };
   const mark = join(ctx.home, '.loopwright', 'tracker', 'hint-shown');
   if (source !== 'default' || existsSync(mark) || !findAgentistics(ctx)) return { code: 0, out: line };
