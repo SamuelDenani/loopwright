@@ -31,3 +31,9 @@ export function trailersOf(body) {
   }
   return { agentask: [...agentask], github: [...github] };
 }
+
+/** The tasks a PR body carries: the `Loopwright-Task` line decides, else the issue lines through `find` (issue number → task ref). */
+export function carriedBy(body, find) {
+  const { agentask, github } = trailersOf(body);
+  return agentask.length ? agentask : [...new Set(github.map(find).filter(Boolean))];
+}

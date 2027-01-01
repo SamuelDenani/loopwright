@@ -3,7 +3,9 @@ import { BoardRefusal } from '../lib/board.mjs';
 import { TrackerError } from '../lib/errors.mjs';
 import { defaultBranch, readPull } from '../lib/pulls.mjs';
 import { MERGE_STANDS, shown } from '../lib/refusals.mjs';
-import { trailersOf } from '../lib/trailers.mjs';
+import { repoName } from '../lib/repo.mjs';
+import { findByIssue } from '../lib/rfc-folder.mjs';
+import { carriedBy } from '../lib/trailers.mjs';
 import { locate, pieceOn } from './agentask-where.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43,7 +45,7 @@ export async function resolveFinish({ ctx }, ref, { pr, session }) {
   const { card, piece, landing, landingRef } = locate(ctx, ref, { landing: true });
   const branch = landing ? await defaultBranch(ctx) : pull.base;
   if (branch !== pull.base) throw new TrackerError(`PR #${pr} was merged into ${pull.base}, but an RFC lands only when its PR reaches ${branch}. Nothing was written to the board.`, 1);
-  const carried = trailersOf(pull.body).agentask;
+  const carried = carriedBy(pull.body, (n) => findByIssue(ctx.root, n, repoName(ctx))?.ref);
   const own = landing ? [card, landingRef] : [piece];
   // A wrong PR number would close the wrong task.
   if (carried.length && !carried.some((found) => own.includes(found))) {

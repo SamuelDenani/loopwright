@@ -27,10 +27,11 @@ function verdict(task, mine, branch) {
 
 /**
  * `tasks`: `{ ref, shown, state, landing, names, held }`, `names` being what a trailer calls the task and `held` why a person's own setting keeps it from being finished; `names(pull)` is what a trailer of a PR calls.
+ * `also`: async, says more lines once the tasks are done (the issues that mirror them).
  * Finishes a task whose PR merged and says what else disagrees; a refusal of one task does not stop the others and makes the exit code 1.
  * Everything that is not said is in order.
  */
-export async function reconcileTasks({ rfc, tasks, pulls, names, branch, finish }) {
+export async function reconcileTasks({ rfc, tasks, pulls, names, branch, finish, also }) {
   const lines = [];
   let refused = false;
   for (const task of tasks) {
@@ -49,6 +50,12 @@ export async function reconcileTasks({ rfc, tasks, pulls, names, branch, finish 
       refused = true;
       lines.push(`${task.shown}: not finished: ${error.message}`);
     }
+  }
+  try {
+    lines.push(...(await also?.() ?? []));
+  } catch (error) {
+    if (lines.length && !(error instanceof TrackerError && error.code === 1)) error.message = `${lines.join('\n')}\n\n${error.message}`;
+    throw error;
   }
   const text = lines.length ? lines.join('\n') : `${rfc}: the tracker and the PRs agree`;
   if (refused) throw new TrackerError(text, 1);
