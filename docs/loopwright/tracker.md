@@ -49,16 +49,16 @@ When nothing is set anywhere and Agentistics is on the machine, `which` adds a n
 
 ## What lives where
 
-| | GitHub issues | Agentistics board |
-|---|---|---|
-| Text | the issue body. The first body of an RFC is kept as a comment | files in `docs/rfcs/<slug>/`: `rfc.md`, `original.md`, `tasks/`, `index.json`. The card keeps a summary and the path |
-| Status | open or closed | `todo`, `in_progress`, `in_review`, `blocked`, `done` |
-| Comments | issue comments | comments on the card or the task |
-| PR link | `Closes #N`, or `Part of #N` off the default branch, in the PR body | a link on the card. The PR body carries `Loopwright-Task: agentask:s-...` |
-| Ids | `12` | `t-...` and `s-...` |
-| Blockers and parent | sub-issues and blocked-by, through `gh api` | blockers on the board. Titles and files are in `index.json` |
-| Labels | `rfc`, `task`, and any you add | `rfc` on the card. Task labels such as `ops` are in `index.json` |
-| Lease | none | on the card |
+| | GitHub issues | Agentistics board | Board with issues |
+|---|---|---|---|
+| Text | the issue body. The first body of an RFC is kept as a comment | files in `docs/rfcs/<slug>/`: `rfc.md`, `original.md`, `tasks/`, `index.json`. The card keeps a summary and the path | the board's files. The issue keeps a summary and the path |
+| Status | open or closed | `todo`, `in_progress`, `in_review`, `blocked`, `done` | open or closed, copied from the board |
+| Comments | issue comments | comments on the card or the task | the board only |
+| PR link | `Closes #N`, or `Part of #N` off the default branch, in the PR body | a link on the card. The PR body carries `Loopwright-Task: agentask:s-...` | `Closes #N` or `Part of #N` with the `Loopwright-Task` line |
+| Ids | `12` | `t-...` and `s-...` | `t-...` and `s-...`, and the issue number in `index.json` |
+| Blockers and parent | sub-issues and blocked-by, through `gh api` | blockers on the board. Titles and files are in `index.json` | the board only |
+| Labels | `rfc`, `task`, and any you add | `rfc` on the card. Task labels such as `ops` are in `index.json` | both |
+| Lease | none | on the card | the board only |
 
 The board has no way to look a task up by its id, and whoever reviews the PR has no board. So the text is in the repo, and `index.json` turns `s-...` into a file. Without the RFC folder in your checkout, `text`, `add-task`, `reconcile` and every command that takes an `s-...` are refused, and `show` leaves out the labels of the tasks. The skills keep the folder on the RFC's feature branch.
 
@@ -87,7 +87,7 @@ node .loopwright/tracker/cli.mjs release <rfc>
 ```
 
 - `write` keeps the first text once. `--slug` names the RFC folder on the board. `show` prints JSON with each task's state, labels and blockers.
-- `trailer` prints the line for the PR body. `finish` is refused (exit 1) until GitHub says that PR is merged, on both trackers.
+- `trailer` prints the lines for the PR body: `Closes #N` or `Part of #N` when the task has an issue, and always `Loopwright-Task: agentask:...`. `finish` is refused (exit 1) until GitHub says that PR is merged, on both trackers.
 - On the board, `finish` also files the session that did the work on the task, if none is filed. `--session` wins, then `AGENTOP_MANAGED_ID`, then `CLAUDE_CODE_SESSION_ID`. The board refuses `done` without one, and the merge stands.
 - For the RFC's own PR into the default branch, use `trailer <rfc>` and then `finish <rfc> --pr <n>`. On the board that closes the piece `Land on <default branch>`, and the card closes with it.
 - `start`, `renew`, `release` and `pr` do nothing on GitHub. `renew` and `release` are about the lease, below.
@@ -106,11 +106,17 @@ node .loopwright/tracker/cli.mjs trailer <task-1> --base dev --repo up/proj
 - Open the PR by hand, from a branch made from upstream's own, without `.loopwright/` and `docs/rfcs/`.
 - A closing keyword has no effect in a PR whose base is not the default branch, so then the maintainer closes the issue.
 
-## When the board is down
+## When one side is missing
 
-- `create-rfc`, `write`, `add-task`, `start`, `show`, `renew`, `release`, `reconcile` and `check` stop with exit 3. The message names the address and `--tracker github`. Nothing falls back by itself.
-- `comment`, `pr`, `block` and `finish` wait instead. They are written to `~/.loopwright/tracker/queue/<owner>--<repo>.jsonl`, and the command says so. The next command that writes to the board, or `reconcile`, replays them in order. One the board refuses is dropped, reported, and kept in a `.dropped.jsonl` file beside the queue.
-- `reconcile` replays the queue, then matches the PRs to the tasks by the trailer in the PR body. It finishes a task whose PR merged. Everything else that disagrees is printed and left alone.
+- `create-rfc`, `write`, `add-task`, `start`, `show`, `renew`, `release`, `reconcile` and `check` stop with exit 3, and `write` and `add-task` make no issue. The message names the address and `--tracker github`. Nothing falls back by itself.
+- `comment`, `pr`, `block` and `finish` wait instead. They are written to `~/.loopwright/tracker/queue/<owner>--<repo>.jsonl`, and the command says so. The next command that writes to the board, or `reconcile`, replays them in order. One the board refuses is dropped, reported, and kept in a `.dropped.jsonl` file beside the queue. A queued `finish` leaves the issue alone, and the replay asks only the board.
+- GitHub down on `write` or `add-task` is exit 3, and the message says what is written and names the same command to run again, which finishes the job.
+- GitHub down after the task is closed is exit 0, with a line that the issue is still open. Run `finish` again, or `reconcile`.
+- A run that died after the issue was made finds it by its marker when run again, and makes no second issue.
+- Issues turned off in `origin` is refused (exit 1) before anything is written.
+- GitHub closing the issue because the PR merged needs nothing.
+- `reconcile` replays the queue, then matches the PRs to the tasks by the trailer in the PR body. It finishes a task whose PR merged. With issues it also closes the issue of a task that is done as completed, and of one that is abandoned as not planned.
+- `reconcile` prints and leaves alone an issue that a person closed while the task is not done, or reopened while it is done. An issue that is gone or moved is printed too, and no new one is made.
 - The lease on a card lasts 30 minutes. Its holder is the clone and its worktrees together, so the sessions of one clone share it. Another clone or machine is told who holds it and until when. A lease is never taken over: wait, or ask the holder to `release`. `renew` before each step. The id that names this computer is in `~/.loopwright/tracker/machine-id`. If you delete it, the old lease runs out within 30 minutes.
 
 ## What is supported
