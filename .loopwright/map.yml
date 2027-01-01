@@ -1,0 +1,67 @@
+version: 1
+product: "loopwright is a CI gate plus the loop that feeds it: it scores every PR against a committed baseline, asks whether the green was earned or bought, and posts the verdict as a comment an agent can act on without a human translating it. Vendored into any JS/TS repo. (README.md)"
+coordinator: "Akira"
+never:
+  - Never merge a `Release v<version>` PR unless the owner has explicitly told you to do that release; it publishes on merge (CLAUDE.md, adjusted by the owner).
+  - "Never buy a green build: skipping or focusing a test, a test with no assertion or one that cannot fail, hiding code from coverage, silencing the type checker or the linter inline, swallowing an error (CLAUDE.md, Do not do these)."
+  - Never delete a failing test instead of fixing it, regenerate .loopwright/baseline.json to make a regression disappear, add an audit.ignore entry for an advisory that has a fix, push with --no-verify, or post a Quality gate status by hand (CLAUDE.md).
+offLimits:
+  - path: package-lock.json
+    why: "Lockfile: only npm changes it."
+  - path: .loopwright/package-lock.json
+    why: "Lockfile: only npm changes it."
+  - path: .loopwright/baseline.json
+    why: "Measured state: regenerated only when the metrics genuinely improved, never to hide a regression (principles P3)."
+replacing: []
+shared:
+  - package-lock.json
+commands: {}
+shortcuts: null
+areas:
+  - id: loopwright-loop-commands
+    paths:
+      - .loopwright/loop/commands/**
+    names:
+      builder: Inês
+      reviewer: Tomas
+  - id: loopwright-loop-lib
+    paths:
+      - .loopwright/loop/lib/**
+    names:
+      builder: Lena
+      reviewer: Kofi
+  - id: loopwright-scripts-adapters
+    paths:
+      - .loopwright/scripts/adapters/**
+    names:
+      builder: Mira
+      reviewer: Yusuf
+  - id: loopwright-scripts-lib
+    paths:
+      - .loopwright/scripts/lib/**
+    names:
+      builder: Elsa
+      reviewer: Ravi
+  - id: loopwright-tracker-adapters
+    paths:
+      - .loopwright/tracker/adapters/**
+    names:
+      builder: Sofia
+      reviewer: Jonas
+  - id: loopwright-tracker-commands
+    paths:
+      - .loopwright/tracker/commands/**
+    names:
+      builder: Amara
+      reviewer: Hugo
+  - id: loopwright-tracker-lib
+    paths:
+      - .loopwright/tracker/lib/**
+    names:
+      builder: Leila
+      reviewer: Mateo
+  - id: rest
+    paths: []
+    names:
+      builder: Freya
+      reviewer: Kenji
