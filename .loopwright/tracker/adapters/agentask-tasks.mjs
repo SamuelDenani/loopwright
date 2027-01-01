@@ -1,7 +1,10 @@
 // add-task on the board. Every step can be run again: pieces are adopted by title before a new one is made.
 import { TrackerError } from '../lib/errors.mjs';
 import { defaultBranch } from '../lib/pulls.mjs';
-import { addTask as writeTask, findByCard, readText, setLanding } from '../lib/rfc-folder.mjs';
+import { repoName } from '../lib/repo.mjs';
+import { addTask as writeTask, findByCard, readText, setLanding, setMirror } from '../lib/rfc-folder.mjs';
+import { summaryOf } from './agentask-write.mjs';
+import { mirrorIssue, ready } from './mirror.mjs';
 
 const textOf = (slug, file) => `Approved text: docs/rfcs/${slug}/${file}`;
 
@@ -54,6 +57,9 @@ export async function addTask(env, ref, { title: given, body, blockedBy, labels 
   const folder = findByCard(ctx.root, ref);
   const { card, pieces } = await board.card(ref);
   checked(ref, folder, pieces, blockedBy);
+  // An RFC keeps the mode it started with: a recorded issue means the mirror, whatever the settings say now.
+  const mirrors = Boolean(folder.index.issue);
+  if (mirrors) await ready(env, folder);
   const landing = await ensureLanding(env, card, pieces, folder);
   const indexed = folder.index.tasks;
   const adopted = pieces.find((piece) => piece.title === title && piece.id !== landing && !indexed.some((task) => task.ref === piece.id));
@@ -63,5 +69,10 @@ export async function addTask(env, ref, { title: given, body, blockedBy, labels 
   const held = pieces.find((piece) => piece.id === landing)?.blockedBy ?? [];
   const tasks = findByCard(ctx.root, ref).index.tasks.map((task) => task.ref);
   await board.editPiece(ref, landing, { blockedBy: [...new Set([...held, ...tasks])] });
-  return `${id}\n${url}/tasks/${ref}`;
+  if (!mirrors) return `${id}\n${url}/tasks/${ref}`;
+  const made = await mirrorIssue(env, {
+    label: 'task', labels, title, summary: summaryOf(body), path: `docs/rfcs/${folder.slug}/${file}`, ref: id, since: card.createdAt, parent: folder.index.issue,
+  });
+  setMirror(ctx.root, folder.slug, id, { issues: folder.index.issues ?? repoName(ctx), issue: made.number });
+  return `${id}\n${url}/tasks/${ref}\n${made.url}`;
 }
