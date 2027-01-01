@@ -23,9 +23,9 @@ const TASKS = [
 export const PATHS = { 61: ['src/checkout/place.ts'], 62: ['src/catalog/list.ts'], 63: ['src/checkout/totals.ts'] };
 
 /** An onboarded repo with the three tasks registered and approved, the user file turned on, and a fake agentop that Agentistics "opened". */
-export async function flowShop() {
+export async function flowShop({ settings = true } = {}) {
   const root = await onboarded({ '.gitignore': '.home/\n.loopwright/node_modules/\n.loopwright/loop/\n.loopwright/tracker/\n.loopwright/scripts/\n', '.claude/agents/coder.md': AGENT, '.claude/agents/reviewer.md': AGENT });
-  writeFiles(root, { '.home/.loopwright/config.yml': 'workers:\n  provider: agentistics\n' });
+  if (settings) writeFiles(root, { '.home/.loopwright/config.yml': 'workers:\n  provider: agentistics\n' });
   await ledger(root, 'tasks', { base: 'main', tasks: TASKS });
   for (const { id } of TASKS) await approve(root, id);
   git(root, 'add', '-A');

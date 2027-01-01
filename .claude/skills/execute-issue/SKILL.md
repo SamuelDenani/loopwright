@@ -208,6 +208,9 @@ node .loopwright/loop/cli.mjs ledger dispatch --rfc <RFC> --input <brief file>
 Every agent of sections 6 to 8 and of `/babysit-pr` is opened here, as the line
 of `worker check` says: `workers: subagent`, or the other.
 
+When resuming, run `node .loopwright/loop/cli.mjs worker status --rfc <RFC>` first, whoever opens: a worker may be live from an earlier session.
+Do what each line says. `opening` or `waiting` is opened again, live is waited for, never made again (`--reason` is refused while it is live), `returned` is closed.
+
 - **Subagent**: open the generic agent of the role (`planner`, `coder`, `investigator` or
   `reviewer`) with that `model` and `label`, and tell it to read the prompt file and follow
   it: never paste the text. When it ends, put its last message, whole, in a file
@@ -216,8 +219,6 @@ of `worker check` says: `workers: subagent`, or the other.
   - Open, in the task's worktree: `node .loopwright/loop/cli.mjs worker open <id> --rfc <RFC>` (`--workers <value>` too, when the person gave one).
     Exit 1: its `REFUSED` line says why, and the person is told at once. Only for no room (`no room for`) the dispatch waits: go on with what runs,
     and open it again after the next answer; with nothing running, stop.
-  - Resuming: `node .loopwright/loop/cli.mjs worker status --rfc <RFC>` first, and do what each line says. A dispatch that is
-    `opening` or `waiting` is opened again, and one that is live is waited for, never made again (`--reason` is refused while it is live); one that `returned` is closed.
   - Wait, in any worktree: `node .loopwright/loop/cli.mjs worker wait --rfc <RFC>`, with a timeout of 10 minutes for the call,
     again at its own timeout, until a line is more than `working`.
   - `answered`: record it with the command that its line ends with (it goes to the task's worktree), and then `node .loopwright/loop/cli.mjs worker close <id> --rfc <RFC>`.
