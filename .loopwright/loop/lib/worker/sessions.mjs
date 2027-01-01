@@ -36,8 +36,7 @@ export const stateOf = (state, id, list, now) => {
 };
 
 /** The row of a worker whose dispatch is out and was started: `{ dispatch, state, session, next }`. */
-function liveRow(state, id, worker, { rfc, root }, list, now) {
-  const found = stateOf(state, id, list, now);
+function liveRow(id, worker, { rfc, root }, found) {
   const session = shown(worker.session ?? '');
   return { dispatch: id, state: found, session, next: nextStep(found, { dispatch: id, rfc, session, root, cwd: worker.cwd, asked: worker.state === 'asked' }) };
 }
@@ -56,7 +55,7 @@ export function lookAt(state, where, list, now) {
     if (!dispatch) return [];
     if (dispatch.returned !== null) return started ? [standingRow(id, worker, where, 'returned')] : [];
     if (!isOpen(dispatch)) return [];
-    if (started) return [liveRow(state, id, worker, where, list, now)];
+    if (started) return [liveRow(id, worker, where, stateOf(state, id, list, now))];
     return ['opening', 'waiting'].includes(worker.state) ? [standingRow(id, worker, where, worker.state)] : [];
   });
 }

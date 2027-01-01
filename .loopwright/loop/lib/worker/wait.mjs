@@ -21,6 +21,12 @@ function parse(argv) {
   return args && args.id === undefined && /^\d+$/.test(seconds) && told.every((id) => /^d\d+$/.test(id)) ? { rfc: args.rfc, seconds: Number(seconds), told: new Set(told) } : undefined;
 }
 
+/** Rows that no wait can change are printed, never waited for: when they are all that is left, or the time is up, it comes back. */
+function isDone(rows, told, timedOut) {
+  const changing = rows.filter(({ state }) => !STANDING.includes(state));
+  return timedOut || changing.length === 0 || changing.some((row) => comesBack(row, told));
+}
+
 /** A worker that waits for the person is a reason to come back, once: not again when the person was told of it. */
 const comesBack = ({ dispatch, state }, told) => !KEEP_WAITING.includes(state) && !(state === 'needs-person' && told.has(dispatch));
 
@@ -40,9 +46,7 @@ export async function wait(argv, ctx) {
     if (now - listedAt >= LIST_MS) [list, listedAt] = [sessions(ctx), now];
     const rows = lookAt(readLedger(found.file).state, { rfc: args.rfc, root: ctx.root }, list, now);
     if (rows.length === 0) return { code: 0, out: `No worker is open for RFC ${args.rfc}.` };
-    // Rows that no wait can change are printed, and never waited for: when they are all that is left, it comes back at once.
-    const changing = rows.filter(({ state }) => !STANDING.includes(state));
-    if (now >= deadline || changing.length === 0 || changing.some((row) => comesBack(row, args.told))) return { code: 0, out: rows.map(lineOf).join('\n') };
+    if (isDone(rows, args.told, now >= deadline)) return { code: 0, out: rows.map(lineOf).join('\n') };
     await sleep(Math.min(FILES_MS, deadline - now));
   }
 }
