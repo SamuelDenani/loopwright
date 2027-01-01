@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { trailersOf } from '../../tracker/lib/trailers.mjs';
+import { trailersOf, carriedBy } from '../../tracker/lib/trailers.mjs';
 import { main } from '../../tracker/cli.mjs';
 import { cleanup } from './ctx.mjs';
 import { ghCtx, ok, issue } from './fake-gh.mjs';
@@ -58,6 +58,21 @@ describe('trailers inside a fenced code block', () => {
     ['```js\nCloses #12\n```\nCloses #19', { agentask: [], github: ['19'] }],
   ])('reads %j', (body, found) => {
     expect(trailersOf(body)).toEqual(found);
+  });
+});
+
+describe('carriedBy', () => {
+  const find = (n) => ({ 2: 's-a', 3: 's-b' })[n];
+  it.each([
+    ['Closes #3\nLoopwright-Task: agentask:s-a', ['s-a']],
+    ['Part of #3', ['s-b']],
+    ['Closes #2\nPart of #3', ['s-a', 's-b']],
+    ['Closes #99', []],
+    ['Closes #3\nCloses #3', ['s-b']],
+    ['```\nLoopwright-Task: agentask:s-z\nCloses #3\n```', []],
+    [undefined, []],
+  ])('reads %j', (body, tasks) => {
+    expect(carriedBy(body, find)).toEqual(tasks);
   });
 });
 
