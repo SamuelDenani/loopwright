@@ -1,7 +1,8 @@
 import { safe } from './safe.mjs';
 
-// The Agentistics versions this layer is written against.
-const OLDEST = [2, 273, 0];
+// The Agentistics versions this layer is written against. Only its releases get a new number: a build of its
+// development branch says the number of the release it started from, so 2.269.0 covers newer code too.
+const OLDEST = [2, 269, 0];
 const NEXT_MAJOR = [3, 0, 0];
 export const RANGE = `from ${OLDEST.join('.')} up to, not including, ${NEXT_MAJOR.join('.')}`;
 

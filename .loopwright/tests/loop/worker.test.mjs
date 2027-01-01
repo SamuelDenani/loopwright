@@ -94,7 +94,7 @@ describe('loop worker check, when Agentistics can be used', () => {
 
 const CASES = [
   ['agentop is not on the PATH', { machine: noAgentop(MANAGED) }, 'not on the PATH'],
-  ['its version is below the range', { answers: { ...HEALTHY, '--version': answer('agentop v2.272.0\n') } }, '2.272.0'],
+  ['its version is below the range', { answers: { ...HEALTHY, '--version': answer('agentop v2.268.0\n') } }, '2.268.0'],
   ['its version is not below 3.0.0', { answers: { ...HEALTHY, '--version': answer('agentop v3.0.0\n') } }, '3.0.0'],
   ['its version cannot be read', { answers: { ...HEALTHY, '--version': answer('hello\n') } }, 'Cannot read'],
   ['its version has trailing garbage', { answers: { ...HEALTHY, '--version': answer('agentop v2.275.0 extra\n') } }, 'Cannot read'],

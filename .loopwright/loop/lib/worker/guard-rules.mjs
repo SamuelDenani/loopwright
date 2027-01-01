@@ -7,7 +7,7 @@ import { bashReason } from './guard-bash.mjs';
 import { refusal, shown } from './guard-reason.mjs';
 
 const SPAWNERS = new Set(['agent', 'task', 'workflow']);
-// The tools of Agentistics that only read, each checked against its risk class `R` in agentToolPolicy.ts (2.275.0).
+// The tools of Agentistics that only read, each checked against its risk class `R` in agentToolPolicy.ts (2.269.0 and 2.275.0).
 // `agentistics_session_leads` is not here: it POSTs even when it only reads. A tool that does not exist yet is not here either.
 const READING = new Set(['tasks', 'task', 'task_statuses', 'task_types', 'task_next', 'task_activity', 'live_delivery', 'delivery_calendar', 'task_queue', 'session_groups', 'sessions', 'summary', 'projects', 'repos', 'costs', 'plan_limits', 'harnesses', 'harness_models'].map((name) => `agentistics_${name}`));
 // A handback moves the piece to review: the leader does that, from the answer file.
