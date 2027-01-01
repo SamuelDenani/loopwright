@@ -124,3 +124,31 @@ describe('a worktree that has a worker already', () => {
     expect(workerEvents(shop).filter(({ dispatch }) => dispatch === 'd2')).toEqual([]);
   });
 });
+
+describe('a session that is a worker', () => {
+  const asWorker = async () => {
+    const shop = await workerShop({ steps: 2 });
+    expect((await open(shop, 'd1')).code).toBe(0);
+    const session = workerEvents(shop).find(({ state }) => state === 'opened').session;
+    return { shop, env: { ...shop.env, AGENTOP_MANAGED_ID: session } };
+  };
+
+  it.each([[[]], [['--workers', 'agentistics']], [['--workers', 'subagent']]])('refuses %j, saying whose session it is, and starts nothing', async (args) => {
+    const { shop, env } = await asWorker();
+    const { code, out } = await open(shop, 'd2', { args, env });
+    expect(code).toBe(1);
+    expect(out).toMatch(/^REFUSED worker-open: /);
+    expect(out).toContain('session of worker d1');
+    expect(out).toContain('a worker opens no other');
+    expect(out).not.toContain('opened as a subagent');
+    expect(starts(shop)).toHaveLength(1);
+    expect(workerEvents(shop).filter(({ dispatch }) => dispatch === 'd2')).toEqual([]);
+  });
+
+  it('does not refuse a managed session that is not on the ledger', async () => {
+    const shop = await workerShop({ steps: 2 });
+    const { code, out } = await open(shop, 'd2', { env: { ...shop.env, AGENTOP_MANAGED_ID: 'somebody-else' } });
+    expect(out).toContain('d2 opened');
+    expect(code).toBe(0);
+  });
+});
