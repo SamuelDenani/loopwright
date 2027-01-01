@@ -109,3 +109,15 @@ describe('the note of workers by themselves', () => {
     expect(breaking).toContain('workers.provider: subagent');
   });
 });
+
+describe('the note of the board and issues together', () => {
+  const text = readFileSync(join(repo, '.changeset/board-and-issues-together.md'), 'utf8').replace(/^---\n[\s\S]*?\n---\n/, '');
+
+  it('is a feat with its pt line and no breaking line, in two lines', () => {
+    const lines = checkNote(text);
+    expect(lines[0]).toMatch(/^feat: /);
+    expect(lines.some((line) => line.startsWith('pt: '))).toBe(true);
+    expect(lines.some((line) => line.startsWith('breaking: '))).toBe(false);
+    expect(lines).toHaveLength(2);
+  });
+});

@@ -187,8 +187,9 @@ The gate is the enforcement half. The other half is how work reaches it:
              the design                               reviewer (fresh ctx) review findings → answer
 ```
 
-RFCs and tasks are GitHub issues unless you opt into the Agentistics board, which is
-experimental: `docs/loopwright/tracker.md` says how, and what lives where. The
+RFCs and tasks are GitHub issues unless you opt into the Agentistics board, alone or
+with the issues mirrored, which is experimental: `docs/loopwright/tracker.md` says how,
+and what lives where. The
 specialists open as visible sessions of Agentistics when Agentistics opened the
 session, and as subagents otherwise; also experimental: `docs/loopwright/workers.md`.
 
