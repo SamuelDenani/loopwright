@@ -4,8 +4,9 @@ import { withReport } from '../lib/board-run.mjs';
 import { defaultBranch, pullsSince } from '../lib/pulls.mjs';
 import { safe } from '../lib/safe.mjs';
 import { reconcileTasks } from '../lib/reconcile.mjs';
-import { findByCard } from '../lib/rfc-folder.mjs';
-import { trailersOf } from '../lib/trailers.mjs';
+import { findByCard, findByIssue } from '../lib/rfc-folder.mjs';
+import { repoName } from '../lib/repo.mjs';
+import { carriedBy } from '../lib/trailers.mjs';
 import { OPEN } from './agentask-where.mjs';
 
 // What is asked, in this order, so that a failure changes nothing: the card and GitHub, then the queue, then the card again.
@@ -27,7 +28,7 @@ export async function reconcile({ ctx, board }, rfc, { replay, finish }) {
       ref: piece.id, shown: piece.id, state: piece.status, held: own(piece.status), landing: piece.id === landing, names: piece.id === landing ? [piece.id, rfc] : [piece.id],
     }));
     return reconcileTasks({
-      rfc, tasks, pulls, branch, names: (pull) => trailersOf(pull.body).agentask,
+      rfc, tasks, pulls, branch, names: (pull) => carriedBy(pull.body, (n) => findByIssue(ctx.root, n, repoName(ctx))?.ref),
       finish: (task, pull) => finish(task.landing ? rfc : task.ref, pull.number),
     });
   });
