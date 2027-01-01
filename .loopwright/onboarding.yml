@@ -3,6 +3,7 @@ phases:
   interview: 2027-01-01
   map: 2027-01-01
   check: 2027-01-01
+  personas: 2027-01-01
 answers:
   areas:
     areas:
@@ -74,7 +75,23 @@ answers:
       rest:
         builder: Freya
         reviewer: Kenji
-written: {}
+written:
+  loopwright-loop-commands/builder: 6c23c99a8e431910ea30d1fa1cf4b12e3b2d86882a1fba558ac2972cd131d0e9
+  loopwright-tracker-commands/reviewer: fe2b8278d5adf50178744657029b9fc4c7f1bd6a9367aeb7a9921b9346c3e7ff
+  loopwright-tracker-commands/builder: b895524f2aa7e0ee1cf31620be862c8e2f9a5af81c6b089fba2a66784c611ed2
+  loopwright-loop-lib/builder: 440cf2584b2e0c0fd2478fdd348cf554284e66c5fcb43b1c9c1134085edcd446
+  loopwright-tracker-adapters/builder: b2a84d4956a27b830f42903615846d604e935ae4c46c945d0b5b62fbdd58e823
+  loopwright-loop-commands/reviewer: 25f916dd5fb6f64e51df88088db311aa062721bdbbad482b3989a9ce8c6edd9c
+  loopwright-loop-lib/reviewer: fc41e0bce87e8b7e472f4b3047aaa370d9747d152171ee44927edb89a784f6a4
+  loopwright-scripts-adapters/builder: 516747bf5e3e60937ef730c758d4662176f52ad5972d522131b30ebb48277466
+  loopwright-scripts-adapters/reviewer: 4f864937061a024933ba3e3bdfe6a6ae6e05130bfd2cb3c7675596de9999a482
+  loopwright-scripts-lib/builder: 4ccd1c58057e0aeb38740313999958e7b5c105fe46195247495606a5521997f4
+  loopwright-scripts-lib/reviewer: 0648800f5566965cb41052c6c7fb5494a560cb874b1483ac97da0f67f964fa32
+  loopwright-tracker-adapters/reviewer: 4847d48ede5d13cd33e0f461273588d22573d1a932ffc4b97b2c5ad6d5316acc
+  loopwright-tracker-lib/builder: 789838991eb7ca500bb5ea5a461e772d870af9d8f73b499f730365131a4e079b
+  loopwright-tracker-lib/reviewer: f9790112f1da98084acd75e3d774e33378e56106ef5094d4e1e793b57852a549
+  rest/builder: 319bd1a58ff4a4a5db276554875a810b92fcdf4f3b3a562d84153a77db260c2e
+  rest/reviewer: d47b7b8b07b9338d9d72ff283df21d40a8a28001840014229d0ff4cf034e8dbb
 contradicts:
   rest:
     - "quality-gate.yml also runs two bash smoke tests that the given commands do not list: bash .loopwright/tests/installer.test.sh and bash .loopwright/tests/installer-no-gate.test.sh (quality-gate.yml:124, 128)."
