@@ -30,11 +30,9 @@ describe('ready', () => {
   });
 
   it('resolves when has_issues is not in the answer', async () => {
-    const { ctx } = start();
     const routes = { 'GET repo': { status: 0, stdout: JSON.stringify({ full_name: 'o/r' }), stderr: '' } };
     const bare = ghCtx(routes, { remotes: REMOTES });
     await expect(ready({ ctx: bare.ctx }, null)).resolves.toBeUndefined();
-    expect(ctx).toBeDefined();
   });
 
   it('refuses an RFC folder that names another repository, naming both', async () => {
