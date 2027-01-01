@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { main } from '../../tracker/cli.mjs';
 import { readUpstream, UPSTREAM } from '../../tracker/adapters/upstream.mjs';
-import { writeRfc, addTask } from '../../tracker/lib/rfc-folder.mjs';
+import { writeRfc, addTask, setMirror } from '../../tracker/lib/rfc-folder.mjs';
 import { TrackerError } from '../../tracker/lib/errors.mjs';
 import { cleanup } from './ctx.mjs';
 import { ghCtx, ok, bad, absent, issue } from './fake-gh.mjs';
@@ -131,5 +131,80 @@ describe('tracker link', () => {
     expect(code).toBe(1);
     expect(out).toMatch(/plain GitHub issue has no RFC folder/);
     expect(writes()).toEqual([]);
+  });
+});
+
+describe('tracker trailer --repo', () => {
+  function folder() {
+    const { ctx, calls, writes } = ghCtx({});
+    const { slug } = writeRfc(ctx.root, { card: 't-1', title: 'An RFC', original: 'o', text: 't' });
+    addTask(ctx.root, slug, { ref: 's-3c4d', title: 'A task', text: 'x' });
+    const link = (ref, upstream) => setMirror(ctx.root, slug, ref, { upstream });
+    return { ctx, calls, writes, link };
+  }
+  const trailer = (ctx, ...rest) => main(['trailer', 's-3c4d', ...rest], ctx);
+
+  it.each(['main', 'dev', 'anything'])('A3: a linked task prints Closes #7 for base %s', async (base) => {
+    const { ctx, link } = folder();
+    link('s-3c4d', 'up/proj#7');
+    expect(await trailer(ctx, '--base', base, '--repo', 'up/proj')).toEqual({ code: 0, out: 'Closes #7' });
+  });
+
+  it('A3: the RFC link answers for a task that has none', async () => {
+    const { ctx, link } = folder();
+    link(null, 'up/proj#9');
+    expect(await trailer(ctx, '--base', 'dev', '--repo', 'up/proj')).toEqual({ code: 0, out: 'Closes #9' });
+  });
+
+  it('A3: the task wins over the RFC, and the first that matches the repository wins', async () => {
+    const { ctx, link } = folder();
+    link(null, 'up/proj#9');
+    link('s-3c4d', 'up/proj#7');
+    expect((await trailer(ctx, '--base', 'main', '--repo', 'up/proj')).out).toBe('Closes #7');
+    link('s-3c4d', 'other/x#3');
+    expect((await trailer(ctx, '--base', 'main', '--repo', 'UP/proj')).out).toBe('Closes #9');
+  });
+
+  it('A3: the RFC ref itself prints its own link', async () => {
+    const { ctx, link } = folder();
+    link(null, 'up/proj#9');
+    expect(await main(['trailer', 't-1', '--base', 'dev', '--repo', 'up/proj'], ctx)).toEqual({ code: 0, out: 'Closes #9' });
+  });
+
+  it.each([
+    ['nothing linked', () => {}, 'up/proj'],
+    ['linked for another repository', (link) => link('s-3c4d', 'other/x#3'), 'up/proj'],
+    ['origin asked for', (link) => link('s-3c4d', 'up/proj#7'), 'o/r'],
+  ])('A4: %s is exit 1 saying how to link', async (_name, prepare, repo) => {
+    const { ctx, link } = folder();
+    prepare(link);
+    const { code, out } = await trailer(ctx, '--base', 'main', '--repo', repo);
+    expect(code).toBe(1);
+    expect(out).toContain(`tracker link s-3c4d --issue ${repo}#`);
+  });
+
+  it('A4: a plain GitHub issue has no folder and writes nothing', async () => {
+    const { ctx, writes } = ghCtx({ 'GET issues/5': ok(issue(5)) });
+    const { code } = await main(['trailer', '5', '--base', 'main', '--repo', 'up/proj'], ctx);
+    expect(code).toBe(1);
+    expect(writes()).toEqual([]);
+  });
+
+  it.each(['up', 'up/proj#7'])('A4: --repo %s is refused with the usage', async (repo) => {
+    const { ctx } = folder();
+    const { code, out } = await trailer(ctx, '--base', 'main', '--repo', repo);
+    expect(code).toBe(2);
+    expect(out).toContain('Usage: tracker trailer');
+  });
+
+  it('A5: without --repo the line is the same before and after the link', async () => {
+    const { ctx, calls, link } = folder();
+    const before = await trailer(ctx, '--base', 'main');
+    link('s-3c4d', 'up/proj#7');
+    const after = await trailer(ctx, '--base', 'main');
+    expect(before).toEqual({ code: 0, out: 'Loopwright-Task: agentask:s-3c4d' });
+    expect(after).toEqual(before);
+    expect(after.out).not.toMatch(/7|up\/proj/);
+    expect(calls).toEqual([]);
   });
 });

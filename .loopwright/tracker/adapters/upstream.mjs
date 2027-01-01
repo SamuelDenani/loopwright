@@ -46,3 +46,12 @@ export async function link(ctx, ref, { issue }) {
   setMirror(ctx.root, found.slug, card ? null : ref, { upstream: issue });
   return `linked ${ref} to ${issue}: ${title}`;
 }
+
+/** The `Closes #N` line of the upstream issue that a task, else its RFC, links in `repo`. */
+export function upstreamLine(ctx, ref, repo) {
+  const found = findByCard(ctx.root, ref) ?? findByPiece(ctx.root, ref);
+  if (!found) throw missing(ref);
+  const hit = [found.task?.upstream, found.index.upstream].find((spec) => spec?.split('#')[0].toLowerCase() === repo.toLowerCase());
+  if (!hit) throw new TrackerError(`${ref} has no upstream issue in ${repo}. Link it first: tracker link ${ref} --issue ${repo}#<number>`, 1);
+  return `Closes #${hit.split('#')[1]}`;
+}
