@@ -45,8 +45,11 @@ function version({ exec, env }) {
   return problem ? { problem } : { number };
 }
 
-function sessionsProblem({ exec, env }) {
-  const result = exec('agentop', ['session', 'list', '--json'], { env, timeout: TIMEOUT_MS });
+/** What `agentop session list --json` answered. The list grows with every session kept, so it goes through a file: agentop cuts it on a pipe. */
+export const askSessions = ({ exec, env, root }, timeout = TIMEOUT_MS) => exec('agentop', ['session', 'list', '--json'], { env, cwd: root, timeout, stdoutToFile: true });
+
+function sessionsProblem(ctx) {
+  const result = askSessions(ctx);
   if (failed(result)) return `Agentistics did not answer \`agentop session list --json\` (${why(result)}).`;
   const list = parseJson(result.stdout);
   if (!Array.isArray(list?.sessions)) return 'Agentistics answered `agentop session list --json` with something that is not a JSON list of "sessions".';

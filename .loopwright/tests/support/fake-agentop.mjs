@@ -8,11 +8,14 @@ import { delimiter, join } from 'node:path';
 
 const MAIN = new URL('./fake-agentop-main.mjs', import.meta.url).href;
 
+export const PIPE_TAKES = 65_536;
+
 // The program is a node script, started by the absolute path of the running node, so it needs no PATH to start.
 const script = (dir) => `#!${process.execPath}
 import(${JSON.stringify(MAIN)}).then(({ run }) => {
   const { status, stdout = '', stderr = '', hang = 0 } = run(${JSON.stringify(dir)}, process.argv.slice(2), { cwd: process.cwd(), env: process.env });
-  process.stdout.write(stdout);
+  // The real one ends before a pipe took all of a long print, and still exits 0. Only a file gets the whole text.
+  process.stdout.write(process.getBuiltinModule('node:fs').fstatSync(1).isFile() ? stdout : stdout.slice(0, ${PIPE_TAKES}));
   process.stderr.write(stderr);
   // A hang keeps the process alive after the row is added, as an agentop that does not answer does.
   setTimeout(() => process.exit(status), hang);

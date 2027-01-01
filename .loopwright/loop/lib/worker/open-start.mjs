@@ -3,7 +3,7 @@ import { realpathSync } from 'node:fs';
 import { shown as idOf } from '../ledger/ids.mjs';
 import { workOf } from '../ledger/keys.mjs';
 import { AGENTOP_TIMEOUT_MS } from './worker-lock.mjs';
-import { failed, parseJson, shown, why } from './check.mjs';
+import { askSessions, failed, parseJson, shown, why } from './check.mjs';
 
 const ID = /^[\w.:-]{1,80}$/;
 const NO_ROOM = new Set(['memory_budget', 'top-tier-cap']);
@@ -39,8 +39,8 @@ const sameFolder = (a, b) => {
 };
 
 /** The id of the session that an earlier call started for this dispatch in this folder, `{ none: true }`, or `{ problem }` when the list cannot be read. */
-export function sessionOf({ exec, env, root }, { id, cwd }) {
-  const result = exec('agentop', ['session', 'list', '--json'], { env, cwd: root, timeout: AGENTOP_TIMEOUT_MS });
+export function sessionOf(ctx, { id, cwd }) {
+  const result = askSessions(ctx, AGENTOP_TIMEOUT_MS);
   const list = failed(result) ? undefined : parseJson(result.stdout);
   if (!Array.isArray(list?.sessions) || list.unavailable) return { problem: failed(result) ? why(result) : shown(list?.unavailable ?? 'not a list of sessions') };
   const row = list.sessions.find((one) => typeof one.label === 'string' && one.label.endsWith(` · ${id}`) && typeof one.cwd === 'string' && sameFolder(one.cwd, cwd));
