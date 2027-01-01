@@ -9,7 +9,7 @@ import { reconcile } from './agentask-reconcile.mjs';
 import { release, renew, start } from './agentask-lease.mjs';
 import { block, pr, resolveBlock, resolvePr } from './agentask-pr.mjs';
 import { showCard, showPiece } from './agentask-read.mjs';
-import { ready, trailer } from './mirror.mjs';
+import { closeIssue, ready, trailer } from './mirror.mjs';
 import { link, upstreamLine } from './upstream.mjs';
 import { addTask } from './agentask-tasks.mjs';
 import { comment, createRfc, resolveComment, write } from './agentask-write.mjs';
@@ -55,6 +55,12 @@ export function agentaskAdapter(ctx) {
   const env = { ctx, url, mirrored, board: createBoard({ url, fetch: ctx.fetch }) };
   const resolve = async (command, ref, input) => ({ at: ctx.now().toISOString(), command, ref, ...(await QUEUED[command][0](env, ref, input)) });
   const apply = (entry, options) => QUEUED[entry.command][1](env, entry, options);
+  const applied = told(url, apply, (entry) => entry.command === 'finish');
+  // Only the direct path closes the issue: `replay` uses `applied`, so a queued finish touches nothing on GitHub.
+  const finished = async (entry, options) => {
+    const said = await applied(entry, options);
+    return entry.command === 'finish' ? [said, ...(await closeIssue(env, entry))].join('\n') : said;
+  };
   const methods = {
     check: () => check(env),
     show: (ref) => (ref.startsWith('s-') ? showPiece : showCard)(env.board, ctx, url, ref),
@@ -68,11 +74,10 @@ export function agentaskAdapter(ctx) {
     renew: (ref) => renew(env, ref),
     release: (ref) => release(env, ref),
     // The other three commands that wait are always run in two halves, by `resolve` and `apply`.
-    finish: async (ref, input) => apply(await resolve('finish', ref, input)),
+    finish: async (ref, input) => finished(await resolve('finish', ref, input)),
   };
   const wrapped = Object.fromEntries(Object.entries(methods).map(([name, run]) => [name, told(url, run, () => name === 'finish')]));
-  const applied = told(url, apply, (entry) => entry.command === 'finish');
   const replay = () => replayQueue(ctx, applied);
   const reconciled = (ref) => reconcile(env, ref, { replay, finish: (task, pr) => wrapped.finish(task, { pr }) });
-  return { ...wrapped, reconcile: told(url, reconciled), resolve, apply: applied, replay, append: (entry) => appendEntry(ctx, entry) };
+  return { ...wrapped, reconcile: told(url, reconciled), resolve, apply: finished, replay, append: (entry) => appendEntry(ctx, entry) };
 }

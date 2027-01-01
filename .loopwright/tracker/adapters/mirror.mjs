@@ -72,3 +72,24 @@ export async function trailer(env, ref, { base }) {
   }
   return [`${base === (await defaultBranch(ctx)) ? 'Closes' : 'Part of'} #${number}`, line].join('\n');
 }
+
+// After the board says done: close the issue that mirrors the task. GitHub failing is a line, never a failure: `finish` again, or `reconcile`, goes on.
+export async function closeIssue(env, { piece, args: { pr, base } }) {
+  const { ctx } = env;
+  const hit = findByPiece(ctx.root, piece);
+  if (!hit?.task || !hit.index.issue) return [];
+  if ((hit.task.issues ?? hit.index.issues ?? repoName(ctx)).toLowerCase() !== repoName(ctx).toLowerCase()) return [];
+  const number = hit.task.issue;
+  if (!number) return [`${piece}'s issue is not recorded, so it was not closed. \`reconcile\` finds it.`];
+  try {
+    const gh = ghClient(ctx);
+    if ((await gh.get(`issues/${number}`)).state === 'closed') return [];
+    const done = `done in #${pr}, merged into ${base}`;
+    if (!(await gh.list(`issues/${number}/comments`)).some((comment) => comment.body === done)) await gh.send('POST', `issues/${number}/comments`, { body: done });
+    await gh.send('PATCH', `issues/${number}`, { state: 'closed', state_reason: 'completed' });
+    return [`#${number}: closed, done in #${pr}`];
+  } catch (error) {
+    if (!(error instanceof TrackerError)) throw error;
+    return [`#${number} is still open: ${error.message} Run finish again, or reconcile, to close it.`];
+  }
+}
