@@ -2,6 +2,7 @@
 import { oneLine, squash } from '../fields.mjs';
 import { problem } from './checks.mjs';
 import { dispatchOf, isOpen, notDone, outcomeOf, twinOf } from './keys.mjs';
+import { shown } from './ids.mjs';
 
 const says = (what) => problem('dispatch', what);
 // Two causes are the same when the place is, or the words are.
@@ -13,7 +14,7 @@ function investigationOf(state, event) {
   const id = event.investigation;
   const named = dispatchOf(state, id);
   if (named === undefined) return { why: `investigation names ${id}, and there is no such dispatch` };
-  if (named.task !== event.task) return { why: `investigation names ${id}, which is a dispatch of task #${named.task}, and this fix is of task #${event.task}` };
+  if (named.task !== event.task) return { why: `investigation names ${id}, which is a dispatch of task ${shown(named.task)}, and this fix is of task ${shown(event.task)}` };
   if (named.role !== 'investigator') return { why: `investigation names ${id}, and ${id} is a ${named.role}, not an investigator` };
   const why = notDone(named);
   return why === null ? { named } : { why: `investigation names ${id}, which has not come back done (${why})` };
@@ -45,7 +46,7 @@ function repeated(state, event, fixes, text) {
   const before = causeOf(state, same);
   const under = before === undefined ? 'with no cause' : `under the cause ${show(before)}`;
   const fixing = isOpen(same) ? 'is fixing' : 'fixed';
-  return [says(`task #${event.task}, finding "${oneLine(text)}": ${same.id} ${fixing} it ${under}. This fix ${cause === undefined ? 'names none' : 'has the same cause'}. ${NEEDS}`)];
+  return [says(`task ${shown(event.task)}, finding "${oneLine(text)}": ${same.id} ${fixing} it ${under}. This fix ${cause === undefined ? 'names none' : 'has the same cause'}. ${NEEDS}`)];
 }
 
 /** What is wrong with the cause of a fix, whatever its reason: an investigation that cannot be one, or a line of the finding that a second fix repeats with no new cause. */

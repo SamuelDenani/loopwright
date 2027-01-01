@@ -3,7 +3,7 @@
 ## Context
 
 The destination is near-autonomy, done properly rather than for hype: an
-agent takes an issue to a merged change with a human stepping in only where
+agent takes a task to a merged change with a human stepping in only where
 a human is genuinely needed. The opinions in this document are the
 preconditions of that destination, not constraints on it. An agent that
 merges on its own is only acceptable if "done" is a mechanical verdict that
@@ -26,18 +26,25 @@ document may foreclose an alert-driven investigate, fix, deploy sequence,
 and the limit is a decision to revisit only if an actual problem appears,
 not a gap to fill pre-emptively.
 
-For how work flows from an issue to a merged change, see
+For how work flows from an RFC to a merged change, see
 `docs/loopwright/loop-harness.md`. For how a verdict is reached, see
 `docs/loopwright/quality-gate.md`.
 
 ## Core opinions
 
-- **P1 — Flow.** Work flows RFC issue, then task sub-issues, then PRs. State
-  lives in artifacts, never in session memory. The trigger is detail; the
-  flow is core.
+- **P1 — Flow.** Work flows RFC, then tasks, then PRs. Where they are tracked
+  is detail (T10), and their approved text is readable from where the PR is
+  reviewed. State lives in artifacts, never in session memory. The trigger is
+  detail; the flow is core.
   - `rejects:` a loop that keeps task state in session memory instead of a
-    committed artifact, so a crashed session loses the work.
-  - `enforced by:` `.claude/skills/execute-issue/SKILL.md`
+    committed artifact, so a crashed session loses the work; a tracker that
+    holds the only copy of an approved text where the reviewer of the PR cannot
+    read it.
+  - `enforced by:` `.claude/skills/execute-issue/SKILL.md`,
+    `.loopwright/tracker/lib/rfc-folder.mjs`, which writes the approved text
+    into the RFC folder of the repo and reads it back, and
+    `.loopwright/tracker/adapters/agentask-write.mjs`, which writes those files
+    before it edits the card
 - **P2 — Done.** "Done" is determined by configured checks, never by the
   judgement of whoever merges. A merge, autonomous or not, requires every
   configured check green for the current diff and review findings resolved.
@@ -70,11 +77,17 @@ For how work flows from an issue to a merged change, see
   - `enforced by:`
 - **P7 — Policy.** All loopwright policy lives in one versioned file under
   `.loopwright/` in the host repo, and the engine's defaults are frozen.
-  Changing what the gate demands is a PR in the host repo.
+  Changing what the gate demands is a PR in the host repo. The file of the
+  user (`~/.loopwright/config.yml`) is not policy. It takes a closed list of
+  keys, none of which can change what the gate demands, and any other key is
+  refused.
   - `rejects:` a second policy file, an environment variable that changes a
     verdict, or a loopwright update that moves a host's verdict without a
     breaking release.
-  - `enforced by:` `.loopwright/scripts/lib/paths.mjs`
+  - `enforced by:` `.loopwright/scripts/lib/paths.mjs`,
+    `.loopwright/tracker/lib/settings.mjs`, which refuses any key of the user
+    file that it does not list, and any tracker or workers key of the
+    project file that it does not list
 - **P8 — Irreversibles.** Irreversible actions require a human by default.
   Automating one is an explicit opt-in in the host's config file.
   - `rejects:` a harness that merges, tags, publishes or deploys without an
@@ -137,7 +150,7 @@ P3. What separates it from the policy file is hand-editing: the policy file is
 meant to be edited by hand, and the baseline never is. The host commits the
 baseline and leaves its content to the engine.
 
-**An artifact exists before production.** An issue and a PR exist before
+**An artifact exists before production.** A tracked item and a PR exist before
 anything reaches production, because P1 requires the artifact. Without it
 there is nowhere for a diagnosis to live, and a fix deployed without a
 trail is green without evidence.
@@ -159,13 +172,14 @@ language, which has no swap route.
 |---|---|---|---|
 | T1 | Host language/ecosystem and the tools that measure it | `connector` | `js` |
 | T2 | Stack detection and toolchain installation | `toolchain provider` | `mise`, never required |
-| T3 | Where and how agents execute | `runtime` | local session |
+| T3 | Where and how agents execute | `runtime` | local session, each agent opened as a subagent. `workers.provider` opens visible sessions instead: `docs/loopwright/workers.md` |
 | T4 | Thresholds and tolerances | — | already config-driven |
 | T5 | Agent host | `agent-host` | Claude Code |
 | T6 | Engine implementation language | — | Node |
 | T7 | Release tool | `release` | `changesets`, internal, host-first |
 | T8 | How work enters the pipeline | `intake` | hand-written RFC |
 | T9 | How a repo is divided and described | `persona` | `map.yml` and one builder and one reviewer persona per area, written by `/onboard` |
+| T10 | Where work is tracked | `tracker` | `github` (issues). T8 is how work enters; this is where it is kept. `docs/loopwright/tracker.md` says how to choose |
 
 A default is the recommended choice for that territory. Where the territory is
 built, the default names what runs today. Where it has no implementation yet,
@@ -214,3 +228,11 @@ place, and keeps its id, in the form `P4 (withdrawn, RFC #N)`.
 - 2026-12-31, RFC #33: added P13 (Bookkeeping) and P14 (Ground), and the
   territory T9 (how a repo is divided and described). No earlier id, name or
   wording changed.
+- 2026-12-31, RFC #32: P1 now says RFC, task and PR, so that where they are
+  tracked is detail, and adds that their approved text is readable from where
+  the PR is reviewed. P7 now says that the file of the user is not policy.
+  Added the territory T10 (where work is tracked). "An artifact exists before
+  production" says a tracked item where it said an issue. Two sentences of the
+  Context say a task and an RFC where they said an issue. T3's default names
+  the opener: a local session, with each agent opened as a subagent, and
+  `workers.provider` opens visible sessions instead. No id or name changed.

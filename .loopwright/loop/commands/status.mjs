@@ -1,6 +1,7 @@
 /** `loop status [--rfc <N>] [--json]`: who is on what, what is blocked, what waits on the person, and the rulings. */
 import { existsSync } from 'node:fs';
 import { usage, takeFlag } from '../lib/onboard-io.mjs';
+import { readRfc } from '../lib/ledger/ids.mjs';
 import { readLedger } from '../lib/ledger/record.mjs';
 import { counts, render, summaryOf, viewOf } from '../lib/ledger/status.mjs';
 import { ledgerFile, ledgersOf, repoKey } from '../lib/ledger/where.mjs';
@@ -32,8 +33,8 @@ export function run(argv, ctx) {
   const json = rest.includes('--json');
   const stray = rest.some((arg) => arg !== '--json');
   const asked = argv.includes('--rfc');
-  if (stray || (asked && !/^[1-9]\d*$/.test(value ?? ''))) return usage(USAGE);
+  if (stray || (asked && readRfc(value) === undefined)) return usage(USAGE);
   const key = repoKey(ctx.root);
   if (key.problems) return refused(key.problems);
-  return asked ? one(ctx, key, Number(value), json) : listing(ctx, key, json);
+  return asked ? one(ctx, key, readRfc(value), json) : listing(ctx, key, json);
 }

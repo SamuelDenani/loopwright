@@ -5,6 +5,7 @@
  */
 import { count, line, lineOrLines, lines, listOf, objectOf, oneOf, statement } from './fields.mjs';
 import { normalise, overlaps, spells } from './globs.mjs';
+import { taskField } from './ledger/ids.mjs';
 import { REST } from './map.mjs';
 import { whoOwns } from './personas.mjs';
 import { isObject } from './shape.mjs';
@@ -78,7 +79,7 @@ const limitsOf = ({ offLimits = [] }, folders) => offLimits.filter(({ path }) =>
 function shapeOf(role, { map, tracked }, folders) {
   const limits = role === 'reviewer' ? [] : limitsOf(map, folders);
   return {
-    role: oneOf(...ROLES), task: count, title: line, ...BY_ROLE[role],
+    role: oneOf(...ROLES), task: taskField, title: line, ...BY_ROLE[role],
     paths: listOf(pathIn(limits, folders), 1), readFirst: listOf(fileIn(tracked, folders)), criteria: listOf(CRITERION, 1),
     outside: listOf(line), done: line, area: line, model: line, modelReason: line,
   };

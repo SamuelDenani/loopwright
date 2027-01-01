@@ -1,6 +1,7 @@
 /** `loop ledger <event> --rfc <N>`: what was dispatched, what came back and what was decided, written by a command that can say no. */
 import { splitInput, takeFlag, usage } from '../lib/onboard-io.mjs';
 import { refused } from '../lib/refusal.mjs';
+import { readRfc, shown } from '../lib/ledger/ids.mjs';
 import { labelOf } from '../lib/ledger/keys.mjs';
 import { TYPES } from '../lib/ledger/file.mjs';
 import { make } from '../lib/ledger/make.mjs';
@@ -8,7 +9,7 @@ import { makeDispatch } from '../lib/ledger/make-dispatch.mjs';
 import { notes, place } from '../lib/ledger/place.mjs';
 import { record } from '../lib/ledger/record.mjs';
 
-export const summary = 'Record an event of an RFC: tasks, dispatch, return, ruling, force, merged, closed. It refuses what is not proven. --rfc <N> --input <file|->.';
+export const summary = 'Record an event of an RFC: tasks, approval, dispatch, return, ruling, force, merged, closed. It refuses what is not proven. --rfc <N> --input <file|->.';
 
 const USAGE = [
   `loop ledger <${TYPES.join('|')}> --rfc <N> --input <file|->.`,
@@ -25,14 +26,14 @@ function parse([event, ...argv]) {
   const { rest: d, value: reason } = takeFlag(c, '--reason');
   const json = d.includes('--json');
   const wrong = [
-    !TYPES.includes(event), !/^[1-9]\d*$/.test(rfc ?? ''), input === undefined, d.some((arg) => arg !== '--json'),
+    !TYPES.includes(event), readRfc(rfc) === undefined, input === undefined, d.some((arg) => arg !== '--json'),
     event !== 'dispatch' && (reason !== undefined || json), (event === 'return') === (dispatch === undefined),
   ];
-  return wrong.some(Boolean) ? null : { event, rfc: Number(rfc), input, dispatch, reason, json };
+  return wrong.some(Boolean) ? null : { event, rfc: readRfc(rfc), input, dispatch, reason, json };
 }
 
 const SAY = {
-  tasks: ({ tasks }) => `recorded tasks: ${tasks.map(({ id }) => `#${id}`).join(', ')}`,
+  tasks: ({ tasks }) => `recorded tasks: ${tasks.map(({ id }) => shown(id)).join(', ')}`,
   return: ({ dispatch, answer }) => `recorded return of ${dispatch}: ${answer.outcome}`,
   dispatch: ({ id, prompt, model, role, persona, area }, json, torn) => (json
     ? JSON.stringify({ id, prompt, model, label: labelOf({ role, persona, area }), torn })

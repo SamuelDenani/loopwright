@@ -3,13 +3,18 @@
  * is no good, or `{ decide(state) }`, which gives `{ problems }` or `{ event, write? }` and is
  * run with the ledger locked. What is slow or does not depend on the ledger is done before that.
  */
+import { safe } from '../../../tracker/lib/safe.mjs';
+import { oneLine } from '../fields.mjs';
 import { parseJson, readInput } from '../onboard-io.mjs';
 import { checkEvent, problem } from './checks.mjs';
+import { hashOf } from './approval.mjs';
 import { BODIES, taskOf } from './events.mjs';
 import { defaultBranch, headOf, isBranch } from './git.mjs';
-import { dispatchOf } from './keys.mjs';
+import { LIVE, dispatchOf } from './keys.mjs';
 import { readReturn } from './answer.mjs';
 import { settlesProblems } from './settles.mjs';
+import { shown } from './ids.mjs';
+import { commandIn } from '../worker/state.mjs';
 
 const problemsOf = (rule, errors) => ({ problems: errors.map((what) => problem(rule, what)) });
 const checked = (state, event) => {
@@ -34,7 +39,7 @@ function ruling(args, ctx) {
     if (settling.length > 0) return problemsOf('ruling', settling);
     const open = made.event && value.dispatch === undefined && value.task !== undefined ? state.tasks[value.task].asks.map(({ dispatch }) => dispatch) : [];
     if (open.length === 0) return made;
-    return { ...made, notes: [`NOTE ruling: task #${value.task} has an open question at ${open.join(', ')}, and this ruling names only the task, so it stays open: name "dispatch": "${open[0]}" to end it`] };
+    return { ...made, notes: [`NOTE ruling: task ${shown(value.task)} has an open question at ${open.join(', ')}, and this ruling names only the task, so it stays open: name "dispatch": "${open[0]}" to end it`] };
   });
 }
 
@@ -43,7 +48,7 @@ function force(args, ctx) {
   return withBody('force', args, ctx, (state, value) => {
     const made = checked(state, { type: 'force', at: ctx.now.toISOString(), ...value });
     if (!made.event || state.tasks[value.over]?.registered) return made;
-    return { ...made, notes: [`NOTE force: task #${value.over} is not registered in this RFC. It counts only if it is a task of another RFC of this repo.`] };
+    return { ...made, notes: [`NOTE force: task ${shown(value.over)} is not registered in this RFC. It counts only if it is a task of another RFC of this repo.`] };
   });
 }
 
@@ -59,6 +64,14 @@ function tasks(args, ctx) {
   });
 }
 
+// What the worker says a person told it is data from outside: one line, cut.
+const told = (id, text) => `NOTE return: ${id} says the person told it, outside its brief: "${safe(oneLine(text), 200)}". Record it as a ruling. If it changes a criterion, the text of the task changes, and it is approved again.`;
+
+// A dispatch that has a session is closed after it came back: the line to run is the last of the output.
+const closing = (state, args, ctx) => (LIVE.includes(state.workers[args.dispatch]?.state)
+  ? [`NOTE return: ${args.dispatch} still has a session: close it, which takes its settings file out and asks it to retire: ${commandIn(ctx.root, 'worker close <d> --rfc <n>', { dispatch: args.dispatch, rfc: args.rfc })}`]
+  : []);
+
 function giveBack(args, ctx) {
   const message = readInput(args.input, ctx);
   const head = headOf(ctx.root);
@@ -69,13 +82,24 @@ function giveBack(args, ctx) {
       if (dispatch === undefined) return checked(state, event);
       const read = readReturn(message, dispatch.role, dispatch.id);
       if (read.problems.length > 0) return { problems: read.problems };
-      return checked(state, { ...event, answer: read.value });
+      const made = checked(state, { ...event, answer: read.value });
+      if (!made.event) return made;
+      return { ...made, notes: [...(read.value.toldByPerson ? [told(args.dispatch, read.value.toldByPerson)] : []), ...closing(state, args, ctx)] };
     },
   };
 }
 
+/** The hash is the one of the task as the ledger has it now, and never one that the body brings. */
+function approval(args, ctx) {
+  return withBody('approval', args, ctx, (state, { task, dispatch, by, who, where }) => {
+    const known = state.tasks[task]?.registered ? { hash: hashOf(state.tasks[task]) } : {};
+    return checked(state, { type: 'approval', at: ctx.now.toISOString(), ...(task === undefined ? { dispatch } : { task, ...known }), by, who, where });
+  });
+}
+
 export const make = {
   tasks,
+  approval,
   return: giveBack,
   ruling,
   force,

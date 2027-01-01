@@ -26,11 +26,21 @@ export function notDone(dispatch) {
   const outcome = outcomeOf(dispatch);
   if (outcome === 'done') return null;
   if (dispatch.replacedBy) return `it was replaced by ${dispatch.replacedBy}`;
+  if (dispatch.ended) return 'it ended without an answer';
   return outcome === null ? 'it is still open' : `it came back ${outcome}`;
 }
 
 /** Out, and nobody has taken its place. */
-export const isOpen = (dispatch) => dispatch.returned === null && !dispatch.replacedBy;
+export const isOpen = (dispatch) => dispatch.returned === null && !dispatch.replacedBy && !dispatch.ended;
+
+/** The states of a worker whose session is there: started, and not ended or closed. */
+export const LIVE = ['opening', 'opened', 'asked'];
+
+/** The dispatches of the same work as `event` that ended without an answer, the last ones: a dispatch of it that is out or came back ends the run. */
+export function endedRun(state, event) {
+  const same = (state.tasks[event.task]?.dispatches ?? []).map((id) => state.dispatches[id]).filter((one) => !one.replacedBy && sameWork(one, event, state.dispatches));
+  return same.slice(same.findLastIndex((one) => !one.ended) + 1);
+}
 
 /** The dispatch of the same work that is still open, if there is one. */
 export function twinOf(state, event) {

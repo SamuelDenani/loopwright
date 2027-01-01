@@ -6,9 +6,10 @@
 import { readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { git } from './git.mjs';
+import { readRfc, sortIds } from './ids.mjs';
 
 const PART = /^[a-z0-9._-]+$/;
-const FILE = /^rfc-(\d+)\.jsonl$/;
+const FILE = /^rfc-(\d+|t-[0-9a-f]+)\.jsonl$/;
 
 /** `[owner, repo]` of an origin URL (https, ssh://, or the `[git@]host:owner/repo` form), or null. */
 export function ownerRepoOf(url) {
@@ -41,10 +42,10 @@ export const ledgerDir = (home, { owner, repo }) => join(home, '.loopwright', 'l
 export const ledgerFile = (home, key, rfc) => join(ledgerDir(home, key), `rfc-${rfc}.jsonl`);
 export const promptFile = (home, key, rfc, id) => join(ledgerDir(home, key), `rfc-${rfc}`, `${id}.md`);
 
-/** The RFC numbers that have a ledger in this repo, in order. */
+/** The RFCs that have a ledger in this repo: the numbers in order, then the cards. */
 export function ledgersOf(home, key) {
   try {
-    return readdirSync(ledgerDir(home, key)).map((name) => FILE.exec(name)?.[1]).filter(Boolean).map(Number).sort((a, b) => a - b);
+    return sortIds(readdirSync(ledgerDir(home, key)).map((name) => readRfc(FILE.exec(name)?.[1])).filter((rfc) => rfc !== undefined));
   } catch (error) {
     if (error.code === 'ENOENT') return [];
     throw error;

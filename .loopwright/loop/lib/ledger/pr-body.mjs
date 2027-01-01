@@ -2,6 +2,7 @@
 import { oneLine } from '../fields.mjs';
 import { givenBy } from './criteria.mjs';
 import { dispatchOf } from './keys.mjs';
+import { approvalPart } from './pr-approval.mjs';
 import { notCheckedOf } from './not-checked.mjs';
 import { fixRoundsOf } from './rounds.mjs';
 
@@ -21,7 +22,9 @@ function writer(home) {
   const cut = (text) => (Array.from(text).length > CELL ? `${Array.from(text).slice(0, CELL - 1).join('')}…` : text);
   // A backslash before a pipe is doubled, or the escape of the pipe would eat it.
   const cell = (text) => cut(flat(text)).replace(/(\\*)\|/g, '$1$1\\|');
-  return { flat, cell };
+  // A text that somebody else wrote is one JSON string, cut as a cell is: it cannot spell a phrase of the line around it.
+  const quoted = (text) => JSON.stringify(cut(flat(text)));
+  return { flat, cell, quoted };
 }
 
 /** The rows of one criterion: one for each last branch review that answered it. */
@@ -55,11 +58,11 @@ function notCheckedPart(dispatches, reviews, ready, flat) {
  * `notes` the lines to say of it in comments, `ready` whether `loop ready` says yes now, `home` the folder that is written as `~`.
  */
 export function prBody(state, task, { home = '', notes = [], ready = false } = {}) {
-  const { flat, cell } = writer(home);
+  const { flat, cell, quoted } = writer(home);
   const dispatches = task.dispatches.map((id) => state.dispatches[id]);
   const reviews = Object.values(task.branch).map(({ dispatch }) => state.dispatches[dispatch]);
   return [
-    START, ...criteriaPart(task, reviews, cell), '', ...rulingsPart(state, task, flat), '', ...notCheckedPart(dispatches, reviews, ready, flat), '',
+    START, ...approvalPart(state, task, quoted), '', ...criteriaPart(task, reviews, cell), '', ...rulingsPart(state, task, flat), '', ...notCheckedPart(dispatches, reviews, ready, flat), '',
     `Dispatches: ${task.rounds.length}, fix rounds: ${fixRoundsOf(task.rounds)}`, ...notes.map((note) => `<!-- ${note} -->`), END,
   ].join('\n');
 }

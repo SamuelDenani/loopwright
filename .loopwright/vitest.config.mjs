@@ -11,7 +11,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json-summary'],
       reportsDirectory: 'reports/coverage',
-      include: ['scripts/**/*.mjs', 'loop/**/*.mjs'],
+      include: ['scripts/**/*.mjs', 'tracker/**/*.mjs', 'loop/**/*.mjs'],
     },
   },
 });

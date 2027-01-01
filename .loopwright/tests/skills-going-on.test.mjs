@@ -26,12 +26,12 @@ describe('/execute-issue in a session that goes on', () => {
     expect(section(1)).toMatch(/a `blocked` task goes on with a ruling once what it waited for is there/);
   });
 
-  it('records a PR that merged or closed while nobody watched, before next, and closes the issue', () => {
+  it('records a PR that merged or closed while nobody watched, before next, and finishes the task', () => {
     const text = section(1);
     expect(text).toMatch(/shows as anything but `waiting`, `merged` or `closed` may have merged or closed while nobody watched/);
     expect(text).toMatch(/gh pr list --head <its branch> --state all --json number,state,mergeCommit/);
     expect(text.indexOf('ledger merged')).toBeGreaterThan(-1);
-    expect(text).toMatch(/before `next`, record `ledger merged`.*ledger closed.*close its issue as `\/babysit-pr` does/);
+    expect(text).toMatch(/before `next`, record `ledger merged`.*ledger closed.*run `finish <N> --pr <pr>` as `\/babysit-pr` does/);
   });
 });
 
@@ -68,8 +68,8 @@ describe('/execute-issue when a task does not go straight', () => {
     expect(section(8)).toMatch(/Five rounds at most, as in section 7: at the cap the PR stays a draft and the person gets the open findings/);
   });
 
-  it('rules on outside-scope for this task, tells the owner on its issue, and hands what a lead cannot settle to the coordinator', () => {
-    expect(section(5)).toMatch(/Record a ruling on this task that says where, and comment on the issue of the owner \(`gh issue comment`\); with no owner, tell the person/);
+  it('rules on outside-scope for this task, tells the owner on its task, and hands what a lead cannot settle to the coordinator', () => {
+    expect(section(5)).toMatch(/Record a ruling on this task that says where, and comment on the owner \(`node \.loopwright\/tracker\/cli\.mjs comment <owner-task> --body-file <file>`\); with no owner, tell the person/);
     expect(flat(EXECUTE)).toMatch(/It writes no product code either: every change is a coder dispatch\. A question it cannot settle is its last message/);
   });
 });
@@ -81,7 +81,7 @@ describe('/babysit-pr when a PR ends or has no gate', () => {
   });
 
   it('registers a task PR with no ledger by section 2 of /execute-issue', () => {
-    expect(flat(BABYSIT)).toMatch(/If that RFC has no ledger, section 2 of `\/execute-issue` registers it first/);
+    expect(flat(BABYSIT)).toMatch(/registered first by section 2 of `\/execute-issue` if it has no ledger/);
   });
 
   it('has a trigger that fits a PR with no gate, and the comment names the short hash of the head, so that a later tick knows it is there', () => {

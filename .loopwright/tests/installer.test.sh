@@ -70,6 +70,11 @@ git clone -q . clone
 [ "$(git -C clone config core.hooksPath)" = .githooks ] || { echo "FAIL: npm ci in a clone left the hooks off"; exit 1; }
 rm -rf clone
 
+# The tracker CLI is vendored and runs with nothing set. A throwaway HOME keeps a real
+# ~/.loopwright/config.yml from deciding the answer.
+fake_home=$(mktemp -d)
+[ "$(HOME="$fake_home" node .loopwright/tracker/cli.mjs which | head -1)" = "tracker: github (base default)" ] || { echo "FAIL: tracker which did not print the base default"; exit 1; }
+
 # Onboarding, with CLI calls only, then a reinstall over it: what it wrote stays, so `status` still exits 0
 # and CLAUDE.md still lists the areas, outside the markers that the installer owns.
 loop() { node .loopwright/loop/cli.mjs "$@"; }
@@ -97,10 +102,12 @@ rm before.md
 
 # Idempotency: second run must not duplicate the CLAUDE.md section or gitignore
 # lines, and what a new version no longer ships must go.
-touch .loopwright/loop/commands/gone.mjs .loopwright/scripts/gone.mjs
+touch .loopwright/loop/commands/gone.mjs .loopwright/scripts/gone.mjs .loopwright/tracker/gone.mjs
 LOOPWRIGHT_SOURCE="$SOURCE" bash "$SOURCE/install.sh"
 [ "$(grep -c 'loopwright:start' CLAUDE.md)" = "1" ] || { echo "FAIL: CLAUDE.md section duplicated"; exit 1; }
 [ "$(grep -cx '\.loopwright/reports/' .gitignore)" = "1" ] || { echo "FAIL: gitignore duplicated"; exit 1; }
-[ -z "$(find .loopwright/loop .loopwright/scripts -name gone.mjs)" ] || { echo "FAIL: a file deleted upstream survived a reinstall"; exit 1; }
+[ -z "$(find .loopwright/loop .loopwright/scripts .loopwright/tracker -name gone.mjs)" ] || { echo "FAIL: a file deleted upstream survived a reinstall"; exit 1; }
 [ -f .loopwright/loop/cli.mjs ] || { echo "FAIL: the reinstall lost the loop CLI"; exit 1; }
+HOME="$fake_home" node .loopwright/tracker/cli.mjs which >/dev/null || { echo "FAIL: tracker which broke after the second install"; exit 1; }
+rm -rf "$fake_home"
 echo "installer smoke test: PASS"

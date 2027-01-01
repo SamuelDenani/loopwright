@@ -48,9 +48,9 @@ describe('rules 5 to 7 of /babysit-pr', () => {
 describe('/babysit-pr on the ledger', () => {
   const calls = callsIn(read(BABYSIT)).map(({ words }) => words.slice(0, 2).join(' '));
 
-  it('records a merge, closes the task issue, and starts the next wave', () => {
+  it('records a merge, finishes the task, and starts the next wave', () => {
     expect(calls).toEqual(expect.arrayContaining(['ledger merged', 'ledger closed', 'status --rfc', 'ready --rfc', 'pr-body --rfc']));
-    expect(rule(1)).toMatch(/`gh issue close <task>/);
+    expect(rule(1)).toMatch(/tracker\/cli\.mjs finish <task> --pr <pr>`/);
     expect(rule(1)).toMatch(/coordinator session then runs `\/execute-issue <RFC>` for the next wave/);
   });
 
@@ -62,8 +62,8 @@ describe('/babysit-pr on the ledger', () => {
     expect(rule(3)).toMatch(/straight to a \*\*coder\*\* with a `fix`.*as in `\/execute-issue` section 4: the area of the failing file leads/);
   });
 
-  it('finds the RFC by the Parent RFC line, and stays a draft with no gate', () => {
-    expect(babysit).toMatch(/`Parent RFC: #<N>` line/);
+  it('finds the RFC by the line that the text of the task has, and stays a draft with no gate', () => {
+    expect(babysit).toMatch(/its RFC is the `Parent RFC:` line that\s+`node \.loopwright\/tracker\/cli\.mjs text <N>` prints/);
     expect(rule(4)).toMatch(/there is no verdict, so rules 3 and 7 do not apply.*stays a draft/);
   });
 });
@@ -98,8 +98,8 @@ describe('the wave that /grill-rfc shows', () => {
 });
 
 describe('the size of the skills', () => {
-  // The words each skill had before #54 moved them onto the CLI, and what #55 added for the investigator, after it cut what a command holds. #56 raised babysit-pr from 1489 to 1570 (+81) and execute-issue from 2140 to 2150 (+10): the files of a merge, and the audit at the end of an RFC. No rule of #54 was cut to pay for it. #33 put back the rules of #54 that its debts had cut (the native task, the coordinator that plays every lead, what waits and for what), and added the fetch before a diff against the base and the Paths field of the form: execute-issue 2150 to 2190 (+40, it is 2183). Lines only measure the wrapping.
-  it.each([[EXECUTE, 2190], [BABYSIT, 1570], [GRILL, 2824]])('%s has fewer than %i words', (file, before) => {
+  // The words each skill had before #54 moved them onto the CLI, and what #55 added for the investigator, after it cut what a command holds. #56 raised babysit-pr from 1489 to 1570 (+81) and execute-issue from 2140 to 2150 (+10): the files of a merge, and the audit at the end of an RFC. No rule of #54 was cut to pay for it. #33 put back the rules of #54 that its debts had cut (the native task, the coordinator that plays every lead, what waits and for what), and added the fetch before a diff against the base and the Paths field of the form: execute-issue 2150 to 2190 (+40, it is 2183). #63 moved the three skills onto `tracker` (`which`, `show`, `text`, `start`, `renew`, `trailer`, `pr`, `finish` and the rest, each with its exit codes), which replaced the `gh issue` calls and added the lease, the trailer and the text in the repo: execute-issue 2183 to 2420 (it is 2409), babysit-pr 1568 to 1710 (it is 1703), grill-rfc 2813 to 2875 (it is 2868). The review of #63 then asked for what they lacked: the labels of a task, the rule at exit 3, the RFC's own PR, the checkout on the feature branch, and the order of `start` and the worktree: execute-issue 2420 to 2475 (+55, it is 2469) and babysit-pr 1710 to 1757 (+47, it is 1752); grill-rfc stays at 2875 (it is 2874). #66 added the approval of each task (who approved it, the person asked once before the first dispatch, the plan accepted, the text filled by a command and not retyped, the tasks registered again at the start of each run and before babysit dispatches, a refusal with nobody there): execute-issue 2470 to 2627 (+157), babysit-pr 1751 to 1814 (+63) and grill-rfc 2874 to 2968 (+94). No sentence of the three was cut to pay for it. #70 added the one opening step (section 4 of execute-issue: the subagent and the worker as the two openers, the states that `worker wait` names and what the coordinator does with each, the line of `worker check` at the start of both skills, and the pointer of each place that dispatches an agent): execute-issue 2627 to 2874 (+247) and babysit-pr 1814 to 1854 (+40). The review of #70 added what the openers lacked: resuming with a live worker, `unknown` and `--stopped`, `needs-person` and `--told`, the ten minutes of a wait, the patch of an ended worker, `--workers` as an argument of both skills, and the task's worktree for the fixes of /babysit-pr: execute-issue 2874 to 3029 (+155) and babysit-pr 1854 to 1925 (+71). No sentence of the three was cut to pay for it. Lines only measure the wrapping.
+  it.each([[EXECUTE, 3035], [BABYSIT, 1932], [GRILL, 2975]])('%s has fewer than %i words', (file, before) => {
     expect(read(file).split(/\s+/).filter(Boolean).length).toBeLessThan(before);
   });
 });

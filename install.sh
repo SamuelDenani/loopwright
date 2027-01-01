@@ -59,7 +59,7 @@ fi
 # and shipping them here would put fixture files under the host's own lint
 # root.
 mkdir -p .loopwright
-for dir in scripts loop; do
+for dir in scripts loop tracker; do
   rm -rf ".loopwright/$dir"
   cp -R "$src/.loopwright/$dir" .loopwright/
 done
@@ -68,7 +68,7 @@ rm -rf .loopwright/loop/reports
 for f in package.json package-lock.json config.default.json vitest.config.mjs claude-md-section.md claude-md-section.no-gate.md; do
   cp "$src/.loopwright/$f" ".loopwright/$f"
 done
-echo "engine:      synced .loopwright/scripts and .loopwright/loop (never edits config.json/baseline.json)"
+echo "engine:      synced .loopwright/scripts, .loopwright/tracker and .loopwright/loop (never edits config.json/baseline.json)"
 
 # --- integration files: copy only when absent --------------------------------
 # release.yml publishes loopwright itself. A host gets no workflow that tags
