@@ -74,9 +74,11 @@ export const findByPiece = (root, ref) =>
     return task ? { task } : index.landing === ref && { task: null };
   });
 
+const mirrorOf = (o) => Object.fromEntries(Object.keys(FIELDS).filter((key) => o[key] !== undefined).map((key) => [key, o[key]]));
+
 function save(root, slug, index) {
   const { card, title, landing, tasks } = index;
-  const ordered = { card, title, ...(landing ? { landing } : {}), tasks };
+  const ordered = { card, title, ...mirrorOf(index), ...(landing ? { landing } : {}), tasks };
   writeFileSync(join(rfcsDir(root), slug, 'index.json'), `${JSON.stringify(ordered, null, 2)}\n`);
 }
 
@@ -110,7 +112,7 @@ export function addTask(root, slug, { ref, title, text, blockedBy = [], labels =
   const known = index.tasks.find((t) => t.ref === ref);
   const number = Math.max(0, ...index.tasks.map((t) => Number(/^tasks\/(\d+)-/.exec(t.file)?.[1] ?? 0))) + 1;
   const file = known?.file ?? `tasks/${String(number).padStart(2, '0')}-${slugOf(title, 'task')}.md`;
-  const entry = { ref, title, file, blockedBy, labels };
+  const entry = { ref, ...(known && mirrorOf(known)), title, file, blockedBy, labels };
   mkdirSync(join(rfcsDir(root), slug, 'tasks'), { recursive: true });
   writeFileSync(join(rfcsDir(root), slug, file), text);
   save(root, slug, { ...index, tasks: known ? index.tasks.map((t) => (t === known ? entry : t)) : [...index.tasks, entry] });
@@ -119,6 +121,19 @@ export function addTask(root, slug, { ref, title, text, blockedBy = [], labels =
 
 export function setLanding(root, slug, ref) {
   save(root, slug, { ...open(root, slug), landing: ref });
+}
+
+/** Merges issues, issue and upstream into the RFC (`ref` null) or into the task with that ref. */
+export function setMirror(root, slug, ref, fields) {
+  const bad = wrongField(fields);
+  if (bad) throw new TrackerError(`The "${bad}" is not in its expected shape.`, 2);
+  const index = open(root, slug);
+  if (ref === null) return save(root, slug, { ...index, ...mirrorOf(fields) });
+  const known = index.tasks.find((t) => t.ref === ref);
+  if (!known) throw new TrackerError(`${pathOf(slug)} has no task ${ref}.`, 1);
+  const { title, file, blockedBy, labels } = known;
+  const entry = { ref, ...mirrorOf({ ...known, ...mirrorOf(fields) }), title, file, blockedBy, labels };
+  save(root, slug, { ...index, tasks: index.tasks.map((t) => (t === known ? entry : t)) });
 }
 
 /** The text lives with the RFC, on the branch that carries it. */

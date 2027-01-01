@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TrackerError } from '../../tracker/lib/errors.mjs';
 import {
-  slugOf, checkSlug, writeRfc, addTask, setLanding,
+  slugOf, checkSlug, writeRfc, addTask, setLanding, setMirror,
 } from '../../tracker/lib/rfc-folder.mjs';
 
 let root;
@@ -163,5 +163,88 @@ describe('the landing piece and missing folders', () => {
 
   it('refuses a folder that does not exist', () => {
     expect(failure(() => addTask(root, 'nope', { ref: 's-1', title: 'x', text: 'x' })).code).toBe(1);
+  });
+});
+
+describe('saving keeps the index as it was', () => {
+  const canonical = {
+    card: 't-1', title: 'My RFC', landing: 's-land',
+    tasks: [
+      { ref: 's-1', title: 'One', file: 'tasks/01-one.md', blockedBy: [], labels: ['ops'] },
+      { ref: 's-2', title: 'Two', file: 'tasks/02-two.md', blockedBy: ['s-1'], labels: [] },
+    ],
+  };
+  const file = () => join(root, 'docs', 'rfcs', 'my-rfc', 'index.json');
+  beforeEach(() => {
+    mkdirSync(join(root, 'docs', 'rfcs', 'my-rfc'), { recursive: true });
+    writeFileSync(file(), `${JSON.stringify(canonical, null, 2)}\n`);
+  });
+
+  it.each([
+    ['writeRfc', () => writeRfc(root, rfc())],
+    ['addTask', () => addTask(root, 'my-rfc', { ref: 's-2', title: 'Two', text: 'x', blockedBy: ['s-1'], labels: [] })],
+    ['setLanding', () => setLanding(root, 'my-rfc', 's-land')],
+  ])('%s leaves a folder without the new fields byte for byte', (_name, save) => {
+    const before = readFileSync(file(), 'utf8');
+    save();
+    expect(readFileSync(file(), 'utf8')).toBe(before);
+  });
+});
+
+describe('the mirror fields survive every save', () => {
+  const RFC_KEYS = ['card', 'title', 'issues', 'issue', 'upstream', 'landing', 'tasks'];
+  const TASK_KEYS = ['ref', 'issues', 'issue', 'upstream', 'title', 'file', 'blockedBy', 'labels'];
+  const mirror = (n) => ({ issue: String(n), issues: 'o/r', upstream: `a/b#${n + 1}` });
+  beforeEach(() => {
+    writeRfc(root, rfc());
+    addTask(root, 'my-rfc', { ref: 's-1', title: 'One', text: 'x' });
+    setMirror(root, 'my-rfc', null, { issues: 'o/r', issue: '41', upstream: 'a/b#7' });
+    setMirror(root, 'my-rfc', 's-1', { issue: '42', issues: 'o/r', upstream: 'a/b#8' });
+  });
+
+  const intact = () => {
+    const index = readIndex('my-rfc');
+    expect(Object.keys(index)).toEqual(RFC_KEYS.filter((k) => k in index));
+    expect(index).toMatchObject({ issues: 'o/r', issue: '41', upstream: 'a/b#7' });
+    expect(index.tasks[0]).toMatchObject({ issues: 'o/r', issue: '42', upstream: 'a/b#8' });
+    expect(Object.keys(index.tasks[0])).toEqual(TASK_KEYS);
+    return index;
+  };
+
+  it('starts in the canonical order', () => {
+    expect(Object.keys(intact())).toEqual(['card', 'title', 'issues', 'issue', 'upstream', 'tasks']);
+  });
+
+  it('writeRfc keeps them', () => {
+    writeRfc(root, rfc({ text: 'newer' }));
+    intact();
+  });
+
+  it('addTask keeps them, on a repeat and on a new ref', () => {
+    addTask(root, 'my-rfc', { ref: 's-1', title: 'One', text: 'again', labels: ['x'] });
+    intact();
+    addTask(root, 'my-rfc', { ref: 's-2', title: 'Two', text: 'y' });
+    expect(intact().tasks).toHaveLength(2);
+  });
+
+  it('setLanding keeps them', () => {
+    setLanding(root, 'my-rfc', 's-land');
+    expect(Object.keys(intact())).toEqual(RFC_KEYS);
+  });
+
+  it('setMirror on a second task merges into that task only', () => {
+    addTask(root, 'my-rfc', { ref: 's-2', title: 'Two', text: 'y' });
+    setMirror(root, 'my-rfc', 's-2', mirror(50));
+    const { tasks } = intact();
+    expect(tasks[1]).toMatchObject(mirror(50));
+    expect(Object.keys(tasks[1])).toEqual(TASK_KEYS);
+  });
+
+  it('refuses a wrong shape with exit 2 naming the field, and an unknown ref with exit 1', () => {
+    const bad = failure(() => setMirror(root, 'my-rfc', null, { issue: 'x' }));
+    expect(bad.code).toBe(2);
+    expect(bad.message).toContain('issue');
+    expect(failure(() => setMirror(root, 'my-rfc', 's-9', mirror(1))).code).toBe(1);
+    intact();
   });
 });
