@@ -82,7 +82,7 @@ const said = (id, left) => (left.gone ? `${id} ended: its worktree was gone, so 
 
 /** The end itself, once the session is gone: look again for an answer, save what is left, and record it only if the dispatch is still open. */
 async function finish(ctx, found, ready, args) {
-  const { state, worker, dispatch, now } = ready;
+  const { worker, dispatch, now } = ready;
   if (isAnswered(worker.cwd, dispatch)) {
     return problem(`${args.id} has an answer now, handed in while its session was being killed, so nothing was reset and it is not ended: ${nextStep('answered', { dispatch: args.id, rfc: args.rfc, root: ctx.root, cwd: worker.cwd })}`);
   }
@@ -92,7 +92,7 @@ async function finish(ctx, found, ready, args) {
   } catch (error) {
     return problem(error.message);
   }
-  if (!left.gone && othersIn(state, args.id, worker.cwd).length === 0) takeSettingsOut(worker.cwd);
+  if (!left.gone) takeSettingsOut(worker.cwd);
   const event = eventOf(ctx, args.id, worker, 'ended', { why: whyOf(now, args.stopped), ...(left.head ? { head: left.head } : {}), ...(left.patch ? { patch: left.patch } : {}) });
   const result = await record(found.file, (current) => (isOpen(dispatchOf(current, args.id) ?? { returned: true })
     ? { event }

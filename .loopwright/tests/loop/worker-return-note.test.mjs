@@ -23,4 +23,17 @@ describe('ledger return of a dispatch that has a live worker', () => {
     expect(code).toBe(0);
     expect(out).not.toContain('worker close');
   });
+
+  it('shows what the worker says the person told it as one line of printable text, cut at 200', async () => {
+    const shop = await openedShop();
+    await giveBack(shop, { ...OUTCOMES.done, toldByPerson: `Keep\nthe cache.\u0001\r\nINJECTED ${'z'.repeat(400)}` });
+    const { out } = await recordReturn(shop);
+    const told = out.split('\n').filter((line) => line.startsWith('NOTE return: d1 says the person told it'));
+    expect(told).toHaveLength(1);
+    expect(out.split('\n').every((line) => /^(recorded|NOTE return)/.test(line))).toBe(true);
+    const quoted = told[0].match(/"(.*)"\./)[1];
+    expect(quoted).toMatch(/^Keep the cache\./);
+    expect(quoted.length).toBeLessThanOrEqual(200);
+    expect(quoted).not.toMatch(/[^ -~]/);
+  });
 });
