@@ -87,12 +87,33 @@ const SOURCES = { project: 'project setting', user: 'user setting', default: 'ba
 /** Where a setting came from, in words. `option` is the flag that would have decided it, such as "tracker". */
 export const sourceLabel = (source, option) => (source === 'flag' ? `--${option} flag` : SOURCES[source]);
 
+const OLD_KEY = { agentask: { integration: 'agentistics', issues: false }, github: { integration: 'none', issues: true } };
+
+// One file's tracker as the pair (integration, issues) it says: `provider` is both keys, and `integration: none` alone is issues on.
+function pairOf(doc) {
+  const tracker = isMap(doc?.tracker) ? doc.tracker : {};
+  if (tracker.provider) return OLD_KEY[tracker.provider];
+  return { integration: tracker.integration, issues: tracker.issues ?? (tracker.integration === 'none' ? true : undefined) };
+}
+
 // Pure: the two parsed files and the --tracker flag in, the decision out. Both files are checked even when the flag decides.
 export function resolveSettings({ user, project, flag } = {}) {
   problemsOf(user, project, flag, 'tracker', PROVIDERS);
-  const candidates = [['flag', flag], ['project', project?.tracker?.provider], ['user', user?.tracker?.provider]];
-  const [source, provider] = candidates.find(([, value]) => value) ?? ['default', 'github'];
-  return { provider, source, url: user?.tracker?.agentask?.url ?? DEFAULT_URL };
+  const files = [['project', PROJECT_FILE, pairOf(project)], ['user', USER_FILE, pairOf(user)]];
+  const settle = (key, fallback) => {
+    const [source, file, pair] = files.find(([, , one]) => one[key] !== undefined) ?? ['default', null, { [key]: fallback }];
+    return { value: pair[key], source, file };
+  };
+  const integration = settle('integration', 'none');
+  const issues = settle('issues', true);
+  const board = integration.value === 'agentistics';
+  if (!board && !issues.value) {
+    throw new TrackerError(`${issues.file}: "tracker.issues: false" with no board asks for no tracker at all. Write integration: agentistics, or set issues: true`);
+  }
+  const url = user?.tracker?.agentask?.url ?? DEFAULT_URL;
+  const mirrored = board && issues.value;
+  if (flag) return { provider: flag, source: 'flag', url, issues: flag === 'github' || mirrored, board: flag === 'agentask', mirrored: flag === 'agentask' && mirrored };
+  return { provider: board ? 'agentask' : 'github', source: (integration.source === 'default' ? issues : integration).source, url, issues: issues.value, board, mirrored };
 }
 
 // Only the user file may set it, so the project file has no say and the flag comes first.
