@@ -217,7 +217,7 @@ describe('the mirror fields survive every save', () => {
 
   it('writeRfc keeps them', () => {
     writeRfc(root, rfc({ text: 'newer' }));
-    intact();
+    expect(intact().tasks).toHaveLength(1);
   });
 
   it('addTask keeps them, on a repeat and on a new ref', () => {
