@@ -128,6 +128,13 @@ describe('the settings of tracker.md', () => {
   });
 });
 
+describe('the hint sentence of tracker.md', () => {
+  it('says that any of the three keys stops it, which is what which does', () => {
+    expect(page).toContain('Setting `integration`, `issues` or `provider` anywhere');
+    expect(page).not.toContain('Setting only `issues` does not');
+  });
+});
+
 describe('the table of integration and issues in tracker.md', () => {
   const ROWS = [
     ['`none`', '`true`', { tracker: { integration: 'none', issues: true } }, 'issues alone'],

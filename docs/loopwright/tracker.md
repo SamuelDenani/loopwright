@@ -45,7 +45,7 @@ node .loopwright/tracker/cli.mjs check
 
 `which` prints that second line whatever the tracker is, and reads only git, with no network. Every call the loop makes to GitHub names that repository, which is `origin`, so in a fork the loop works on the fork and not on upstream. If a bare `gh` here would not mean `origin`, `which` exits 1 and prints the line that fixes it: `gh repo set-default <owner>/<repo>`, or `unset GH_REPO` when that variable points elsewhere. Without a usable `origin` it exits 3 and says how to add one.
 
-When nothing is set anywhere and Agentistics is on the machine, `which` adds a note on how to turn the board on. It shows once per machine and then stops. Setting `integration` or `provider` anywhere, `none` and `github` included, also stops it. Setting only `issues` does not.
+When nothing is set anywhere and Agentistics is on the machine, `which` adds a note on how to turn the board on. It shows once per machine and then stops. Setting `integration`, `issues` or `provider` anywhere, `none` and `github` included, also stops it, because then a setting decided.
 
 ## What lives where
 

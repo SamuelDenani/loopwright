@@ -117,7 +117,9 @@ describe('the Agentistics hint', () => {
     expect((await which(ctx)).out).toBe('tracker: github (user setting)\nrepository: o/r');
     expect((await which(withAgentistics(), '--tracker', 'github')).out).toBe('tracker: github (--tracker flag)\nrepository: o/r');
     expect(existsSync(MARK(ctx))).toBe(false);
-    expect((await which(withAgentistics({ user: 'tracker:\n  issues: true\n' }))).out).toBe('tracker: github (user setting)\nrepository: o/r');
+    const only = withAgentistics({ user: 'tracker:\n  issues: true\n' });
+    expect((await which(only)).out).toBe('tracker: github (user setting)\nrepository: o/r');
+    expect(existsSync(MARK(only))).toBe(false);
   });
 
   it('is not shown with only the command, or on a plain machine', async () => {
