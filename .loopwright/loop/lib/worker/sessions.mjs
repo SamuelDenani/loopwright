@@ -19,7 +19,7 @@ export function sessions({ exec, env, root }) {
 export const answerPath = (cwd, id) => join(cwd, '.loopwright/run', id, 'answer.md');
 
 /** A valid answer is in the run folder of the worker: the same check that `worker return` made, since a file can be put there by hand. */
-function isAnswered(cwd, dispatch) {
+export function isAnswered(cwd, dispatch) {
   try {
     return readReturn(readFileSync(answerPath(cwd, dispatch.id), 'utf8'), dispatch.role, dispatch.id).problems.length === 0;
   } catch {
