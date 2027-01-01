@@ -117,7 +117,7 @@ export async function open(argv, ctx) {
   if (!args) return { code: 2, out: OPEN_USAGE };
   const found = place(ctx, args.rfc);
   if (found.problems) return refused(found.problems);
-  if (resolveWorkers({ ...readSettings(ctx), flag: args.workers }).provider === 'subagent') return problem(`${args.id} is opened as a subagent, because workers is subagent: run with --workers agentistics to open it as a session`);
+  if (resolveWorkers({ ...readSettings(ctx), flag: args.workers, managed: ctx.env.AGENTOP_MANAGED_ID }).provider === 'subagent') return problem(`${args.id} is opened as a subagent, because workers is subagent: run with --workers agentistics to open it as a session`);
   const checked = check(args.workers ? ['--workers', args.workers] : [], ctx);
   return checked.code === 0 ? withWorkerLock(found.file, () => locked(ctx, found, args)) : checked;
 }
