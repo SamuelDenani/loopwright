@@ -277,10 +277,14 @@ agent. Flags: `--reason <why>` to dispatch work that is open or done, and `--jso
 It refuses a second fix of one finding that names no new cause. The prompt of a
 branch review ends with what the coders and the step reviews of the task did not
 check: the reviewer checks each one, or repeats it in its own `notChecked`.
+A `--reason` says that the agent is gone, so it is refused while the worker of the
+dispatch it replaces is live (`opening`, `opened` or `asked`): wait for it, or end it
+with `loop worker end`.
 Exit codes: 0, 1 for a task that is not registered, has ended or has no approval of its
 current text, a dispatch that
 twins one that has not come back, or work that is open or done with no
-`--reason`. 2 for `--reason` or `--json` on another event.
+`--reason`, or with a `--reason` while its twin has a live worker. 2 for `--reason`
+or `--json` on another event.
 
 #### `loop ledger return`
 
@@ -288,7 +292,9 @@ Records the last message of an agent for `--dispatch <id>`. It refuses an answer
 that is not one of the four, or that lacks what its outcome needs. An answer may
 carry `toldByPerson`, what a person told the worker outside its brief: the command
 prints it in a NOTE, to be recorded as a ruling. If it changes a criterion, the
-text of the task changes and is approved again.
+text of the task changes and is approved again. When the dispatch has a worker that
+is still live, the output ends with a NOTE and the line that closes it:
+`cd <folder> && node .loopwright/loop/cli.mjs worker close <dispatch> --rfc <N>`.
 Exit codes: 0, 1 for a dispatch that does not exist, was replaced, ended without an
 answer or already came back, or an answer that is refused. 2 with no `--dispatch`.
 
@@ -406,31 +412,57 @@ worker that is open, and says what to do next as a command to run:
 `answered` (a valid answer, whatever the session does), `working`, `needs-person`
 (tell the person which window; never answer for them), `silent` (the turn is over
 with no answer), `ended` (exited, closed, or gone from a list that was read), `lost`
-and `unknown`. A list that cannot be read is `unknown`, and is never `ended`.
-`wait --rfc <N> [--timeout <seconds>]` looks at the answer files every 2 seconds and
-at the list every 15, and comes back as soon as one worker is anything but working
-or unknown; at the timeout (540 seconds by default) it prints the states and exits 0.
+and `unknown`. A list that cannot be read is `unknown`, and is never `ended`. Each
+line says what to do in words first and then gives the command last, as
+`cd <folder> && node .loopwright/loop/cli.mjs ...`, so that it works when copied
+whole, from any folder. The `answered` command is `ledger return --dispatch <d>
+--input <absolute answer.md> --rfc <N>`, and it goes into the worktree of the worker,
+where `ledger return` has to run; the others go into the folder you ran `status` in.
+A session id, or a reason read from the ledger, is shown as one line, cut.
+`wait --rfc <N> [--timeout <seconds>] [--told <dispatch>]` looks at the answer files
+every 2 seconds and at the list every 15, and comes back as soon as one worker is
+anything but working or unknown; at the timeout (540 seconds by default) it prints
+the states and exits 0. `--told` (repeatable) names a dispatch whose worker is in
+`needs-person` and whose person was told: that worker does not make `wait` come back
+until it is in another state.
 `ask <dispatch> --rfc <N>` is for a silent worker: it records that it asked once, and
 prints the session and the one message to send it with your own message tool, since
 agentop has none. A second ask is refused: silent twice is ended.
-`end <dispatch> --rfc <N>` is for a worker that is `ended`, `lost` or silent after
-it was asked. For the last two it runs `agentop session kill` first, and changes
-nothing if agentop does not confirm. Then, in the worktree that the worker was opened
-in (so the leader may stand anywhere), it saves what was not committed as
-`.loopwright/run/<dispatch>/left.patch`, proves that the patch applies on the last
-commit, puts the worktree back on that commit, takes the settings file out when it is
-ours and no other worker is in the worktree, and records `ended`. It refuses a HEAD
-that is not on a branch of the task, a merge or rebase half done, and a patch that
-cannot be proven, and leaves everything as it was. An ended dispatch is not open: an
-answer to it is refused, the next dispatch of the same work needs no `--reason`, and
-its prompt says what the first left (its commits and its patch). A third dispatch
-after two that ended on the same work is refused until a ruling by the author names
-the last one.
+`end <dispatch> --rfc <N> [--stopped <said>]` is for a worker that is `ended`, `lost`
+or silent after it was asked. In this order: it checks everything that can refuse,
+and only then kills. It refuses a HEAD that is not on a branch of the task, a merge
+or rebase half done, a conflict, a repository inside the worktree, a patch that
+git would not ignore, and another live worker of a dispatch that is still open in
+the same worktree (wait for it): a refusal leaves everything as it was, and kills
+nothing. For `lost` and silent workers it then runs `agentop session kill`, and
+changes nothing if agentop does not confirm. It looks again for an answer, and if
+one arrived it refuses and gives the `answered` step. In the worktree that the worker
+was opened in (so the leader may stand anywhere) it saves what was not committed as
+`.loopwright/run/<dispatch>/left.patch` (`left.2.patch` and on when one is there,
+never replacing it), proves that the patch applies on the last commit, puts the
+worktree back on that commit and takes the settings file out when it is ours. It
+records `ended` only if the ledger still has the dispatch open, and says so when it
+does not. When nothing is left uncommitted but an earlier call saved a patch, the
+newest one is named. A worktree that is gone is recorded as `ended` with nothing
+saved, and says so; the next prompt says that what it had not committed is lost.
+`--stopped "<what the person said>"` is for a worker that is `unknown` because
+Agentistics cannot be read: it takes the person's word that the session stopped. It
+does not read the list and does not kill, and the words go in the `why` of the
+event as one line, cut. An answer file still refuses it. Two calls at once end the
+worker once. An ended dispatch is not open: an answer to it is refused, the next
+dispatch of the same work needs no `--reason`, and its prompt says what the first
+left (its commits and its patch). A third dispatch after two that ended on the same
+work is refused until a ruling by the author names the last one.
+The events of `loop worker` have the states `opening`, `opened`, `waiting`, `failed`,
+`asked`, `ended` and `closed`; the ledger keeps the last one of each dispatch.
 `close <dispatch> --rfc <N>` is for after `ledger return`, never before. It takes the
-settings file out (when it is ours and no other worker is in that worktree), retires
-the session with `agentop session retire`, and records `closed`. A session that is
-gone counts as retired. When agentop cannot be asked it exits 1, the settings file is
-gone all the same, and the same command is run again. The run folder stays.
+settings file out (when it is ours and no other open worker is in that worktree),
+asks agentop to retire the session with `agentop session retire`, and records
+`closed`. agentop only files the request and the session ends later, so a row that is
+still listed after a good `close` is normal. A session whose row is `exited` or
+`closed`, or is gone from a list that was read, counts as retired and is not asked
+again. When agentop does not accept the request it exits 1, the settings file is gone
+all the same, and the same command is run again. The run folder stays.
 `guard` is the hook of a worker: it reads one call of a tool as JSON on stdin and
 refuses what a worker may not do (starting agents or sessions, writing to the
 board or the ledger). Of `loop worker` it lets `return`, `status` and `check` pass;
