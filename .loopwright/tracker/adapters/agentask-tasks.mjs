@@ -72,6 +72,7 @@ export async function addTask(env, ref, { title: given, body, blockedBy, labels 
   if (!mirrors) return `${id}\n${url}/tasks/${ref}`;
   const made = await mirrorIssue(env, {
     label: 'task', labels, title, summary: summaryOf(body), path: `docs/rfcs/${folder.slug}/${file}`, ref: id, since: card.createdAt, parent: folder.index.issue,
+    written: `The piece ${id} and docs/rfcs/${folder.slug}/${file} are written`, again: `tracker add-task ${ref} --title "${title}" --body-file <file>`,
   });
   setMirror(ctx.root, folder.slug, id, { issues: folder.index.issues ?? repoName(ctx), issue: made.number });
   return `${id}\n${url}/tasks/${ref}\n${made.url}`;

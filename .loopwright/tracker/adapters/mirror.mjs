@@ -25,14 +25,21 @@ export async function findMirror(gh, { label, ref, since }) {
   return issues.find((issue) => !issue.pull_request && markerOf(issue) === ref) ?? null;
 }
 
-export async function mirrorIssue(env, { label, labels = [], title, summary, path, ref, since, parent }) {
+// `written` says what the command has written already, `again` is the command to run to go on: a failure here is exit 3 and says both.
+export async function mirrorIssue(env, { label, labels = [], title, summary, path, ref, since, parent, written, again }) {
   const gh = ghClient(env.ctx);
-  const issue = (await findMirror(gh, { label, ref, since }))
-    ?? await gh.send('POST', 'issues', {
+  let issue = null;
+  try {
+    issue = await findMirror(gh, { label, ref, since });
+    issue ??= await gh.send('POST', 'issues', {
       title, body: issueBody({ summary, path, ref }), labels: [...new Set([label, ...labels])],
     });
-  if (parent !== undefined && !issue.parent_issue_url) {
-    await gh.send('POST', `issues/${parent}/sub_issues`, { sub_issue_id: need(issue.id, 'the id of the new issue') });
+    if (parent !== undefined && !issue.parent_issue_url) {
+      await gh.send('POST', `issues/${parent}/sub_issues`, { sub_issue_id: need(issue.id, 'the id of the new issue') });
+    }
+    return { number: String(issue.number), url: issue.html_url };
+  } catch (error) {
+    const state = issue ? `the issue #${issue.number} is already there but is not linked under #${parent}` : 'the issue was not made';
+    throw new TrackerError(`${written}, but ${state} (${error.message}). Run \`${again}\` to go on.`, 3);
   }
-  return { number: String(issue.number), url: issue.html_url };
 }
