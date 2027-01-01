@@ -100,4 +100,11 @@ describe('the upgrade steps', () => {
     expect(removed.length).toBeGreaterThan(5);
     expect(removed.filter((path) => !existsSync(join(ROOT, path)))).toEqual([]);
   });
+
+  it('from v0.5.0 remove every skill that cannot record an approval, and the old copy of this page', () => {
+    const steps = doc.split('## Upgrading from v0.5.0')[1].split('\n## ')[0];
+    for (const path of ['.claude/skills/grill-rfc', '.claude/skills/execute-issue', '.claude/skills/babysit-pr', 'docs/loopwright/onboarding.md']) {
+      expect(steps.split('```')[1]).toContain(path);
+    }
+  });
 });

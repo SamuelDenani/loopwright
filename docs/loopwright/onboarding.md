@@ -520,13 +520,44 @@ What the loop cannot know. Read this before you trust a line of the ledger.
     a rebase that puts an old commit back gives it a new date. A shallow clone
     cannot tell, and the audit says so.
 
+## Upgrading from v0.5.0
+
+`install.sh` never overwrites an agent, a skill or a doc, so after it runs again
+the old ones stay, next to the new `.loopwright/loop/`. That does not work here:
+the loop now refuses to dispatch a task before a person's approval of it is
+recorded, and the skills of v0.5.0 do not know how to record one. These steps
+remove what shipped with v0.5.0 and changed since. An install that has
+`docs/loopwright/onboarding.md` came from v0.5.0; one that does not is older, and
+its steps are in the next section.
+
+**First, commit what you changed.** The steps delete files, and git history is
+then the only copy of what you wrote in them.
+
+```bash
+git status --short   # nothing here? then there is nothing to commit
+git switch -c chore/upgrade-loopwright
+rm -r .claude/skills/grill-rfc .claude/skills/execute-issue .claude/skills/babysit-pr
+rm .claude/agents/planner.md .claude/agents/reviewer.md docs/loopwright/loop-harness.md \
+  docs/loopwright/onboarding.md docs/loopwright/principles.md
+curl -fsSL https://raw.githubusercontent.com/SamuelDenani/loopwright/main/install.sh | bash
+git add -A && git diff --cached
+```
+
+The installer puts the new files back, adds `tracker.md` and `workers.md`, and
+syncs `.loopwright/loop/` and `.loopwright/tracker/`. Your `config.json`,
+`baseline.json`, map and personas are not touched, and `/onboard` does not have to
+run again. Merge that branch before you go on.
+
+An RFC that is under way keeps its ledger. The next `/execute-issue` on it shows
+the title and the criteria of its open tasks, asks once, and records your answer.
+
 ## Upgrading from v0.4.0
 
 `install.sh` never overwrites an agent, a skill or a doc, so after it runs again
 the old ones stay, next to the new `.loopwright/loop/`. These steps remove the
-agents, skills and docs that shipped with v0.4.0 and changed since, and they were
-run from v0.4.0 and from no other version. Coming from an older one, see "Turning
-it on in a repo that already has loopwright" in `docs/loopwright/quality-gate.md`.
+agents, skills and docs that shipped with v0.4.0 and changed since. Coming from an
+older one, see "Turning it on in a repo that already has loopwright" in
+`docs/loopwright/quality-gate.md`.
 
 **First, commit what you changed.** The steps delete files, and git history is
 then the only copy of what you wrote in them. A rule of your repo that sits in an

@@ -91,8 +91,8 @@ and the loop's CLI under `.loopwright/loop/`, copies integration files
 (`.claude/`, `.github/`, `.githooks/`, docs) only when they're absent, and never
 touches your `config.json` or `baseline.json`. Your stack stays yours:
 loopwright owns `.loopwright/` and nothing else. Because it never overwrites an
-agent or a skill, an install that predates `/onboard` has to remove the old ones
-first: the steps are under "Upgrading from v0.4.0" in
+agent or a skill, an install from v0.5.0 or older has to remove the old ones
+first: the steps for each version are at the end of
 `docs/loopwright/onboarding.md`.
 
 It installs the latest [release](https://github.com/SamuelDenani/loopwright/releases)
