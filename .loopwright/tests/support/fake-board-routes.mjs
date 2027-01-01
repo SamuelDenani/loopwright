@@ -21,7 +21,7 @@ export function addCard(book, { title, detail = '', createdAt = new Date(book.no
 }
 
 export function addPieceTo(book, entry, title) {
-  const piece = { id: nextId(book, 's'), title, status: 'todo', notes: '', blockedBy: [] };
+  const piece = { id: nextId(book, 's'), title, status: 'todo', blockedBy: [] };
   entry.pieces.push(piece);
   return piece;
 }

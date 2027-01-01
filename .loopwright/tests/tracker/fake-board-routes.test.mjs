@@ -59,6 +59,15 @@ describe('fake board pieces and comments', () => {
     expect(board.book.cards[0].pieces[1]).toMatchObject({ notes: 'n', blockedBy: [a], status: 'blocked' });
   });
 
+  it('gives a piece no notes key until notes are written', async () => {
+    const card = await makeCard('N');
+    const id = (await send(board, 'POST', `/api/tasks/${card.id}/subtasks`, { title: 'x' })).body.id;
+    const read = async () => (await send(board, 'GET', `/api/tasks/${card.id}`)).body.task.subtasks[0];
+    expect('notes' in (await read())).toBe(false);
+    await send(board, 'POST', `/api/tasks/${card.id}/subtasks`, { id, notes: 'file.md' });
+    expect((await read()).notes).toBe('file.md');
+  });
+
   it('refuses a piece edit that is wrong', async () => {
     const [one, two] = [await makeCard('One'), await makeCard('Two')];
     const id = (await send(board, 'POST', `/api/tasks/${one.id}/subtasks`, { title: 'x' })).body.id;
