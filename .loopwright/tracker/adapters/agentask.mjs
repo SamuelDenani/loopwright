@@ -9,7 +9,7 @@ import { reconcile } from './agentask-reconcile.mjs';
 import { release, renew, start } from './agentask-lease.mjs';
 import { block, pr, resolveBlock, resolvePr } from './agentask-pr.mjs';
 import { showCard, showPiece } from './agentask-read.mjs';
-import { ready } from './mirror.mjs';
+import { ready, trailer } from './mirror.mjs';
 import { link, upstreamLine } from './upstream.mjs';
 import { addTask } from './agentask-tasks.mjs';
 import { comment, createRfc, resolveComment, write } from './agentask-write.mjs';
@@ -62,7 +62,7 @@ export function agentaskAdapter(ctx) {
     createRfc: (options) => createRfc(env, options),
     write: (ref, options) => write(env, ref, options),
     addTask: (ref, options) => addTask(env, ref, options),
-    trailer: async (ref, { repo }) => (repo ? upstreamLine(ctx, ref, repo) : `Loopwright-Task: agentask:${ref}`),
+    trailer: async (ref, input) => (input.repo ? upstreamLine(ctx, ref, input.repo) : trailer(env, ref, input)),
     link: async (ref, input) => link(ctx, ref, input),
     start: (ref) => start(env, ref),
     renew: (ref) => renew(env, ref),

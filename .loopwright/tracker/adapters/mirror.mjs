@@ -2,7 +2,9 @@
 import { TrackerError } from '../lib/errors.mjs';
 import { ghClient, need } from '../lib/gh.mjs';
 import { markerLine, markerOf } from '../lib/marker.mjs';
+import { defaultBranch } from '../lib/pulls.mjs';
 import { repoName } from '../lib/repo.mjs';
+import { findByCard, findByPiece, missing } from '../lib/rfc-folder.mjs';
 
 // The two refusals that come before anything is written. `folder` is the RFC folder ({ index }) when there is one.
 export async function ready({ ctx }, folder) {
@@ -51,4 +53,22 @@ export function record(made, { written, again }, act) {
   } catch (error) {
     throw new TrackerError(`${written}, and the issue ${made.url} is made, but index.json could not record it (${error.message}). Run \`${again}\` to go on.`, 3);
   }
+}
+
+// The lines a PR body carries for a task: the issue it closes (or is part of) when the task is mirrored, and its own ref.
+export async function trailer(env, ref, { base }) {
+  const { ctx } = env;
+  const hit = findByPiece(ctx.root, ref) ?? findByCard(ctx.root, ref);
+  const mirrored = hit ? Boolean(hit.index.issue) || (ref.startsWith('t-') && env.mirrored) : env.mirrored;
+  const line = `Loopwright-Task: agentask:${ref}`;
+  if (!mirrored) return line;
+  if (!hit) throw missing(ref);
+  const number = hit.task ? hit.task.issue : hit.index.issue;
+  if (!number) {
+    const again = hit.task
+      ? `tracker add-task ${hit.index.card} --title "${hit.task.title}" --body-file <file>`
+      : `tracker write ${hit.index.card} --body-file <file>`;
+    throw new TrackerError(`${ref} has no issue yet, so the PR cannot name one. Run \`${again}\` to make it, then ask again. Nothing was written.`, 1);
+  }
+  return [`${base === (await defaultBranch(ctx)) ? 'Closes' : 'Part of'} #${number}`, line].join('\n');
 }
