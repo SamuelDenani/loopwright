@@ -37,6 +37,17 @@ describe('tracker which', () => {
     expect((await which(withGit(makeCtx({ user })), '--tracker=github')).out).toBe('tracker: github (--tracker flag)\nrepository: o/r');
   });
 
+  it('says both when the board mirrors the issues, and the setting that decided', async () => {
+    const both = 'tracker:\n  integration: agentistics\n';
+    const mirrored = (source) => `tracker: agentistics board, mirrored in issues (${source})\nrepository: o/r`;
+    expect((await which(withGit(makeCtx({ user: both })))).out).toBe(mirrored('user setting'));
+    const project = { tracker: { integration: 'agentistics' } };
+    expect((await which(withGit(makeCtx({ project })))).out).toBe(mirrored('project setting'));
+    expect((await which(withGit(makeCtx({ user: both })), '--tracker', 'agentask')).out).toBe(mirrored('--tracker flag'));
+    expect((await which(withGit(makeCtx({ user: `${both}  issues: false\n` })))).out).toBe('tracker: agentask (user setting)\nrepository: o/r');
+    expect((await which(withGit(makeCtx({ user: 'tracker:\n  issues: true\n' })))).out).toBe('tracker: github (user setting)\nrepository: o/r');
+  });
+
   it('refuses bad usage and bad settings with exit 2', async () => {
     for (const args of [['--tracker'], ['--nope'], ['extra'], ['--tracker', 'jira']]) {
       expect((await which(makeCtx(), ...args)).code, args.join(' ')).toBe(2);
@@ -93,7 +104,9 @@ describe('the Agentistics hint', () => {
     const first = await which(ctx);
     expect(first.out.split('\n').slice(0, 3)).toEqual(['tracker: github (base default)', 'repository: o/r', '']);
     expect(first.out).toContain('~/.loopwright/config.yml');
-    expect(first.out).toContain('tracker:\n  provider: agentask');
+    expect(first.out).toContain('tracker:\n  integration: agentistics');
+    expect(first.out).toContain('issues: false');
+    expect(first.out).not.toContain('provider: agentask');
     expect(first.out).toContain('workers:\n  provider: agentistics');
     expect(existsSync(MARK(ctx))).toBe(true);
     expect((await which(ctx)).out).toBe('tracker: github (base default)\nrepository: o/r');
@@ -104,6 +117,7 @@ describe('the Agentistics hint', () => {
     expect((await which(ctx)).out).toBe('tracker: github (user setting)\nrepository: o/r');
     expect((await which(withAgentistics(), '--tracker', 'github')).out).toBe('tracker: github (--tracker flag)\nrepository: o/r');
     expect(existsSync(MARK(ctx))).toBe(false);
+    expect((await which(withAgentistics({ user: 'tracker:\n  issues: true\n' }))).out).toBe('tracker: github (user setting)\nrepository: o/r');
   });
 
   it('is not shown with only the command, or on a plain machine', async () => {
@@ -119,7 +133,7 @@ describe('the Agentistics hint', () => {
     writeFileSync(join(ctx.home, '.loopwright', 'tracker'), 'a file where a folder should be');
     const result = await which(ctx);
     expect(result.code).toBe(0);
-    expect(result.out).toContain('provider: agentask');
+    expect(result.out).toContain('integration: agentistics');
     expect(result.out).toContain('could not be remembered');
   });
 });
