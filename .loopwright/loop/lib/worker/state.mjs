@@ -39,7 +39,7 @@ export function workerState({ answered, row, listRead, openedAt, askedAt, now })
 const quoted = (path) => (/^[\w./@:+-]+$/.test(path) ? path : `'${path.replaceAll("'", "'\\''")}'`);
 
 /** The command to run in `dir`, from any folder: it goes there first. */
-const run = (dir, command, { dispatch, rfc }) => `cd ${quoted(dir)} && node .loopwright/loop/cli.mjs ${command.replaceAll('<d>', dispatch).replaceAll('<n>', rfc)}`;
+export const commandIn = (dir, command, { dispatch, rfc }) => `cd ${quoted(dir)} && node .loopwright/loop/cli.mjs ${command.replaceAll('<d>', dispatch).replaceAll('<n>', rfc)}`;
 
 /**
  * The line that tells the leader what to do about `state`: the words first, then the command, so the command is what
@@ -47,11 +47,11 @@ const run = (dir, command, { dispatch, rfc }) => `cd ${quoted(dir)} && node .loo
  * has to run. `asked`: it was already asked once.
  */
 export function nextStep(state, { dispatch, rfc, session, root, cwd, asked = false }) {
-  const at = (command) => run(root, command, { dispatch, rfc });
+  const at = (command) => commandIn(root, command, { dispatch, rfc });
   const end = at('worker end <d> --rfc <n>');
   const answer = `${cwd}/.loopwright/run/${dispatch}/answer.md`;
   const steps = {
-    answered: `verify it, then record it in its worktree: ${run(cwd, `ledger return --dispatch <d> --input ${quoted(answer)} --rfc <n>`, { dispatch, rfc })}`,
+    answered: `verify it, then record it in its worktree: ${commandIn(cwd, `ledger return --dispatch <d> --input ${quoted(answer)} --rfc <n>`, { dispatch, rfc })}`,
     working: `keep waiting: ${at('worker wait --rfc <n>')}`,
     unknown: `Agentistics could not be read, so this is not counted as dead; look again later: ${at('worker status --rfc <n>')}`,
     'needs-person': `tell the person that session ${session} waits for an approval in its window, and never answer for the person`,

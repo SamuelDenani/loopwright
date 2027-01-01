@@ -56,7 +56,9 @@ describe('the command at the end of each line', () => {
     const line = await lineOf(shop);
     const wt = realpathSync(shop.wt);
     expect(line).toContain(`cd ${wt} && node .loopwright/loop/cli.mjs ledger return --dispatch d1 --input ${wt}/.loopwright/run/d1/answer.md --rfc ${RFC}`);
-    expect(await runLine(shop, line)).toEqual({ code: 0, out: 'recorded return of d1: done' });
+    const recorded = await runLine(shop, line);
+    expect(recorded.code).toBe(0);
+    expect(recorded.out).toMatch(/^recorded return of d1: done\nNOTE return: d1 still has a session/);
   });
 
   it('works for a worker that was asked and is silent again', async () => {
