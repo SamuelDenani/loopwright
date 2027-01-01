@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { RFC } from './ledger-support.mjs';
 import { git } from './support.mjs';
-import { PATHS, coderOf, dispatchIn, flowShop, handIn, loop, skillCall, workerCall, worktree } from './worker-flow-support.mjs';
+import { PATHS, coderOf, dispatchIn, flowShop, handIn, loop, runCommand, runPrinted, skillCall, workerCall, worktree } from './worker-flow-support.mjs';
 
 const WAIT_NOW = ['--timeout', '0'];
 const rfc = String(RFC);
@@ -30,11 +30,12 @@ export async function answerWave(shop, seen) {
   seen.answered = await loop(shop, shop.root, [...workerCall('wait', seen.a1), ...WAIT_NOW]);
   const file = (task, id) => join(shop.trees[task], '.loopwright/run', id, 'answer.md');
   const record = (task, id) => loop(shop, shop.trees[task], skillCall('ledger', 'return', { '<RFC>': rfc, '<id>': id, '<message file>': file(task, id) }));
-  const printed = /ledger return --dispatch d1 --input \S+/.exec(seen.answered.out)?.[0] ?? '';
-  seen.copied = await loop(shop, shop.trees[61], printed.split(' '));
-  // The line that `wait` printed, if it works, already recorded d1; else the call of the skill does.
-  seen.recorded = [seen.copied.code === 0 ? seen.copied : await record(61, seen.a1), await record(62, seen.b1)];
-  seen.closed = [await loop(shop, shop.trees[61], workerCall('close', seen.a1)), await loop(shop, shop.trees[62], workerCall('close', seen.b1))];
+  // d1 is recorded by the command at the end of its line of `wait`, run whole as printed; d2 by the call of the skill.
+  seen.copied = runPrinted(shop, seen.answered.out.split('\n')[0]);
+  seen.recorded = [seen.copied, await record(62, seen.b1)];
+  // d1 is closed by the last line of the note of `ledger return`, run whole as printed; d2 by the call of the skill.
+  const noted = seen.copied.out.split('\n').at(-1);
+  seen.closed = [runCommand(shop, noted.slice(noted.indexOf(': cd ') + 2)), await loop(shop, shop.trees[62], workerCall('close', seen.b1))];
   seen.settings = [61, 62].map((task) => existsSync(join(shop.trees[task], '.claude/settings.local.json')));
   seen.afterClose = await loop(shop, shop.trees[61], workerCall('open', seen.a2));
 }

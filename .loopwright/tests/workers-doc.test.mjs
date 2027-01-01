@@ -94,7 +94,7 @@ describe('the page', () => {
   });
 
   it('says what a real session showed of the guard, as the PR of #67 states it, and no more', () => {
-    expect(page).toMatch(/Of 13 calls, the 8 that it should refuse were refused.*the 5 that it should allow passed/);
+    expect(page).toMatch(/of 13 calls the 8 that it should refuse were refused.*the 5 that it should allow passed/);
     expect(page).toMatch(/With a guard that cannot start, all 13 were blocked/);
   });
 });

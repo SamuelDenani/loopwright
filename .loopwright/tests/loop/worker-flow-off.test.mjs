@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { RFC, SLOW, eventsOf } from './ledger-support.mjs';
 import { sessions, startWave } from './worker-flow-follow.mjs';
-import { flowShop, handIn, loop, skillCall, workerCall } from './worker-flow-support.mjs';
+import { closeNote, flowShop, handIn, loop, skillCall, workerCall } from './worker-flow-support.mjs';
 
 let shop;
 const seen = {};
@@ -33,7 +33,7 @@ describe('Agentistics goes off in the middle of a wave (A3)', () => {
   it('records the answer that is in hand, and still says answered, whatever the list says', () => {
     expect(states(seen.status.out)[0]).toBe('d1 answered');
     expect(states(seen.waiting.out)[0]).toBe('d1 answered');
-    expect(seen.recorded.out).toBe('recorded return of d1: done');
+    expect(seen.recorded.out).toBe(`recorded return of d1: done\n${closeNote(shop, 61, 'd1')}`);
   });
 
   it('never takes the worker that it cannot see for a dead one: unknown, and not ended', () => {

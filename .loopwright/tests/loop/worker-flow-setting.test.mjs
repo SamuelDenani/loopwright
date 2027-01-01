@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { beforeAll, describe, it, expect } from 'vitest';
 import { RFC, SLOW } from './ledger-support.mjs';
 import { startWave } from './worker-flow-follow.mjs';
-import { flowShop, handIn, loop, skillCall, workerCall } from './worker-flow-support.mjs';
+import { closeNote, flowShop, handIn, loop, skillCall, workerCall } from './worker-flow-support.mjs';
 
 const seen = {};
 let shop;
@@ -27,7 +27,7 @@ describe('with the setting at subagent after a worker was opened', () => {
     expect(seen.status.code).toBe(0);
     expect(seen.status.out).toMatch(/^d1 answered/);
     expect(seen.waiting.out).toMatch(/^d1 answered/);
-    expect(seen.recorded.out).toBe('recorded return of d1: done');
+    expect(seen.recorded.out).toBe(`recorded return of d1: done\n${closeNote(shop, 61, 'd1')}`);
     expect(seen.closed.code).toBe(0);
   });
 

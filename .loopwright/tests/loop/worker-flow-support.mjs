@@ -1,6 +1,7 @@
 /** Shared by the flow tests of worker mode: an RFC of three tasks on the shop, the worktrees of its free tasks, a fake agentop, and the calls as the skills write them. */
-import { mkdirSync, realpathSync } from 'node:fs';
-import { join } from 'node:path';
+import { cpSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { join, resolve } from 'node:path';
 import { fakeAgentop } from '../support/fake-agentop.mjs';
 import { callsIn, read } from '../skills-support.mjs';
 import { onboarded } from './brief-support.mjs';
@@ -8,6 +9,7 @@ import { RFC, approve, ledger, reply, taskOf } from './ledger-support.mjs';
 import { briefOf } from './brief-support.mjs';
 import { callLoop, git, writeFiles } from './support.mjs';
 
+const LAYER = resolve(import.meta.dirname, '../..');
 const AGENT = '---\nname: agent\n---\nA specialist.\n';
 export const SKILL = '.claude/skills/execute-issue/SKILL.md';
 
@@ -22,7 +24,7 @@ export const PATHS = { 61: ['src/checkout/place.ts'], 62: ['src/catalog/list.ts'
 
 /** An onboarded repo with the three tasks registered and approved, the user file turned on, and a fake agentop that Agentistics "opened". */
 export async function flowShop() {
-  const root = await onboarded({ '.gitignore': '.home/\n.loopwright/node_modules/\n', '.claude/agents/coder.md': AGENT, '.claude/agents/reviewer.md': AGENT });
+  const root = await onboarded({ '.gitignore': '.home/\n.loopwright/node_modules/\n.loopwright/loop/\n.loopwright/tracker/\n.loopwright/scripts/\n', '.claude/agents/coder.md': AGENT, '.claude/agents/reviewer.md': AGENT });
   writeFiles(root, { '.home/.loopwright/config.yml': 'workers:\n  provider: agentistics\n' });
   await ledger(root, 'tasks', { base: 'main', tasks: TASKS });
   for (const { id } of TASKS) await approve(root, id);
@@ -36,7 +38,10 @@ export async function flowShop() {
 export function worktree(shop, id, slug) {
   const wt = realpathSync(shop.root).concat(`-${id}`);
   git(shop.root, 'worktree', 'add', '-q', wt, '-b', `task/${id}-${slug}`);
-  mkdirSync(join(wt, '.loopwright/node_modules'), { recursive: true });
+  // The CLI and its packages, so that a line printed for the leader can be run as a process, as it is printed.
+  mkdirSync(join(wt, '.loopwright'), { recursive: true });
+  for (const folder of ['loop', 'tracker', 'scripts']) cpSync(join(LAYER, folder), join(wt, '.loopwright', folder), { recursive: true });
+  symlinkSync(join(LAYER, 'node_modules'), join(wt, '.loopwright/node_modules'));
   shop.trees[id] = wt;
   return wt;
 }
@@ -64,3 +69,15 @@ export async function dispatchIn(shop, task, brief) {
 export const DONE = { outcome: 'done', evidence: [{ command: 'go test ./...', showed: 'ok' }], notChecked: 'The browser.', commits: ['abc1234'] };
 /** What a worker does at the end of its turn, in its worktree: `worker return <id> --input -`. */
 export const handIn = (shop, task, id) => loop(shop, shop.trees[task], ['worker', 'return', id, '--input', '-'], reply(DONE));
+
+/** What the leader copies: the command at the end of the line of `wait` (after its words), run whole by a shell, as printed. */
+export const runPrinted = (shop, line) => runCommand(shop, line.slice(line.indexOf(': cd ') + 2));
+
+/** A command line that the CLI printed for the leader, run whole by a shell, as printed. */
+export function runCommand(shop, command) {
+  const result = spawnSync('/bin/sh', ['-c', command], { env: { ...shop.env, HOME: shop.home }, encoding: 'utf8' });
+  return { code: result.status, out: (result.stdout + result.stderr).trimEnd(), command };
+}
+
+/** The note that `ledger return` adds for a dispatch that still has a session: the line to run is its last. */
+export const closeNote = (shop, task, id) => `NOTE return: ${id} still has a session: close it, which takes its settings file out and asks it to retire: cd ${shop.trees[task]} && node .loopwright/loop/cli.mjs worker close ${id} --rfc ${RFC}`;

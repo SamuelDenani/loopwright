@@ -63,7 +63,7 @@ describe('what the leader does with each line of `wait`', () => {
   });
 
   it('records the answer before it closes the worker, and opens a new dispatch after `end`', () => {
-    expect(part).toMatch(/`answered`: record it, .*in the task's worktree, and then `node \.loopwright\/loop\/cli\.mjs worker close <id> --rfc <RFC>`/);
+    expect(part).toMatch(/`answered`: record it with the command that its line ends with \(it goes to the task's worktree\), and then `node \.loopwright\/loop\/cli\.mjs worker close <id> --rfc <RFC>`/);
     expect(part).toMatch(/worker end <id> --rfc <RFC>`, then a new dispatch/);
   });
 });
@@ -71,7 +71,8 @@ describe('what the leader does with each line of `wait`', () => {
 describe('the flags that the skills name for `worker`', () => {
   it('are in the usage lines of `loop worker`', async () => {
     const known = new Set(Object.values(await usageOf()).flatMap(({ flags }) => [...flags.keys()]));
-    const named = [...new Set([...part.matchAll(/`(--[a-z]+)/g)].map(([, flag]) => flag.slice(2)))];
+    // `--reason` is a flag of `ledger dispatch`, which the calls of the skills check; only those of `worker` are looked for here.
+    const named = [...new Set([...part.matchAll(/`(--[a-z]+)/g)].map(([, flag]) => flag.slice(2)))].filter((flag) => flag !== 'reason');
     expect(named).toEqual(expect.arrayContaining(['workers', 'told', 'stopped']));
     expect(named.filter((flag) => !known.has(flag))).toEqual([]);
   });

@@ -6,6 +6,7 @@ import { beforeAll, describe, it, expect } from 'vitest';
 import { realpathSync } from 'node:fs';
 import { SLOW } from './ledger-support.mjs';
 import { follow, sessions } from './worker-flow-follow.mjs';
+import { closeNote } from './worker-flow-support.mjs';
 
 let flow;
 beforeAll(async () => { flow = await follow(); }, SLOW);
@@ -34,13 +35,16 @@ describe('the wave of an RFC with three tasks on workers (A2)', () => {
 
   it('waits while they work, and says answered for each after it hands its answer in through `worker return`', () => {
     expect(flow.seen.waiting.out.split('\n').map((line) => line.split(',')[0])).toEqual(['d1 working', 'd2 working']);
+    expect(flow.seen.waiting.out.split('\n')[1]).toMatch(/^d2 working, session fake-2: keep waiting: cd \S+ && node \.loopwright\/loop\/cli\.mjs worker wait --rfc 12$/);
     expect(flow.seen.returned.map(({ code }) => code)).toEqual([0, 0]);
     expect(flow.seen.answered.out.split('\n').map((line) => line.split(',')[0])).toEqual(['d1 answered', 'd2 answered']);
   });
 
   it('records each answer in its worktree, then closes it: the settings file is gone and the session retired', () => {
-    expect(flow.seen.recorded.map(({ out }) => out)).toEqual(['recorded return of d1: done', 'recorded return of d2: done']);
+    const { shop } = flow;
+    expect(flow.seen.recorded.map(({ out }) => out)).toEqual([`recorded return of d1: done\n${closeNote(shop, 61, 'd1')}`, `recorded return of d2: done\n${closeNote(shop, 62, 'd2')}`]);
     expect(flow.seen.closed.map(({ code }) => code)).toEqual([0, 0]);
+    expect(flow.seen.closed.map(({ out }) => out)).toEqual(['fake-1', 'fake-2'].map((id, at) => `d${at + 1} closed: session ${id} asked to retire, and the settings file is gone. The run folder stays until the worktree goes.`));
     expect(flow.seen.settings).toEqual([false, false]);
     expect(flow.shop.fake.calls().filter(({ args }) => args[1] === 'retire').map(({ args }) => args[2])).toEqual(['fake-1', 'fake-2']);
   });
@@ -55,7 +59,16 @@ describe('the wave of an RFC with three tasks on workers (A2)', () => {
 });
 
 describe('what the leader copies from the line of `wait`', () => {
-  it('works: the `ledger return` of an answered worker names its RFC, and records the return', () => {
-    expect(flow.seen.copied.out).toBe('recorded return of d1: done');
+  it('works as printed: the whole `cd <worktree> && ...` line of an answered worker names its worktree and its RFC, and records the return', () => {
+    const wt = flow.shop.trees[61];
+    const line = `d1 answered, session fake-1: verify it, then record it in its worktree: cd ${wt} && node .loopwright/loop/cli.mjs ledger return --dispatch d1 --input ${wt}/.loopwright/run/d1/answer.md --rfc 12`;
+    expect(flow.seen.answered.out.split('\n')[0]).toBe(line);
+    expect(flow.seen.copied.command).toBe(line.slice(line.indexOf(': cd ') + 2));
+    expect(flow.seen.copied).toMatchObject({ code: 0, out: `recorded return of d1: done\n${closeNote(flow.shop, 61, 'd1')}` });
+  });
+
+  it('and the last line of its note closes the worker, as printed', () => {
+    expect(flow.seen.closed[0]).toMatchObject({ code: 0 });
+    expect(flow.seen.closed[0].out).toBe('d1 closed: session fake-1 asked to retire, and the settings file is gone. The run folder stays until the worktree goes.');
   });
 });

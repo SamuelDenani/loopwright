@@ -217,7 +217,7 @@ of `worker check` says: `workers: subagent`, or the other.
     live is waited for, never made again; `--reason` is refused while it is live, and the line says to wait for it or to `worker end` it.
   - Wait, in any worktree: `node .loopwright/loop/cli.mjs worker wait --rfc <RFC>`, with a timeout of 10 minutes for the call,
     again at its own timeout, until a line is more than `working`. Do what that line says.
-  - `answered`: record it, with `--input` the file it names, in the task's worktree, and then `node .loopwright/loop/cli.mjs worker close <id> --rfc <RFC>`.
+  - `answered`: record it with the command that its line ends with (it goes to the task's worktree), and then `node .loopwright/loop/cli.mjs worker close <id> --rfc <RFC>`.
   - `needs-person`: tell the person which window, never answer for them, and `wait` again with `--told <id>`.
   - `silent`: `node .loopwright/loop/cli.mjs worker ask <id> --rfc <RFC>` prints the message to send to its session.
   - `ended` or `lost`: `node .loopwright/loop/cli.mjs worker end <id> --rfc <RFC>`, then a new dispatch: its uncommitted work is in the patch that the prompt names, not in `git diff`.
