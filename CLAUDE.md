@@ -93,3 +93,18 @@ and explain it in the PR description.
 The baseline is a ratchet, not a knob. Only regenerate it when the metrics
 genuinely improved, and say so explicitly in the PR description.
 <!-- loopwright:end -->
+
+<!-- loopwright:areas:start -->
+## Areas of this repo
+
+- `loopwright-loop-commands`: .loopwright/loop/commands/**. Builder: Inês, `.loopwright/personas/loopwright-loop-commands/builder.md`
+- `loopwright-loop-lib`: .loopwright/loop/lib/**. Builder: Lena, `.loopwright/personas/loopwright-loop-lib/builder.md`
+- `loopwright-scripts-adapters`: .loopwright/scripts/adapters/**. Builder: Mira, `.loopwright/personas/loopwright-scripts-adapters/builder.md`
+- `loopwright-scripts-lib`: .loopwright/scripts/lib/**. Builder: Elsa, `.loopwright/personas/loopwright-scripts-lib/builder.md`
+- `loopwright-tracker-adapters`: .loopwright/tracker/adapters/**. Builder: Sofia, `.loopwright/personas/loopwright-tracker-adapters/builder.md`
+- `loopwright-tracker-commands`: .loopwright/tracker/commands/**. Builder: Amara, `.loopwright/personas/loopwright-tracker-commands/builder.md`
+- `loopwright-tracker-lib`: .loopwright/tracker/lib/**. Builder: Leila, `.loopwright/personas/loopwright-tracker-lib/builder.md`
+- `rest`: everything that no other area covers. Builder: Freya, `.loopwright/personas/rest/builder.md`
+
+Before you work by hand in one of these areas, read the builder persona on its line and take it on, with its closing part for a session that works directly with a person. Nothing forces your session into a role, and the method and the rules of this file win over a persona. Work that the loop dispatches gets its persona from the loop, so do not paste one into a brief.
+<!-- loopwright:areas:end -->

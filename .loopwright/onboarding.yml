@@ -1,0 +1,106 @@
+phases:
+  survey: 2027-01-01
+  interview: 2027-01-01
+  map: 2027-01-01
+  check: 2027-01-01
+  personas: 2027-01-01
+answers:
+  areas:
+    areas:
+      - id: loopwright-loop-commands
+        paths:
+          - .loopwright/loop/commands/**
+      - id: loopwright-loop-lib
+        paths:
+          - .loopwright/loop/lib/**
+      - id: loopwright-scripts-adapters
+        paths:
+          - .loopwright/scripts/adapters/**
+      - id: loopwright-scripts-lib
+        paths:
+          - .loopwright/scripts/lib/**
+      - id: loopwright-tracker-adapters
+        paths:
+          - .loopwright/tracker/adapters/**
+      - id: loopwright-tracker-commands
+        paths:
+          - .loopwright/tracker/commands/**
+      - id: loopwright-tracker-lib
+        paths:
+          - .loopwright/tracker/lib/**
+    rest: true
+    accepted:
+      - .changeset/**
+      - .loopwright/loop/**
+      - .loopwright/scripts/**
+      - .loopwright/tracker/**
+      - eslint.config.js
+  product: "loopwright is a CI gate plus the loop that feeds it: it scores every PR against a committed baseline, asks whether the green was earned or bought, and posts the verdict as a comment an agent can act on without a human translating it. Vendored into any JS/TS repo. (README.md)"
+  never:
+    - Never merge a `Release v<version>` PR unless the owner has explicitly told you to do that release; it publishes on merge (CLAUDE.md, adjusted by the owner).
+    - "Never buy a green build: skipping or focusing a test, a test with no assertion or one that cannot fail, hiding code from coverage, silencing the type checker or the linter inline, swallowing an error (CLAUDE.md, Do not do these)."
+    - Never delete a failing test instead of fixing it, regenerate .loopwright/baseline.json to make a regression disappear, add an audit.ignore entry for an advisory that has a fix, push with --no-verify, or post a Quality gate status by hand (CLAUDE.md).
+  offLimits:
+    - path: package-lock.json
+      why: "Lockfile: only npm changes it."
+    - path: .loopwright/package-lock.json
+      why: "Lockfile: only npm changes it."
+    - path: .loopwright/baseline.json
+      why: "Measured state: regenerated only when the metrics genuinely improved, never to hide a regression (principles P3)."
+  replacing: []
+  names:
+    coordinator: Akira
+    areas:
+      loopwright-loop-commands:
+        builder: Inês
+        reviewer: Tomas
+      loopwright-loop-lib:
+        builder: Lena
+        reviewer: Kofi
+      loopwright-scripts-adapters:
+        builder: Mira
+        reviewer: Yusuf
+      loopwright-scripts-lib:
+        builder: Elsa
+        reviewer: Ravi
+      loopwright-tracker-adapters:
+        builder: Sofia
+        reviewer: Jonas
+      loopwright-tracker-commands:
+        builder: Amara
+        reviewer: Hugo
+      loopwright-tracker-lib:
+        builder: Leila
+        reviewer: Mateo
+      rest:
+        builder: Freya
+        reviewer: Kenji
+written:
+  loopwright-loop-commands/builder: 6c23c99a8e431910ea30d1fa1cf4b12e3b2d86882a1fba558ac2972cd131d0e9
+  loopwright-tracker-commands/reviewer: fe2b8278d5adf50178744657029b9fc4c7f1bd6a9367aeb7a9921b9346c3e7ff
+  loopwright-tracker-commands/builder: b895524f2aa7e0ee1cf31620be862c8e2f9a5af81c6b089fba2a66784c611ed2
+  loopwright-loop-lib/builder: 440cf2584b2e0c0fd2478fdd348cf554284e66c5fcb43b1c9c1134085edcd446
+  loopwright-tracker-adapters/builder: b2a84d4956a27b830f42903615846d604e935ae4c46c945d0b5b62fbdd58e823
+  loopwright-loop-commands/reviewer: 25f916dd5fb6f64e51df88088db311aa062721bdbbad482b3989a9ce8c6edd9c
+  loopwright-loop-lib/reviewer: fc41e0bce87e8b7e472f4b3047aaa370d9747d152171ee44927edb89a784f6a4
+  loopwright-scripts-adapters/builder: 516747bf5e3e60937ef730c758d4662176f52ad5972d522131b30ebb48277466
+  loopwright-scripts-adapters/reviewer: 4f864937061a024933ba3e3bdfe6a6ae6e05130bfd2cb3c7675596de9999a482
+  loopwright-scripts-lib/builder: 4ccd1c58057e0aeb38740313999958e7b5c105fe46195247495606a5521997f4
+  loopwright-scripts-lib/reviewer: 0648800f5566965cb41052c6c7fb5494a560cb874b1483ac97da0f67f964fa32
+  loopwright-tracker-adapters/reviewer: 4847d48ede5d13cd33e0f461273588d22573d1a932ffc4b97b2c5ad6d5316acc
+  loopwright-tracker-lib/builder: 789838991eb7ca500bb5ea5a461e772d870af9d8f73b499f730365131a4e079b
+  loopwright-tracker-lib/reviewer: f9790112f1da98084acd75e3d774e33378e56106ef5094d4e1e793b57852a549
+  rest/builder: 319bd1a58ff4a4a5db276554875a810b92fcdf4f3b3a562d84153a77db260c2e
+  rest/reviewer: d47b7b8b07b9338d9d72ff283df21d40a8a28001840014229d0ff4cf034e8dbb
+contradicts:
+  rest:
+    - "quality-gate.yml also runs two bash smoke tests that the given commands do not list: bash .loopwright/tests/installer.test.sh and bash .loopwright/tests/installer-no-gate.test.sh (quality-gate.yml:124, 128)."
+checked:
+  loopwright-loop-commands: 63db2a4c66d1
+  loopwright-loop-lib: 63db2a4c66d1
+  loopwright-scripts-adapters: 6192d21e6a02
+  loopwright-scripts-lib: 63db2a4c66d1
+  loopwright-tracker-adapters: 6192d21e6a02
+  loopwright-tracker-commands: e1f164ba959b
+  loopwright-tracker-lib: 6192d21e6a02
+  rest: 63db2a4c66d1

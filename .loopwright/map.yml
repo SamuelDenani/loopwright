@@ -1,0 +1,492 @@
+version: 1
+product: "loopwright is a CI gate plus the loop that feeds it: it scores every PR against a committed baseline, asks whether the green was earned or bought, and posts the verdict as a comment an agent can act on without a human translating it. Vendored into any JS/TS repo. (README.md)"
+coordinator: "Akira"
+never:
+  - Never merge a `Release v<version>` PR unless the owner has explicitly told you to do that release; it publishes on merge (CLAUDE.md, adjusted by the owner).
+  - "Never buy a green build: skipping or focusing a test, a test with no assertion or one that cannot fail, hiding code from coverage, silencing the type checker or the linter inline, swallowing an error (CLAUDE.md, Do not do these)."
+  - Never delete a failing test instead of fixing it, regenerate .loopwright/baseline.json to make a regression disappear, add an audit.ignore entry for an advisory that has a fix, push with --no-verify, or post a Quality gate status by hand (CLAUDE.md).
+offLimits:
+  - path: package-lock.json
+    why: "Lockfile: only npm changes it."
+  - path: .loopwright/package-lock.json
+    why: "Lockfile: only npm changes it."
+  - path: .loopwright/baseline.json
+    why: "Measured state: regenerated only when the metrics genuinely improved, never to hide a regression (principles P3)."
+replacing: []
+shared:
+  - package-lock.json
+commands: {}
+shortcuts: null
+areas:
+  - id: loopwright-loop-commands
+    paths:
+      - .loopwright/loop/commands/**
+    names:
+      builder: Inês
+      reviewer: Tomas
+    does: "The commands of the loop CLI (`node .loopwright/loop/cli.mjs <command>`): small facts and records for whoever directs the work (ledger, status, next, paths, ready, pr-body, brief, answer, audit, survey, onboard, worker, commands, shortcuts). Each file is one command; they measure nothing and move no verdict."
+    stack:
+      - JavaScript (ES modules, Node)
+    entry:
+      - .loopwright/loop/commands/onboard.mjs
+      - .loopwright/loop/commands/ledger.mjs
+      - .loopwright/loop/commands/worker.mjs
+      - .loopwright/loop/commands/brief.mjs
+    rules:
+      - rule: A command file must export `summary` and `run(argv, ctx)` returning `{ code, out }` with an integer code and string out. Otherwise the CLI reports it as could not run (exit 2), and the command list shows it as 'does not load'.
+        evidence: .loopwright/loop/cli.mjs:64
+        saw: if (!Number.isInteger(result?.code) || typeof result.out !== 'string') throw new Error('it returned no { code, out }');
+      - rule: The file name is the only registration of a command, and a command is looked up in the directory listing so a path is never taken for a command.
+        evidence: .loopwright/loop/cli.mjs:60
+        saw: 'if (!names.includes(name)) return { code: 2, out: `loop: no command "${name}".\n\n${await commandList(dir, names)}` };'
+      - rule: "`loop brief --out` must not write inside .loopwright/ and must not overwrite an existing file. The prompt goes to a file that is not there yet."
+        evidence: .loopwright/loop/commands/brief.mjs:44
+        saw: "if (inside.startsWith('.loopwright/')) return { error: `${out} is inside .loopwright/, which is not the place for a prompt` };"
+      - rule: "`loop onboard` subcommands are files of lib/onboard/, picked by name. An unknown name exits 2 with the list."
+        evidence: .loopwright/loop/commands/onboard.mjs:30
+        saw: 'if (!names.includes(name)) return { code: 2, out: `loop onboard: no subcommand "${name}".\n\n${await usageText(names)}` };'
+      - rule: "Exit codes follow the gate: 0 fine, 1 refused, 2 could not run. Commands reach the outside only through ctx (root, env, exec, stdin, now)."
+        evidence: .loopwright/loop/cli.mjs:16
+        saw: "* Exit codes are the gate's: 0 fine, 1 refused, 2 could not run."
+    relations:
+      - to: loopwright-loop-lib
+        type: imports
+        detail: "Every command builds on loop/lib: ledger, refusal, onboard-io, gate, map, worker usage, survey and others."
+        evidence: .loopwright/loop/commands/ledger.mjs:2
+        saw: import { splitInput, takeFlag, usage } from '../lib/onboard-io.mjs';
+      - to: loopwright-scripts-lib
+        type: imports
+        detail: "`shortcuts` reads the SHORTCUTS list of the gate's own lib."
+        evidence: .loopwright/loop/commands/shortcuts.mjs:2
+        saw: import { SHORTCUTS } from '../../scripts/lib/shortcuts.mjs';
+      - to: rest
+        type: imports
+        detail: "`commands` uses resolveCollector from scripts/run-report.mjs to show how the gate runs each collector."
+        evidence: .loopwright/loop/commands/commands.mjs:2
+        saw: import { resolveCollector } from '../../scripts/run-report.mjs';
+      - to: rest
+        type: published-by
+        detail: loop/cli.mjs loads and runs each file of commands/ by name.
+        evidence: .loopwright/loop/cli.mjs:62
+        saw: const command = await load(dir, name);
+    test:
+      run: cd .loopwright && npx vitest run
+      needs: npm ci --prefix .loopwright
+  - id: loopwright-loop-lib
+    paths:
+      - .loopwright/loop/lib/**
+    names:
+      builder: Lena
+      reviewer: Kofi
+    does: "Shared library of the `loop` CLI: the onboarding survey/interview/area mapping and persona checks, the per-RFC ledger, the audit of merged work, and the worker machinery (open/close/end, PreToolUse guard). Commands in loop/commands call into it."
+    stack:
+      - JavaScript
+      - Node.js (ESM .mjs)
+    entry:
+      - .loopwright/loop/lib/survey.mjs
+      - .loopwright/loop/lib/answers.mjs
+      - .loopwright/loop/lib/worker/guard.mjs
+    rules:
+      - rule: "A worker's PreToolUse hook must fail closed: if the guard cannot run or its input cannot be read, the call is blocked (exit 2 or a deny JSON), never allowed."
+        evidence: .loopwright/loop/lib/worker/guard.mjs:14
+        saw: export const HOOK_COMMAND = `node "$CLAUDE_PROJECT_DIR/.loopwright/loop/cli.mjs" worker guard || { echo '${COULD_NOT_RUN}' >&2; exit 2; }`;
+      - rule: A worker guard pass prints nothing and never answers `allow`, so the person's own prompt is not skipped.
+        evidence: .loopwright/loop/lib/worker/guard.mjs:3
+        saw: "* wants: a pass is exit 0 and nothing on stdout (never `allow`, which would skip the prompt of the person), a refusal is"
+      - rule: "Refusals from loop commands have one `REFUSED <rule>: <what>` line per problem, all at once, with exit code 1."
+        evidence: .loopwright/loop/lib/refusal.mjs:4
+        saw: "out: problems.map(({ rule, what }) => `REFUSED ${rule}: ${what}`).join('\\n'),"
+      - rule: An RFC ledger lives outside the repo at <home>/.loopwright/ledgers/<owner>/<repo>/rfc-<N>.jsonl, so every worktree of a repo reaches the same file.
+        evidence: .loopwright/loop/lib/ledger/where.mjs:42
+        saw: export const ledgerFile = (home, key, rfc) => join(ledgerDir(home, key), `rfc-${rfc}.jsonl`);
+      - rule: Area mapping only proposes folder areas when the folder has at least 5 files and the repo at least 40.
+        evidence: .loopwright/loop/lib/areas.mjs:10
+        saw: export const MIN_FOLDER = 5;
+    relations:
+      - to: loopwright-scripts-lib
+        type: imports
+        detail: answers.mjs takes SHORTCUTS, the list of forbidden acts, from scripts/lib.
+        evidence: .loopwright/loop/lib/answers.mjs:6
+        saw: import { SHORTCUTS } from '../../scripts/lib/shortcuts.mjs';
+      - to: rest
+        type: imports
+        detail: survey.mjs uses resolveCollector from scripts/run-report.mjs (a top-level script).
+        evidence: .loopwright/loop/lib/survey.mjs:6
+        saw: import { resolveCollector } from '../../scripts/run-report.mjs';
+      - to: loopwright-loop-commands
+        type: imports
+        detail: dispatch-prompt.mjs calls the commands and shortcuts commands to put them in the worker prompt.
+        evidence: .loopwright/loop/lib/dispatch-prompt.mjs:14
+        saw: import { run as commands } from '../commands/commands.mjs';
+      - to: loopwright-tracker-lib
+        type: imports
+        detail: ledger and worker code use tracker safe, settings and agentistics-version helpers.
+        evidence: .loopwright/loop/lib/worker/check.mjs:3
+        saw: import { RANGE, versionProblem } from '../../../tracker/lib/agentistics-version.mjs';
+    test:
+      run: cd .loopwright && npx vitest run
+      needs: npm ci --prefix .loopwright
+  - id: loopwright-scripts-adapters
+    paths:
+      - .loopwright/scripts/adapters/**
+    names:
+      builder: Mira
+      reviewer: Yusuf
+    does: One adapter per tool (tsc, eslint, biome, vitest, jest, bun, npm-audit, jscpd). Each runs its tool and writes a normalized report into the reports dir. index.mjs registers them by name for run-report.mjs.
+    stack:
+      - JavaScript
+      - Node.js ESM
+    entry:
+      - .loopwright/scripts/adapters/index.mjs
+    rules:
+      - rule: Adapters must import runShell, writeReport and REPORT_FILES from scripts/lib/shell.mjs, not from run-report.mjs, to avoid a circular import through adapters/index.mjs.
+        evidence: .loopwright/scripts/lib/shell.mjs:6
+        saw: "* ADAPTERS from adapters/index.mjs, which imports every adapter file. If the"
+      - rule: Each adapter is keyed by its `name` in ADAPTERS and serves one collector slot (`collector`). It must be added to the registry array to be usable.
+        evidence: .loopwright/scripts/adapters/index.mjs:18
+        saw: "[tsc, eslint, biome, vitest, jest, bun, npmAudit, jscpd].map((adapter) => [adapter.name, adapter]),"
+      - rule: The vitest adapter's summarizeTestResults is shared by the jest adapter, so its summary shape must stay compatible with both.
+        evidence: .loopwright/scripts/adapters/jest.mjs:12
+        saw: import { summarizeTestResults } from './vitest.mjs';
+      - rule: Failure file paths are relativized to the host repo root so gate evidence is repo-relative.
+        evidence: .loopwright/scripts/adapters/vitest.mjs:36
+        saw: function relativizeName(name, root) {
+    relations:
+      - to: loopwright-scripts-lib
+        type: imports
+        detail: runShell, writeReport and REPORT_FILES from lib/shell.mjs. jscpd also imports LOOPWRIGHT_DIR from lib/paths.mjs.
+        evidence: .loopwright/scripts/adapters/vitest.mjs:10
+        saw: import { runShell, writeReport } from '../lib/shell.mjs';
+      - to: loopwright-scripts-lib
+        type: imports
+        detail: LOOPWRIGHT_DIR from lib/paths.mjs
+        evidence: .loopwright/scripts/adapters/jscpd.mjs:13
+        saw: import { LOOPWRIGHT_DIR } from '../lib/paths.mjs';
+      - to: rest
+        type: published-by
+        detail: run-report.mjs imports ADAPTERS and looks up an adapter by name.
+        evidence: .loopwright/scripts/run-report.mjs:20
+        saw: import { ADAPTERS } from './adapters/index.mjs';
+    test:
+      run: cd .loopwright && npx vitest run
+      needs: ""
+  - id: loopwright-scripts-lib
+    paths:
+      - .loopwright/scripts/lib/**
+    names:
+      builder: Elsa
+      reviewer: Ravi
+    does: "Shared engine library of the quality gate: engine paths, shell/report-file primitives, metric collection from reports, static source analysis, ratchet/shape evaluation into a verdict, markdown/console rendering, and the catalogue of the seven ways to buy a green build."
+    stack:
+      - JavaScript (ESM .mjs)
+      - Node.js
+      - TypeScript compiler API (typescript)
+    entry:
+      - .loopwright/scripts/lib/collect-metrics.mjs
+      - .loopwright/scripts/lib/evaluate.mjs
+      - .loopwright/scripts/lib/report.mjs
+      - .loopwright/scripts/lib/paths.mjs
+    rules:
+      - rule: Engine paths derive only from paths.mjs's own location (vendored at <host>/.loopwright/); nothing else may hardcode them.
+        evidence: .loopwright/scripts/lib/paths.mjs:7
+        saw: export const SCRIPTS_DIR = resolve(import.meta.dirname, '..');
+      - rule: shell.mjs must not depend on adapters/index.mjs or run-report.mjs, or adapters would form a circular import and crash depending on load order.
+        evidence: .loopwright/scripts/lib/shell.mjs:17
+        saw: import { HOST_ROOT } from './paths.mjs';
+      - rule: Adapter commands resolve bare binaries through node_modules/.bin on PATH, never npx, so a missing tool fails as 'command not found' instead of downloading an unrelated package.
+        evidence: .loopwright/scripts/lib/shell.mjs:44
+        saw: const dirs = [resolve(cwd, 'node_modules/.bin'), resolve(HOST_ROOT, 'node_modules/.bin')];
+      - rule: "A collector that ran at baseline time and is now unconfigured is a blocking violation: disabling a tool is not a way to pass the gate."
+        evidence: .loopwright/scripts/lib/evaluate.mjs:150
+        saw: export function collectorRegressions(baselineCollectors, unconfigured) {
+      - rule: A failing test always blocks, even if config dropped the tests.* policies.
+        evidence: .loopwright/scripts/lib/evaluate.mjs:180
+        saw: export function failingTestsViolation(metrics, metricResults) {
+      - rule: Hard limits (hardMin/hardMax) are checked before the baseline ratchet; a failed collector blocks and an unconfigured one only warns, both before any hard-limit check.
+        evidence: .loopwright/scripts/lib/evaluate.mjs:104
+        saw: if (context.unconfiguredMetricIds.has(id)) {
+      - rule: Shape-limit violations in new code block with no grandfathering; pre-existing debt only warns unless it got worse than baseline.
+        evidence: .loopwright/scripts/lib/evaluate.mjs:211
+        saw: function classifyViolation(value, limit, baselineValue) {
+      - rule: An audit.ignore entry suppresses only while it has a valid, unexpired `expires` date.
+        evidence: .loopwright/scripts/lib/collect-metrics.mjs:242
+        saw: const expiry = Date.parse(rule.expires ?? '');
+      - rule: A collector whose report is missing or {ok:false} is recorded as failed (blocks); only configured:false counts as unconfigured (warns).
+        evidence: .loopwright/scripts/lib/collect-metrics.mjs:121
+        saw: const report = readJson(baseDir, relativePath);
+      - rule: Coverage is only collected when tests ran and none failed; it rides on the tests collector's status.
+        evidence: .loopwright/scripts/lib/collect-metrics.mjs:358
+        saw: if (testsOk && !describeFailingTests(ctx.metrics)) collectCoverage(ctx);
+      - rule: sources.ignore and sources.shapeIgnore matchers are deliberately separate so shapeIgnore files stay in the integrity scan.
+        evidence: .loopwright/scripts/lib/collect-metrics.mjs:68
+        saw: function shapeExemption(sources) {
+      - rule: shortcuts.mjs spells suppressions in split strings so the analyzer does not count its own source as suppressions; measured entries must be detected by analyze-source.mjs (tests feed them to the analyzer).
+        evidence: .loopwright/scripts/lib/shortcuts.mjs:13
+        saw: const [coverage, tsPrefix, eslint, biome] = ['ignore next', '@ts', 'eslint', 'biome'];
+    relations:
+      - to: loopwright-scripts-adapters
+        type: exposed-by
+        detail: Adapters import runShell, writeReport and REPORT_FILES from lib/shell.mjs.
+        evidence: .loopwright/scripts/adapters/eslint.mjs:9
+        saw: import { runShell, writeReport, REPORT_FILES } from '../lib/shell.mjs';
+      - to: loopwright-loop-commands
+        type: exposed-by
+        detail: The loop shortcuts command reads SHORTCUTS to print the forbidden acts.
+        evidence: .loopwright/loop/commands/shortcuts.mjs:2
+        saw: import { SHORTCUTS } from '../../scripts/lib/shortcuts.mjs';
+      - to: loopwright-loop-lib
+        type: exposed-by
+        detail: loop answers.mjs imports SHORTCUTS.
+        evidence: .loopwright/loop/lib/answers.mjs:6
+        saw: import { SHORTCUTS } from '../../scripts/lib/shortcuts.mjs';
+      - to: loopwright-tracker-lib
+        type: exposed-by
+        detail: tracker context.mjs imports HOST_ROOT from paths.mjs.
+        evidence: .loopwright/tracker/lib/context.mjs:3
+        saw: import { HOST_ROOT } from '../../scripts/lib/paths.mjs';
+      - to: rest
+        type: exposed-by
+        detail: loop/cli.mjs imports isMain and HOST_ROOT from this lib.
+        evidence: .loopwright/loop/cli.mjs:24
+        saw: import { isMain } from '../scripts/lib/is-main.mjs';
+    test:
+      run: cd .loopwright && npx vitest run
+      needs: npm ci --prefix .loopwright
+  - id: loopwright-tracker-adapters
+    paths:
+      - .loopwright/tracker/adapters/**
+    names:
+      builder: Sofia
+      reviewer: Jonas
+    does: "Two tracker backends behind one adapter interface: GitHub issues (github*.mjs) and the Agentask board (agentask*.mjs). They carry out the tracker verbs (show, write, addTask, comment, start/renew/release, finish, reconcile) for RFCs and tasks."
+    stack:
+      - JavaScript
+      - Node.js ESM
+    entry:
+      - .loopwright/tracker/adapters/github.mjs
+      - .loopwright/tracker/adapters/agentask.mjs
+    rules:
+      - rule: On GitHub, the task's finish refuses unless its PR is merged, so a task is never closed ahead of the merge.
+        evidence: .loopwright/tracker/adapters/github.mjs:45
+        saw: "if (!pull.merged) throw new TrackerError(`PR #${pr} is not merged (${pull.url}). Merge it first, then run finish again.`, 1);"
+      - rule: The GitHub adapter checks every blocker before it creates a task, so a wrong blocker fails before anything is created. If a link fails after creation, the error says not to create the task again.
+        evidence: .loopwright/tracker/adapters/github.mjs:22
+        saw: async function addTask(gh, ref, { title, body, blockedBy, labels }) {
+      - rule: A GitHub comment is edited with --replace only if it belongs to the named issue, so another issue's comment is never overwritten.
+        evidence: .loopwright/tracker/adapters/github.mjs:58
+        saw: "if (owner !== ref) throw new TrackerError(`Comment ${id} belongs to issue #${owner}, not to #${ref}, so it was not edited. Check the id: it is the first line printed when the comment was posted.`, 1);"
+      - rule: The first body of an RFC is kept as a comment before write overwrites it.
+        evidence: .loopwright/tracker/adapters/github.mjs:16
+        saw: "if (!kept) await gh.send('POST', `issues/${issue.number}/comments`, { body: `${ORIGINAL}\\n\\n${issue.body ?? ''}` });"
+      - rule: The Agentask finish refuses if the PR's Loopwright-Task trailer names a different task, so the wrong task is never closed and nothing is written to the board.
+        evidence: .loopwright/tracker/adapters/agentask-finish.mjs:50
+        saw: "throw new TrackerError(`PR #${pr} carries the trailer for ${carried.map(shown).join(', ')}, and none of them is ${landing ? `${card} or ${landingRef}` : piece}. Finishing it would close the wrong task, so nothing was written to the board. Check --pr: it may be the number of another PR. If it is the right one, add the line \\`Loopwright-Task: agentask:${landing ? card : piece}\\` to the body of the PR.`, 1);"
+      - rule: A task a person abandoned on the board is never closed from here.
+        evidence: .loopwright/tracker/adapters/agentask-finish.mjs:61
+        saw: "if (status === 'abandoned') throw new TrackerError(`${piece} is abandoned: a person abandoned it on the board, so it is not closed from here. Reopen it there first, then run finish again. ${MERGE_STANDS}`, 1);"
+      - rule: The Agentask adapter needs a board that has the statuses todo, in_progress, in_review, blocked and done, and a supported Agentistics version.
+        evidence: .loopwright/tracker/adapters/agentask.mjs:15
+        saw: const NEEDED = ['todo', 'in_progress', 'in_review', 'blocked', 'done'];
+      - rule: The comment, pr, block and finish changes are queued when the board is down. Each is resolved against GitHub and the checkout first, then applied to the board alone.
+        evidence: .loopwright/tracker/adapters/agentask.mjs:47
+        saw: "const QUEUED = { comment: [resolveComment, comment], pr: [resolvePr, pr], block: [resolveBlock, block], finish: [resolveFinish, finish] };"
+    relations:
+      - to: loopwright-tracker-lib
+        type: imports
+        detail: The adapters import board, errors, queue, refusals, rfc-folder, settings, gh, pulls, reconcile, trailers and other helpers from ../lib.
+        evidence: .loopwright/tracker/adapters/agentask.mjs:1
+        saw: import { BoardRefusal, checkVersion, createBoard } from '../lib/board.mjs';
+      - to: loopwright-tracker-lib
+        type: published-by
+        detail: lib/adapter.mjs imports githubAdapter and agentaskAdapter and selects one as the tracker.
+        evidence: .loopwright/tracker/lib/adapter.mjs:1
+        saw: import { githubAdapter } from '../adapters/github.mjs';
+    test:
+      run: cd .loopwright && npx vitest run
+      needs: ""
+  - id: loopwright-tracker-commands
+    paths:
+      - .loopwright/tracker/commands/**
+    names:
+      builder: Amara
+      reviewer: Hugo
+    does: The `tracker <command>` subcommands (start, finish, show, comment, pr, reconcile, release, renew, which, create-rfc, add-task, etc.). Each is a thin file that parses arguments and hands the work to a tracker adapter (github or agentask).
+    stack:
+      - JavaScript
+      - Node.js ESM
+      - Vitest
+    entry:
+      - .loopwright/tracker/commands/start.mjs
+      - .loopwright/tracker/commands/finish.mjs
+      - .loopwright/tracker/commands/which.mjs
+      - .loopwright/tracker/commands/reconcile.mjs
+    rules:
+      - rule: Every command file must export `summary` and `run(argv, ctx)`. cli.mjs lists and loads commands by scanning commands/*.mjs, and it reads `summary` for the usage listing.
+        evidence: .loopwright/tracker/cli.mjs:1
+        saw: "// tracker <command>: where RFCs and tasks live. A command is commands/<name>.mjs exporting `summary` and `run(argv, ctx)`."
+      - rule: A command only parses, picks the adapter and prints. It is built with defineCommand, and `which` is the one hand-written exception. Command files hold no tracker logic.
+        evidence: .loopwright/tracker/lib/command.mjs:45
+        saw: // A command only parses, picks the adapter and prints. `check(values, tracker)` returns a problem text, or nothing.
+      - rule: "A command that changes the board sets `writes: true`, so it goes through runOnBoard. The queue is replayed first, and `queued: true` makes it wait in the queue when the board is down. `reconcile` deliberately does not set `writes`: it asks GitHub first and replays the queue itself."
+        evidence: .loopwright/tracker/commands/reconcile.mjs:3
+        saw: "// Not a command that `writes`: it asks GitHub first, so a GitHub that is down changes nothing, and replays the queue itself."
+      - rule: "`finish` requires `--pr` to be a PR number, and a bad value is refused with exit 2 and the usage line."
+        evidence: .loopwright/tracker/commands/finish.mjs:7
+        saw: "check: ({ pr }) => (number(pr) ? undefined : `--pr must be a PR number, not ${JSON.stringify(pr)}`),"
+      - rule: The command name from argv selects the file to load, so it must match /^[a-z][a-z-]*$/ and the file must exist. It can never be a path.
+        evidence: .loopwright/tracker/cli.mjs:22
+        saw: if (!/^[a-z][a-z-]*$/.test(name) || !existsSync(join(commandsDir, `${name}.mjs`))) {
+    relations:
+      - to: loopwright-tracker-lib
+        type: imports
+        detail: Every command imports defineCommand from lib/command.mjs, and some also import refs.mjs. `which` imports errors, agentistics and settings.
+        evidence: .loopwright/tracker/commands/finish.mjs:1
+        saw: import { defineCommand } from '../lib/command.mjs';
+      - to: loopwright-tracker-lib
+        type: imports
+        detail: "`which` reads settings and agentistics directly."
+        evidence: .loopwright/tracker/commands/which.mjs:5
+        saw: import { findAgentistics } from '../lib/agentistics.mjs';
+      - to: loopwright-tracker-adapters
+        type: consumes
+        detail: defineCommand calls adapterFor(tracker, ctx) and then the adapter's methods, for example adapter.finish and adapter.start. adapter.mjs is in tracker/lib, and the adapters are in tracker/adapters.
+        evidence: .loopwright/tracker/lib/command.mjs:65
+        saw: const adapter = adapterFor(target.tracker, ctx);
+      - to: rest
+        type: exposed-by
+        detail: tracker/cli.mjs dynamically loads commands/<name>.mjs and calls run.
+        evidence: .loopwright/tracker/cli.mjs:25
+        saw: return await (await load(commandsDir, name)).run(rest, ctx);
+    test:
+      run: cd .loopwright && npx vitest run tests/tracker
+      needs: ""
+  - id: loopwright-tracker-lib
+    paths:
+      - .loopwright/tracker/lib/**
+    names:
+      builder: Leila
+      reviewer: Mateo
+    does: "Shared library of the `tracker` CLI: command definition and arg parsing, adapter selection (github or agentask), settings, gh API client, board (agentask) client with lease/version checks, an offline queue of changes for a down board, and refusal explanations."
+    stack:
+      - JavaScript (ESM .mjs)
+      - Node.js
+      - yaml
+    entry:
+      - .loopwright/tracker/lib/command.mjs
+      - .loopwright/tracker/lib/adapter.mjs
+      - .loopwright/tracker/lib/context.mjs
+    rules:
+      - rule: A command only parses, picks the adapter and prints. Every parse failure is a TrackerError with the usage line (exit 2), and a body file that is unreadable or empty is refused.
+        evidence: .loopwright/tracker/lib/command.mjs:45
+        saw: // A command only parses, picks the adapter and prints. `check(values, tracker)` returns a problem text, or nothing.
+      - rule: Writes on the agentask tracker go through runOnBoard, which replays the queue first. Other trackers call act directly.
+        evidence: .loopwright/tracker/lib/command.mjs:66
+        saw: "const result = await (writes && target.tracker === 'agentask' ? runOnBoard({ adapter, name, queued, input, act }) : act(adapter, input));"
+      - rule: Everything a command touches in the world (root, home, env, clock, exec, fetch) comes through the context, so tests hand in their own. exec never uses a shell and kills on timeout with SIGKILL.
+        evidence: .loopwright/tracker/lib/context.mjs:12
+        saw: // Everything a command touches in the world comes through here, so tests hand in their own.
+      - rule: A file made by createWhole appears whole or not at all and never overwrites an existing one (temp file plus hard link). It returns false when the file exists. Locks and the machine id depend on this.
+        evidence: .loopwright/tracker/lib/whole-file.mjs:8
+        saw: export function createWhole(path, text) {
+      - rule: The queue file is read strictly. A line that is not a valid entry stops everything, with nothing replayed or dropped and no guessing. Only the commands comment, pr, block and finish can be queued.
+        evidence: .loopwright/tracker/lib/queue.mjs:31
+        saw: throw new TrackerError(`${file} line ${index + 1} is not a queued change, so nothing was replayed and nothing was dropped. Fix or delete that line by hand, then run the command again.`, 2);
+      - rule: Queue appends and replays happen under a lock, so two processes never write at once and a crash replays at most one entry again.
+        evidence: .loopwright/tracker/lib/queue.mjs:1
+        saw: "// Changes that wait for a board that is down: one JSON object per line in ~/.loopwright/tracker/queue/<owner>--<repo>.jsonl,"
+      - rule: "Text from outside is shown as data: one line, printable ASCII, cut short."
+        evidence: .loopwright/tracker/lib/safe.mjs:2
+        saw: export function safe(value, length = 40) {
+      - rule: Every gh failure becomes a TrackerError with an exit code (1 refusal, 3 could not ask), and an empty or odd answer becomes exit 3, so no caller meets a TypeError.
+        evidence: .loopwright/tracker/lib/gh.mjs:34
+        saw: // The one place that turns an empty or odd answer into exit 3, so no caller meets a TypeError.
+      - rule: A merged PR whose board update is refused stays merged. The refusal is exit 1 and says so (MERGE_STANDS), and nothing is forced.
+        evidence: .loopwright/tracker/lib/refusals.mjs:17
+        saw: "export const MERGE_STANDS = 'The merge stands: the PR stays merged, only the board was not updated, and nothing was forced.';"
+    relations:
+      - to: loopwright-tracker-adapters
+        type: imports
+        detail: adapterFor maps 'github' and 'agentask' to the adapters in tracker/adapters.
+        evidence: .loopwright/tracker/lib/adapter.mjs:1
+        saw: import { githubAdapter } from '../adapters/github.mjs';
+      - to: loopwright-scripts-lib
+        type: imports
+        detail: context.mjs takes HOST_ROOT from scripts/lib/paths.mjs for the real context root.
+        evidence: .loopwright/tracker/lib/context.mjs:3
+        saw: import { HOST_ROOT } from '../../scripts/lib/paths.mjs';
+    test:
+      run: cd .loopwright && npx vitest run
+      needs: ""
+  - id: rest
+    paths: []
+    names:
+      builder: Freya
+      reviewer: Kenji
+    does: "Glue around the engine: the CI workflows, git hooks, release tooling (.changeset), the top-level gate scripts (quality-gate, run-report, local-gate, sticky-comment, wire-hooks), the loop and tracker CLI dispatchers, agent/skill definitions, docs, installers, and the vitest suite that tests all areas."
+    stack:
+      - JavaScript (Node ESM .mjs)
+      - Vitest
+      - GitHub Actions
+      - Bash
+      - Changesets
+    entry:
+      - .loopwright/scripts/quality-gate.mjs
+      - .loopwright/scripts/run-report.mjs
+      - .loopwright/scripts/local-gate.mjs
+      - .loopwright/loop/cli.mjs
+      - .loopwright/tracker/cli.mjs
+      - .githooks/pre-push
+      - .github/workflows/quality-gate.yml
+    rules:
+      - rule: quality-gate.mjs is the only step that fails the build, and it exits 0 pass, 1 blocked, 2 could not run; the workflow's Enforce verdict step fails the job on a block.
+        evidence: .loopwright/scripts/quality-gate.mjs:13
+        saw: "* Exit codes: 0 = pass (warnings allowed), 1 = blocked, 2 = could not run."
+      - rule: The CI job may only carry the name `Quality gate` when it actually runs, because branch protection requires that name and GitHub counts a skipped job as passing.
+        evidence: .github/workflows/quality-gate.yml:31
+        saw: "# GitHub counts a skipped job as a passing required check. Branch"
+      - rule: The pre-push hook stays a no-op unless config.json declares `verdict`, so an older repo is not made to fail its pushes.
+        evidence: .githooks/pre-push:9
+        saw: grep -q '"verdict":' .loopwright/config.json 2>/dev/null || exit 0
+      - rule: A loop command is a file in commands/ named after the command. It exports `summary` and `run(argv, ctx)`, returns {code, out}, and reaches the outside only through ctx. The file name is the only registration.
+        evidence: .loopwright/loop/cli.mjs:5
+        saw: "*"
+      - rule: Merging a release PR is what publishes. release.yml publishes only when the push adds a version to CHANGELOG.md, so the merge is the owner's act.
+        evidence: .github/workflows/release.yml:3
+        saw: "# Publishes what a merged release PR wrote. That merge is the human act P8 asks"
+      - rule: Vitest only picks up tests/**/*.test.mjs under .loopwright and writes its JSON results to reports/test-results.json.
+        evidence: .loopwright/vitest.config.mjs:7
+        saw: "include: ['tests/**/*.test.mjs'],"
+    relations:
+      - to: loopwright-scripts-lib
+        type: imports
+        detail: quality-gate.mjs uses collect-metrics, evaluate, report and paths from scripts/lib.
+        evidence: .loopwright/scripts/quality-gate.mjs:18
+        saw: import { collectMetrics, COLLECTOR_METRICS } from './lib/collect-metrics.mjs';
+      - to: loopwright-scripts-lib
+        type: imports
+        detail: run-report.mjs uses shell.mjs and paths from scripts/lib.
+        evidence: .loopwright/scripts/run-report.mjs:21
+        saw: import { runShell, writeReport, REPORT_FILES } from './lib/shell.mjs';
+      - to: loopwright-scripts-lib
+        type: imports
+        detail: loop/cli.mjs imports is-main and paths from scripts/lib.
+        evidence: .loopwright/loop/cli.mjs:24
+        saw: import { isMain } from '../scripts/lib/is-main.mjs';
+      - to: loopwright-tracker-lib
+        type: imports
+        detail: loop/cli.mjs takes its exec helper from tracker/lib/context.mjs.
+        evidence: .loopwright/loop/cli.mjs:26
+        saw: import { exec } from '../tracker/lib/context.mjs';
+      - to: loopwright-tracker-lib
+        type: imports
+        detail: tracker/cli.mjs imports TrackerError and realContext from tracker/lib.
+        evidence: .loopwright/tracker/cli.mjs:5
+        saw: import { TrackerError } from './lib/errors.mjs';
+      - to: loopwright-loop-commands
+        type: imports
+        detail: loop/cli.mjs dynamically loads commands/<name>.mjs.
+        evidence: .loopwright/loop/cli.mjs:40
+        saw: const load = (dir, name) => import(pathToFileURL(join(dir, `${name}${EXTENSION}`)).href);
+    test:
+      run: cd .loopwright && npx vitest run
+      needs: npm ci --prefix .loopwright
