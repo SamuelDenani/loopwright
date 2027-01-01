@@ -2,7 +2,8 @@
 import { BoardRefusal, checkVersion, safe } from '../lib/board.mjs';
 import { TrackerError } from '../lib/errors.mjs';
 import { repoName } from '../lib/repo.mjs';
-import { findByCard, findByPiece, missing, writeRfc } from '../lib/rfc-folder.mjs';
+import { findByCard, findByPiece, missing, setMirror, writeRfc } from '../lib/rfc-folder.mjs';
+import { mirrorIssue, ready, record } from './mirror.mjs';
 
 // The one name this adapter writes comments under, and the only one it will edit.
 export const AUTHOR = 'loopwright';
@@ -39,7 +40,7 @@ export async function createRfc({ ctx, board, url }, { title, body }) {
 }
 
 // The first paragraph that is not a heading, cut to fit on a card.
-const summaryOf = (text) => {
+export const summaryOf = (text) => {
   const paragraph = text.split(/\n\s*\n/).map((part) => part.trim()).find((part) => part && !part.startsWith('#')) ?? '';
   return paragraph.length > SUMMARY_MAX ? `${paragraph.slice(0, SUMMARY_MAX - 1)}…` : paragraph;
 };
@@ -56,15 +57,25 @@ function ownCard(ctx, card) {
 }
 
 // The files are written before the card is edited: the card's own text is the only copy of the original until original.md exists.
-export async function write({ ctx, board }, ref, { body, slug }) {
+export async function write(env, ref, { body, slug }) {
+  const { ctx, board } = env;
   const { card } = await board.card(ref);
   ownCard(ctx, card);
+  const folder = findByCard(ctx.root, card.id);
+  // An RFC keeps the mode it started with: a recorded issue means the mirror, whatever the settings say now.
+  const mirrors = env.mirrored || folder?.index.issue;
+  if (mirrors) await ready(env, folder);
   const bare = card.title.replace(OWN_PREFIX, '');
   const { slug: name } = writeRfc(ctx.root, { card: card.id, title: bare, slug, original: card.detail ?? '', text: body });
   const dir = `docs/rfcs/${name}`;
   const labels = [...new Set([...(Array.isArray(card.labels) ? card.labels : []), 'rfc'])];
   await board.editCard(ref, { detail: [summaryOf(body), `Approved text: ${dir}/rfc.md`].filter(Boolean).join('\n\n'), labels });
-  return [`${dir}/original.md`, `${dir}/rfc.md`, `${dir}/index.json`].join('\n');
+  const files = [`${dir}/original.md`, `${dir}/rfc.md`, `${dir}/index.json`];
+  if (!mirrors || (folder?.index.issue && folder.index.issues?.toLowerCase() === repoName(ctx).toLowerCase())) return files.join('\n');
+  const note = { written: `The card ${card.id} and ${dir}/ are written`, again: `tracker write ${card.id} --body-file <file>` };
+  const made = await mirrorIssue(env, { label: 'rfc', title: bare, summary: summaryOf(body), path: `${dir}/rfc.md`, ref: card.id, since: card.createdAt, ...note });
+  record(made, note, () => setMirror(ctx.root, name, null, { issues: repoName(ctx), issue: made.number }));
+  return [...files, made.url].join('\n');
 }
 
 // A comment id is the board's, and the board does not tie it to a card: check that it is this ref's own before overwriting it.

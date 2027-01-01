@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { boardCtx, makeRfc } from './board-ctx.mjs';
+import { repoRoutes } from './fake-repo.mjs';
 
 describe('tracker check against the board (A1)', () => {
   it.each([
@@ -83,5 +84,28 @@ describe('tracker with the board down or on another machine (A6, A7)', () => {
     const board = await boardCtx();
     expect(await board.run('trailer', 's-abc', '--base', 'main')).toEqual({ code: 0, out: 'Loopwright-Task: agentask:s-abc' });
     expect(board.fake.requests).toEqual([]);
+  });
+});
+
+describe('check with issues turned off in origin (A4)', () => {
+  it('a board mirrored in issues is code 1, saying where to turn them on', async () => {
+    const board = await boardCtx({ tracker: 'integration: agentistics', repo: repoRoutes({ issuesOn: false }) });
+    const result = await board.run('check', '--tracker', 'agentask');
+    expect(result.code).toBe(1);
+    expect(result.out).toContain('Issues are turned off in o/r');
+    expect(result.out).toContain('settings');
+  });
+
+  it('a board alone does not ask GitHub', async () => {
+    const board = await boardCtx({ tracker: 'provider: agentask', repo: repoRoutes({ issuesOn: false }) });
+    const result = await board.run('check', '--tracker', 'agentask');
+    expect([result.code, /Agentistics 2\.275\.0$/.test(result.out)]).toEqual([0, true]);
+    expect(board.calls.filter((call) => call.path === 'repos/o/r' || call.args.includes('repos/o/r'))).toEqual([]);
+  });
+
+  it('with issues on, the answer still ends with the version', async () => {
+    const board = await boardCtx({ tracker: 'integration: agentistics', repo: repoRoutes() });
+    const result = await board.run('check', '--tracker', 'agentask');
+    expect([result.code, /Agentistics 2\.275\.0$/.test(result.out)]).toEqual([0, true]);
   });
 });
