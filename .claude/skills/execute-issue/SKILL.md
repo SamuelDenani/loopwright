@@ -174,7 +174,7 @@ somebody else has the task, and at 1 or 3 it does not start; tell the person.
 With no remote, branch from `<base>`. A lead stops and reports if `next` lists its
 task under `Waits` or, for a task that starts, its worktree is not clean. Once a
 task has merged into a feature branch with no PR out of it, open one as a draft
-with the line that `trailer <RFC> --base <default branch>` prints, a draft until every task is merged.
+with every line that `trailer <RFC> --base <default branch>` prints, a draft until every task is merged.
 
 ## 4. A dispatch
 
@@ -332,7 +332,7 @@ gh pr create --repo <owner>/<repo> --draft --base <base> --title "<type>: <task 
 node .loopwright/tracker/cli.mjs pr <N> --url <url> --state open
 ```
 
-The body file holds what and why (from the spec), the plan, the line that `trailer`
+The body file holds what and why (from the spec), the plan, every line that `trailer`
 prints (never written by hand) and the block that `pr-body` prints, markers included.
 Nothing merges here.
 

@@ -59,7 +59,7 @@ node -p "JSON.parse(fs.readFileSync('.loopwright/config.json')).verdict?.ci ?? '
 Never write either status by hand or push with `--no-verify`: a verdict nobody
 computed is a green build that was bought.
 
-A PR is a task's when its branch is `task/<N>-...` or its body has the line that
+A PR is a task's when its branch is `task/<N>-...` or its body has every line that
 `node .loopwright/tracker/cli.mjs trailer <N> --base <base>` prints for its base:
 `<N>` is the task, and its RFC is the `Parent RFC:` line that
 `node .loopwright/tracker/cli.mjs text <N>` prints, registered first by section 2 of
@@ -121,7 +121,7 @@ section 4 of `/execute-issue`.
      prints the criteria, the rulings and what was not checked between
      `<!-- loop pr-body -->` and `<!-- /loop pr-body -->`. Put that block in the
      PR body in place of an earlier one, or at the end. Never replace the rest of
-     the body, the line of `trailer` above all. With no such block in the output (a task
+     the body, every line of `trailer` above all. With no such block in the output (a task
      that is not registered), paste nothing.
    - **No gate** (`node .loopwright/loop/cli.mjs commands` says this repo has
      none): there is no verdict, so rules 3 and 7 do not apply and the PR stays a
