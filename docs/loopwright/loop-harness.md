@@ -35,7 +35,8 @@ Task (label: task)
   │  /execute-issue <N> — accepts a task OR the RFC itself. The coordinator
   │  registers the tasks on the ledger, and `loop next` says what starts:
   │  blockers merged, paths apart, room under loop.maxParallel. The author
-  │  is shown the wave and asked nothing.
+  │  is shown the wave and asked nothing: typing the command approves the
+  │  tasks, with the text they have then.
   │  `tracker start` takes the task before its worktree is made.
   │  RFC with >1 task or any blocker → feature branch (feat/rfc-<N>-<slug>),
   │  and always when the RFC's text is kept in the repo: task PRs target it,

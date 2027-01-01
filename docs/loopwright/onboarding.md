@@ -258,14 +258,16 @@ exactly one of `task` and `dispatch`, where the dispatch is a planner that came
 back `done`. `by` is `person` or `agent` and has no default; `who` is their GitHub login,
 not their name, since the PR body may be public;
 `where` says how it came about, in the words of whoever gave it ("answered in the
-/grill-rfc session, 2026-12-31"). An agent that approves because the person told
+/grill-rfc session, 2026-12-31"). A person who types `/execute-issue` approves the
+open tasks it names, with the text they have then, and is asked nothing: `where` is
+the command. A command that an agent started approves nothing by itself. An agent that approves because the person told
 it to is `by: agent`, with that instruction in `where`. The command cannot check
 who approved: `loop pr-body` shows it as it was reported. The ledger works out
 the hash of the title, paths, criteria and text of the task, and a body that
 brings one is refused. Only the last approval of a task counts.
 A dispatch, for any role, is refused for a task with no approval, or whose title,
 paths, criteria or text changed after it (not its `blockedBy` or labels), and
-the line says to ask the person and record it here. A ledger from before this
+the line says how a person approves it. A ledger from before this
 event reads as before: its tasks wait for an approval.
 Exit codes: 0, 1 for a body with a gap (all of them at once), a task that is not
 registered or has ended, or a dispatch that is not a planner that came back done.
@@ -292,7 +294,7 @@ Records the last message of an agent for `--dispatch <id>`. It refuses an answer
 that is not one of the four, or that lacks what its outcome needs. An answer may
 carry `toldByPerson`, what a person told the worker outside its brief: the command
 prints it in a NOTE, to be recorded as a ruling. If it changes a criterion, the
-text of the task changes and is approved again. When the dispatch has a worker that
+text of the task changes, and the ruling is what approves it. When the dispatch has a worker that
 is still live, the output ends with a NOTE and the line that closes it:
 `cd <folder> && node .loopwright/loop/cli.mjs worker close <dispatch> --rfc <N>`.
 Exit codes: 0, 1 for a dispatch that does not exist, was replaced, ended without an
@@ -520,6 +522,17 @@ What the loop cannot know. Read this before you trust a line of the ledger.
     a rebase that puts an old commit back gives it a new date. A shallow clone
     cannot tell, and the audit says so.
 
+## Upgrading from v0.6.0
+
+Nothing stops working, but the two skills that you have still ask you to approve each
+task on a machine where `/grill-rfc` did not run. Commit what you changed in them,
+then let the installer put the new ones in:
+
+```bash
+rm -r .claude/skills/execute-issue .claude/skills/babysit-pr
+curl -fsSL https://raw.githubusercontent.com/SamuelDenani/loopwright/main/install.sh | bash
+```
+
 ## Upgrading from v0.5.0
 
 `install.sh` never overwrites an agent, a skill or a doc, so after it runs again
@@ -551,8 +564,8 @@ syncs `.loopwright/loop/` and `.loopwright/tracker/`. Your `config.json`,
 `baseline.json`, map and personas are not touched, and `/onboard` does not have to
 run again. Merge that branch before you go on.
 
-An RFC that is under way keeps its ledger. The next `/execute-issue` on it shows
-the title and the criteria of its open tasks, asks once, and records your answer.
+An RFC that is under way keeps its ledger. The next `/execute-issue` that you type
+on it approves its open tasks with the text they have then, and goes on.
 
 ## Upgrading from v0.4.0
 

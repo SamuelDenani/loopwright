@@ -23,7 +23,7 @@ Every command exits 0 (fine), 1 (refused: the `REFUSED` lines say what to fix,
 nothing was written) or 2 (could not run: report and stop). A `tracker` command
 also exits 3, the tracker could not be asked: say what it printed and stop, unless
 a section below says otherwise. A wave runs without
-asking the person anything. The approvals of section 2 are the one exception. Stop for a destructive, irreversible or
+asking the person anything. The command that they typed approves its tasks (section 2). Stop for a destructive, irreversible or
 security-sensitive action, and for a product change that the RFC, the map and the
 code do not settle.
 
@@ -100,7 +100,7 @@ Resuming, in a fresh session or after a compaction:
 
 At the start of each run, a resumed one too, and before `/babysit-pr` dispatches anything on a task, register
 every task of `show` that is not done, with its `text`: the same text is a no-op (the same hash), and one that
-somebody changed makes the task wait for an approval again. Record the approved set that `/grill-rfc` wrote: `paths` from the `Paths:` line or the Paths field of the form (each path
+somebody changed needs an approval again. Record the approved set that `/grill-rfc` wrote: `paths` from the `Paths:` line or the Paths field of the form (each path
 in backticks, which come off), `criteria` from the `**A<n>**` lines, `labels` from `show`, `blockedBy` the `ref` of each
 entry of the `blockedBy` of `show`, `id` the `ref` (a whole number is a number). A task with a blocker in another repository
 (`owner/repo#5`) is left out while it is open, and so is each task that depends on it, until it is registered; the person is told.
@@ -116,9 +116,18 @@ Write that body to a file and never type the `text` of a task: this line fills i
 node -e 'const[f,d]=process.argv.slice(1),b=JSON.parse(fs.readFileSync(f));for(const t of b.tasks)t.text=require("child_process").execFileSync("node",[d+"/cli.mjs","text",String(t.id)],{encoding:"utf8"});fs.writeFileSync(f,JSON.stringify(b))' <file> .loopwright/tracker
 ```
 
-Before the first dispatch, show the person, once, the title and criteria of every task that waits for an approval (`status`
-says so, and so does a refused dispatch), and record each answer as `/grill-rfc` does. Never record an approval that the person did not give.
-A ruling that changes a criterion: register again, and record the approval with the words of whoever decided.
+A person who types `/execute-issue <N>` approves every open task of `<N>` with the text that it has now: ask nothing, and wait for no answer.
+For each one that `status` says waits for an approval, before the first dispatch, record it:
+`node .loopwright/loop/cli.mjs ledger approval --rfc <RFC> --input <file>` with `{ "task", "by", "who", "where" }`: `by` is `person`,
+`who` their GitHub login, `where` the command as they typed it. Then say in one line which tasks that covered, and which of them
+had changed since an earlier approval.
+
+Only what the person typed counts. Started by an agent (the next wave after a merge, a loop, another session), the command approves nothing,
+unless it quotes an instruction of the person to approve, recorded as `/grill-rfc` says: a task that waits does not start, the
+others go on, and the report says that typing the command approves it.
+
+A ruling that changes a criterion: register again, and record the approval with the words of whoever decided, with no new question.
+What an agent decided, or says that a person told it, is `by` `agent`.
 
 `base` is the branch that task PRs go into: the feature branch
 `feat/rfc-<RFC>-<slug>` with several tasks or an edge (made from the default
@@ -221,7 +230,7 @@ of `worker check` says: `workers: subagent`, or the other.
   - `silent`: `node .loopwright/loop/cli.mjs worker ask <id> --rfc <RFC>` prints the message to send to its session.
   - `ended` or `lost`: `node .loopwright/loop/cli.mjs worker end <id> --rfc <RFC>`, then a new dispatch: its uncommitted work is in the patch that the prompt names, not in `git diff`.
   - `unknown`, after two waits that end with it: tell the person and stop waiting on that one; once they closed its window, add `--stopped "<said>"` to `worker end`.
-  - `toldByPerson` in an answer is a ruling; a changed criterion is a changed text, approved again.
+  - `toldByPerson` in an answer is a ruling; one that changes a criterion goes on as section 2 says of a ruling.
 
 Recording, in the task's worktree:
 
